@@ -87,7 +87,7 @@ export default function TiendaScreen() {
     showToast(r.consumable ? `¡${r.title} comprado! Listo para usar.` : `¡${r.title} desbloqueado!`, 'ok');
   };
 
-  const filtered = filter === 'all' ? REWARDS : REWARDS.filter(r => r.cat === filter);
+  const filtered = REWARDS.filter(r => r.id !== 'pw-skip' && (filter === 'all' || r.cat === filter));
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -206,7 +206,7 @@ function RewardCard({
 }
 
 const styles = StyleSheet.create({
-  safe:      { flex: 1, backgroundColor: COLORS.canvas },
+  safe:      { flex: 1, width: '100%', maxWidth: 850, alignSelf: 'center', backgroundColor: COLORS.canvas },
   header:    { backgroundColor: COLORS.white, paddingTop: 8, paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: COLORS.surface },
   titleRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   eyebrow:   { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.subtle, textTransform: 'uppercase', letterSpacing: 1.2 },

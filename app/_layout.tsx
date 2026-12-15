@@ -16,6 +16,7 @@ import {
   Lexend_700Bold,
 } from '@expo-google-fonts/lexend';
 import { supabase } from '../lib/supabase';
+import { useTrail } from '../store/useTrail';
 import { useProfileStore } from '../store/useProfileStore';
 import { useProgressStore } from '../store/useProgressStore';
 import { usePrefsStore } from '../store/usePrefsStore';
@@ -63,17 +64,26 @@ export default function RootLayout() {
     // El primer login (o cambio de usuario) fuerza una sincronización completa;
     // las restauraciones de sesión y los refresh de token reutilizan la caché si
     // sigue fresca (stale-while-revalidate), evitando re-leer Supabase cada vez.
+    let live = true;
+    let receivedAuthEvent = false;
+    const open = useTrail.getState().open;
     supabase.auth.getSession().then(({ data }) => {
+      if (!live || receivedAuthEvent) return;
+      void open(data.session?.user.id ?? 'guest');
       if (data.session) syncUser(data.session.user.id);
-    });
+    }).catch(() => { if (live && !receivedAuthEvent) void open('guest'); });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!live) return;
+      receivedAuthEvent = true;
+      const previous = useTrail.getState().owner;
+      void open(session?.user.id ?? 'guest');
       if (event === 'PASSWORD_RECOVERY') {
         router.replace('/(auth)/reset-password');
       } else if (session) {
         // SIGNED_IN tras un login explícito fuerza el refresh; TOKEN_REFRESHED no.
         syncUser(session.user.id, { force: event === 'SIGNED_IN' });
-        router.replace('/(tabs)/ruta');
+        if (event === 'SIGNED_IN' && previous !== session.user.id) router.replace('/(tabs)/ruta');
       } else {
         // Al cerrar sesión hay que desvincular RevenueCat: si no, las compras
         // del usuario anterior quedan asociadas a quien entre después.
@@ -82,11 +92,11 @@ export default function RootLayout() {
         // recibiendo eventos de los datos del usuario que acaba de salir.
         useLeagueStore.getState().reset();
         unsubscribeAll();
-        router.replace('/(auth)/welcome');
+        if (event === 'SIGNED_OUT') router.replace('/(auth)/welcome');
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => { live = false; subscription.unsubscribe(); };
   }, [fontsLoaded]);
 
   async function syncUser(userId: string, opts: { force?: boolean } = {}) {

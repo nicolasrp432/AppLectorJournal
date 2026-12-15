@@ -482,6 +482,9 @@ export default function PerfilScreen() {
         <LeagueCard />
 
         {/* ── Settings ─────────────────────────────────────────────────────── */}
+        <Pressable accessibilityRole="button" onPress={() => router.navigate('/(tabs)/tienda')} style={{paddingVertical:16}}>
+          <Text style={{fontFamily:FONTS.headingBold, color:'#006F60', fontSize:17}}>Mi colección y tienda →</Text>
+        </Pressable>
         <Text style={styles.sectionTitle}>Configuración</Text>
         <View style={styles.settingsCard}>
           <Pressable
@@ -1241,7 +1244,7 @@ export default function PerfilScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe:      { flex: 1, backgroundColor: COLORS.canvas },
+  safe:      { flex: 1, width: '100%', maxWidth: 850, alignSelf: 'center', backgroundColor: COLORS.canvas },
   scroll:    { padding: 20 },
 
   hero:        { backgroundColor: COLORS.white, borderRadius: 24, borderWidth: 1.5, borderColor: COLORS.focus + '40', padding: 20, alignItems: 'center', marginBottom: 16 },

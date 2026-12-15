@@ -37,11 +37,11 @@ const LESSON_INFO: Record<string, LessonData> = {
     subtitle: 'Zona 1: Enfoque',
     color: COLORS.focus,
     mascot: 'focus',
-    introText: 'Para leer rápido, debemos dejar de enfocar cada palabra individualmente como una cámara estenopeica y comenzar a usar nuestra visión periférica.',
+    introText: 'Explora cómo localizas elementos alrededor de un punto central. Puedes mover los ojos y detenerte cuando lo necesites.',
     benefits: [
-      'Duplica el campo visual útil en menos de 2 semanas.',
-      'Reduce las regresiones (volver atrás al leer).',
-      'Permite capturar palabras completas de un solo vistazo.',
+      'Practica con objetivos en distintas posiciones.',
+      'Compara tus resultados en el mismo juego.',
+      'Respeta un ritmo cómodo.',
     ],
   },
   z2_lesson: {
@@ -49,11 +49,11 @@ const LESSON_INFO: Record<string, LessonData> = {
     subtitle: 'Zona 2: Memoria',
     color: COLORS.calm,
     mascot: 'calm',
-    introText: 'El Método de Loci o Palacio de la Memoria asocia información lógica a coordenadas espaciales familiares, aumentando tu retención en un 300%.',
+    introText: 'Imagina un lugar y asocia una idea con cada parada. Recorre ese lugar de memoria para reconstruir la secuencia.',
     benefits: [
-      'Almacena conceptos clave a largo plazo.',
+      'Practica con una lista breve.',
       'Asocia reglas de lectura ágil con salas de tu mente.',
-      'Facilita recordar estructuras completas de libros.',
+      'Comprueba el orden tras una pausa.',
     ],
   },
   z3_lesson: {
@@ -61,10 +61,10 @@ const LESSON_INFO: Record<string, LessonData> = {
     subtitle: 'Zona 3: Velocidad',
     color: COLORS.swift,
     mascot: 'swift',
-    introText: 'Aprender a fijar la mirada rítmicamente en "bloques semánticos" o grupos de palabras evita la subvocalización y dispara tus WPM.',
+    introText: 'Prueba a agrupar palabras que forman una idea. Cambia el ritmo si pierdes el hilo y relee las partes difíciles.',
     benefits: [
       'Entrena el salto rítmico ocular (sacadas).',
-      'Desactiva la voz interna limitante al leer.',
+      'Prueba con grupos de palabras cortos.',
       'Te ayuda a saltar directamente al sentido del texto.',
     ],
   },
@@ -476,8 +476,8 @@ const LOCI_ROOMS: LociRoom[] = [
   {
     id: 'entrance',
     name: '1. Recibidor de la Entrada',
-    rule: 'Regla: No Subvocalizar',
-    hook: 'Imaginas un gran Reloj de Arena de oro desbordando palabras flotantes que entran a tu mente sin emitir sonido.',
+    rule: 'Regla: Leer con una pregunta',
+    hook: 'Imagina una gran interrogación dorada junto a la puerta de entrada.',
     x: 60, y: 30
   },
   {
@@ -733,13 +733,13 @@ function LociMemoryPalace({ onComplete, accent }: { onComplete: () => void; acce
 
 // ─── GAME 3: SPEED METRONOME (RITMO SEMÁNTICO) ────────────────────────────────
 const SEMANTIC_CHUNKS = [
-  'La plasticidad', 'cerebral nos permite', 'reconfigurar nuestra mente',
-  'para asimilar información', 'a velocidades sorprendentes.', 'Al fijar la mirada',
-  'en bloques semánticos', 'en lugar de letras sueltas,', 'evitamos la subvocalización',
-  'y liberamos el potencial', 'del cerebro lector.', 'Entrenar el ritmo',
-  'con una guía visual', 'acostumbra a los ojos', 'a dar saltos precisos',
-  'y procesar ideas completas', 'con un solo impacto focal.', 'Práctica constantemente',
-  'para expandir tu visión', 'y alcanzar la maestría.'
+  'Antes de leer,', 'piensa en una pregunta.', 'Mientras avanzas,',
+  'busca la pista', 'que podría resolverla.', 'Si una frase',
+  'te resulta confusa,', 'detente un momento', 'y vuelve atrás.',
+  'Cuando acabes,', 'cierra el libro.', '¿Qué recuerdas?',
+  'Explica la idea', 'con tus palabras', 'y comprueba después',
+  'qué detalles faltaban.', 'Al día siguiente,', 'prueba de nuevo',
+  'a responder', 'sin mirar.'
 ];
 function SpeedMetronomeGame({ onComplete, accent }: { onComplete: () => void; accent: string }) {
   const [isPlaying, setIsPlaying] = useState(false);

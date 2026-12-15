@@ -12,7 +12,7 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     difficulty: 'Fácil',
     improves: 'Velocidad base',
     description: 'Mide tu velocidad natural de lectura (WPM) y comprensión base.',
-    whyEffective: 'Para entrenar eficazmente, es crucial saber de dónde partes. Este test mide tu velocidad de lectura real y tu comprensión para configurar de manera óptima los ejercicios futuros.',
+    whyEffective: 'Este texto permite observar tu ritmo y tus respuestas. El tema y la dificultad influyen en ambos.',
     steps: [
       'Lee el texto a tu ritmo natural de comprensión',
       'Presiona "Terminé de leer" al terminar',
@@ -30,7 +30,7 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     difficulty: 'Fácil',
     improves: 'Foco y Atención',
     description: 'Entrena tu atención fija y visión periférica relajando la mente.',
-    whyEffective: 'El foco es el pilar de la lectura. Al mantener tu mirada en un punto mientras el círculo crece, aumentas el control atencional, disminuyes la distracción externa y expandes tu visión periférica.',
+    whyEffective: 'Sigue el círculo si te ayuda a hacer una pausa. El resultado solo describe esta actividad.',
     steps: [
       'Mira fijamente el punto blanco en el centro',
       'Sigue el ritmo de respiración en pantalla',
@@ -46,9 +46,9 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     xp: 40,
     duration: '2 min',
     difficulty: 'Fácil',
-    improves: 'Campo visual',
-    description: 'Entrena tu visión periférica. Encuentra los números del 1 al 25 sin mover los ojos.',
-    whyEffective: 'Al obligar a tu cerebro a detectar números con la vista periférica, expandes el "tramo útil de fijación". Lectores rápidos capturan 3-5 palabras por golpe de vista; principiantes, solo 1-2. Este ejercicio ataca exactamente ese límite.',
+    improves: 'Búsqueda visual',
+    description: 'Busca los números en orden en la cuadrícula.',
+    whyEffective: 'Practica encontrar números en orden. Compara los tiempos en cuadrículas del mismo tamaño.',
     steps: [
       'Fija la mirada en el centro de la cuadrícula',
       'Localiza los números en orden ascendente',
@@ -64,9 +64,9 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     xp: 60,
     duration: '3 min',
     difficulty: 'Medio',
-    improves: 'WPM',
+    improves: 'Ritmo guiado',
     description: 'Swift te guiará palabra por palabra a la velocidad objetivo. Mantén la vista fija en el punto central.',
-    whyEffective: 'La lectura tradicional pierde tiempo en regresiones y subvocalización. Al presentar una palabra a la vez en el mismo punto, eliminas el movimiento ocular y entrenas al cerebro a reconocer formas más rápido.',
+    whyEffective: 'Elige un ritmo y comprueba qué entendiste. Si necesitas releer, vuelve a la lectura libre.',
     steps: [
       'Elige tu velocidad objetivo en WPM',
       'Mira el punto central, deja que las palabras pasen',
@@ -84,7 +84,7 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     difficulty: 'Medio',
     improves: 'Memoria corta',
     description: 'Memoriza una secuencia de palabras y recupéralas en el mismo orden.',
-    whyEffective: 'La memoria de trabajo es el cuello de botella de la lectura: si no retienes las palabras anteriores, pierdes el hilo del sentido. Ampliar tu span de palabras se traduce directamente en mejor comprensión.',
+    whyEffective: 'Practica recordar una serie en el mismo orden. Para evaluar el recuerdo de una lectura, vuelve a sus ideas otro día.',
     steps: [
       'Observa cada palabra mientras se muestra',
       'Construye asociaciones mentales entre ellas',
@@ -101,8 +101,8 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     duration: '4 min',
     difficulty: 'Difícil',
     improves: 'Memoria espacial',
-    description: 'La técnica más poderosa: asocia objetos con habitaciones de una casa mental.',
-    whyEffective: 'El cerebro evolucionó para recordar lugares, no listas. Anclar información en espacios familiares activa el hipocampo y crea recuerdos mucho más duraderos.',
+    description: 'Asocia cada elemento de una lista con un lugar que conozcas.',
+    whyEffective: 'Un lugar conocido puede servir de pista para reconstruir una lista en orden. Comprueba qué recuerdas después.',
     steps: [
       'Aprende qué objeto va en cada habitación',
       'Visualiza cada asociación vívidamente',
@@ -120,7 +120,7 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     difficulty: 'Medio',
     improves: 'Comprensión',
     description: 'Lee un pasaje y responde preguntas para medir tu comprensión real.',
-    whyEffective: 'Las preguntas después del texto te obligan a leer con propósito, identificar ideas clave y conectar detalles. Esa intención cambia cómo procesa tu cerebro.',
+    whyEffective: 'Intenta explicar el texto antes de elegir una respuesta. Las preguntas comprueban aspectos concretos del pasaje.',
     steps: [
       'Lee el pasaje a tu ritmo natural',
       'Identifica ideas principales y detalles',
@@ -136,9 +136,9 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     xp: 150,
     duration: '6 min',
     difficulty: 'Difícil',
-    improves: 'Todo',
+    improves: 'Reto combinado',
     description: 'Tres rondas de velocidad, memoria y comprensión. Derrota al jefe para desbloquear la siguiente zona.',
-    whyEffective: 'Combinar varias habilidades bajo presión es lo que más se parece a leer en el mundo real: mantener la velocidad, recordar lo que ya leíste y comprender el todo.',
+    whyEffective: 'Este reto combina minijuegos. Su puntuación resume la partida y depende de las tareas que incluye.',
     steps: [
       'Ronda 1: velocidad — lee tan rápido como puedas',
       'Ronda 2: memoria — retén una secuencia',
@@ -156,7 +156,7 @@ export const EXERCISES: Record<string, ExerciseMeta> = {
     difficulty: 'Fácil',
     improves: 'Velocidad natural',
     description: 'Lee un pasaje a tu ritmo. Al terminar valida tu comprensión con un quiz.',
-    whyEffective: 'La lectura libre sin presión de tiempo entrena el cerebro a procesar a su ritmo óptimo. El quiz posterior activa la lectura intencional — sabiendo que serás evaluado, tu atención aumenta automáticamente.',
+    whyEffective: 'Lee sin presión, vuelve atrás cuando lo necesites e intenta explicar la idea principal antes del cuestionario.',
     steps: [
       'Desplázate y lee el pasaje a tu ritmo',
       'Toca "Terminé" cuando acabes de leer',

@@ -23,8 +23,9 @@ import { ReadingLives } from '../../components/ReadingLives';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
 import { adaptLevel } from '../../lib/adaptLevel';
+import { assess, canPassQuiz, isFreePractice } from '../../lib/assessment';
 import { useLeagueStore } from '../../store/useLeagueStore';
-import { calibrate, type Calibration, type ReadingGoalId } from '../../lib/readingGoals';
+import { getGoal, type Calibration, type ReadingGoalId } from '../../lib/readingGoals';
 
 import { useProfileStore } from '../../store/useProfileStore';
 import { useProgressStore } from '../../store/useProgressStore';
@@ -57,6 +58,9 @@ interface RawResult {
   errors?: number;
   size?: number;
   wpm?: number;
+  configuredWpm?: number;
+  omitted?: number;
+  assisted?: boolean;
   mode?: string;
   comprehension?: number;
   correct?: number;
@@ -79,7 +83,10 @@ interface BuiltResult {
 }
 
 export default function ExerciseScreen() {
-  const { id, nodeId, palaceId, level } = useLocalSearchParams<{ id: string; nodeId?: string; palaceId?: string; level?: string }>();
+  const { id, nodeId, palaceId, level, mode } = useLocalSearchParams<{ id: string; nodeId?: string; palaceId?: string; level?: string; mode?: string }>();
+  const practiceOnly = isFreePractice(mode);
+  const finishing = useRef(false);
+  const starting = useRef(false);
   const exerciseId = (id ?? 'schulte') as ExerciseId;
   // Nivel fijo pasado por el nodo de la ruta (dificultad creciente). Si no viene,
   // los ejercicios usan sus valores por defecto / el nivel adaptativo.
@@ -124,7 +131,7 @@ export default function ExerciseScreen() {
   } = useProfileStore();
 
   const isReading = isReadingExercise(exerciseId);
-  const showLives = isReading && !isPremium();
+  const showLives = !practiceOnly && isReading && !isPremium();
 
   const { get: getProgress, update: updateProgress } = useProgressStore();
   const { insert: insertSession }          = useSessionStore();
@@ -141,9 +148,10 @@ export default function ExerciseScreen() {
   const [calibration, setCalibration]         = useState<Calibration | null>(null);
 
   React.useEffect(() => {
+    if (practiceOnly) return;
     fetchDailySessionsCount();
     fetchReadingLives();
-  }, []);
+  }, [practiceOnly]);
 
   // Customizable parametric states for exercises. Cuando el nodo fija un nivel,
   // se inicializan desde la tabla de dificultad (constants/difficulty.ts).
@@ -177,14 +185,24 @@ export default function ExerciseScreen() {
   };
   const config = defaultConfig[exerciseId] ?? {};
 
-  const handleFinish = async (raw: RawResult) => {
-    const dbExerciseId = 
-      exerciseId === 'reading_test' ? 'reading' :
-      exerciseId === 'focus_circle' ? 'schulte' :
-      exerciseId;
-
-    const prog = getProgress(dbExerciseId as ExerciseId);
+  const handleFinish = async (resultData: RawResult) => {
+    if (finishing.current) return;
+    finishing.current = true;
+    const measured = assess(exerciseId, resultData);
+    const raw = { ...resultData, comprehension: measured.comprehension ?? undefined, wpm: measured.wpm ?? undefined };
     const built = buildResult(exerciseId, exercise, raw);
+    // Las prácticas explícitas nunca consumen vidas ni generan créditos, historial o desbloqueos.
+    if (practiceOnly || raw.assisted || (measured.score === null && exerciseId !== 'focus_circle')) {
+      setResult({ ...built, xpEarned: 0 });
+      setLivesNote(practiceOnly ? 'Práctica libre · sin cambios en tu progreso'
+        : raw.assisted ? 'Con pista · sin nota ni cambios en tu progreso' : 'Intento incompleto · no se ha puntuado');
+      setCalibration(null);
+      setPhase('result');
+      return;
+    }
+    // El esquema inicial solo acepta "reading" para las modalidades de lectura.
+    const dbExerciseId = exerciseId === 'reading_test' || exerciseId === 'freereading' ? 'reading' : exerciseId;
+    const prog = getProgress(dbExerciseId);
     // Modo práctica (lectura sin vidas): XP reducido.
     if (isReading && practiceMode) {
       built.xpEarned = Math.floor(built.xpEarned * PRACTICE_MODE_XP_FACTOR);
@@ -208,53 +226,56 @@ export default function ExerciseScreen() {
       setLivesNote(null);
     }
 
-    // Calibración: contrasta lo que el usuario se propuso antes de leer con lo
-    // que logró. Sin este contraste, elegir objetivo sería un clic decorativo;
-    // es precisamente el bucle de auto-monitorización el que produce el efecto.
-    if (raw.goal && raw.targetWpm && raw.wpm != null) {
-      setCalibration(
-        calibrate(raw.goal, raw.comprehension ?? 0, raw.wpm, raw.targetWpm),
-      );
+    if (raw.goal && measured.comprehension !== null) {
+      const goal = getGoal(raw.goal);
+      const met = measured.comprehension >= goal.passThreshold;
+      setCalibration({
+        met, verdict: met ? 'on_target' : 'over_confident',
+        message: met ? `Alcanzaste el objetivo «${goal.label}» en estas preguntas.`
+                     : 'Repasa la idea central y vuelve a explicarla con tus palabras.',
+      });
     } else {
       setCalibration(null);
     }
 
-    const score = built.passed ? (raw.comprehension ?? (raw.correct && raw.total ? raw.correct / raw.total : 0.9)) : 0.4;
-    const clampedScore = Math.max(0, Math.min(1, score as number));
+    // Completar un temporizador no mide atención, ni debe alterar Schulte.
+    if (measured.score !== null && exerciseId !== 'focus_circle') {
+      const clampedScore = measured.score;
 
-    const adapt = adaptLevel(
-      dbExerciseId as ExerciseId,
-      clampedScore,
-      prog.current_level,
-      prog.mastery,
-      prog.last_score,
-    );
-    // Si el nodo fijó un nivel y se superó, el progreso refleja ese logro
-    // (nunca baja por debajo del nivel pinneado alcanzado).
-    const effectiveLevel = built.passed && pinnedLevel
-      ? Math.max(adapt.newLevel, pinnedLevel)
-      : adapt.newLevel;
+      const adapt = adaptLevel(
+        dbExerciseId as ExerciseId,
+        clampedScore,
+        prog.current_level,
+        prog.mastery,
+        prog.last_score,
+      );
+      // Si el nodo fijó un nivel y se superó, el progreso refleja ese logro
+      // (nunca baja por debajo del nivel pinneado alcanzado).
+      const effectiveLevel = built.passed && pinnedLevel
+        ? Math.max(adapt.newLevel, pinnedLevel)
+        : adapt.newLevel;
 
-    await insertSession({
-      exercise_id: dbExerciseId as ExerciseId,
-      level: pinnedLevel ?? prog.current_level,
-      started_at: null,
-      finished_at: new Date().toISOString(),
-      score: clampedScore,
-      errors: raw.errors ?? 0,
-      time_seconds: raw.time ?? 0,
-      wpm: raw.wpm ?? null,
-      comprehension: raw.comprehension ?? null,
-      xp_earned: built.xpEarned,
-    });
+      await insertSession({
+        exercise_id: dbExerciseId as ExerciseId,
+        level: pinnedLevel ?? prog.current_level,
+        started_at: null,
+        finished_at: new Date().toISOString(),
+        score: clampedScore,
+        errors: raw.errors ?? ((raw.total ?? 0) - (raw.correct ?? 0)),
+        time_seconds: raw.time ?? 0,
+        wpm: measured.wpm,
+        comprehension: measured.comprehension,
+        xp_earned: built.xpEarned,
+      });
 
-    await updateProgress(dbExerciseId as ExerciseId, {
-      current_level: effectiveLevel,
-      best_score: Math.max(prog.best_score, clampedScore),
-      last_score: clampedScore,
-      total_sessions: prog.total_sessions + 1,
-      mastery: adapt.newMastery,
-    });
+      await updateProgress(dbExerciseId as ExerciseId, {
+        current_level: effectiveLevel,
+        best_score: Math.max(prog.best_score, clampedScore),
+        last_score: clampedScore,
+        total_sessions: prog.total_sessions + 1,
+        mastery: adapt.newMastery,
+      });
+    }
 
     await addXP(built.xpEarned);
 
@@ -302,15 +323,21 @@ export default function ExerciseScreen() {
       <>
         <ExerciseIntro
           exercise={exercise}
+          practiceOnly={practiceOnly}
           livesBanner={showLives ? <ReadingLives lives={readingLives} nextLifeAt={nextLifeAt} /> : null}
           onStart={async () => {
+            if (practiceOnly) { setPhase('playing'); return; }
+            if (starting.current) return;
             if (isReading) {
               // Lectura: regida por vidas (premium ignora el sistema).
               if (!canStartReading()) {
                 setShowLivesModal(true);
                 return;
               }
-              await consumeReadingLife();
+              starting.current = true;
+              const accepted = await consumeReadingLife();
+              starting.current = false;
+              if (!accepted) { setShowLivesModal(true); return; }
               setPracticeMode(false);
               setPhase('playing');
             } else if (!canStartSession()) {
@@ -350,10 +377,10 @@ export default function ExerciseScreen() {
                 <MascotChar which="calm" size={105} expression="sleepy" />
               </View>
 
-              <Text style={limitStyles.limitTitle}>¡Mente en Descanso!</Text>
+              <Text style={limitStyles.limitTitle}>Sesiones de hoy</Text>
 
               <Text style={limitStyles.limitText}>
-                Has completado tus <Text style={{ fontFamily: FONTS.headingBold, color: COLORS.focus }}>3 sesiones diarias gratuitas</Text> de hoy. Tu cerebro necesita tiempo para asimilar las nuevas conexiones neuronales creadas. ¡Gran trabajo!
+                Has completado las tres sesiones gratuitas de hoy.
               </Text>
 
               <Text style={limitStyles.limitTip}>
@@ -379,7 +406,7 @@ export default function ExerciseScreen() {
               </Pressable>
 
               <Pressable style={limitStyles.closeBtn} onPress={() => setShowLimitModal(false)}>
-                <Text style={limitStyles.closeText}>Entendido, descansaré mi mente</Text>
+                <Text style={limitStyles.closeText}>Volver</Text>
               </Pressable>
             </View>
           </View>
@@ -455,7 +482,13 @@ export default function ExerciseScreen() {
         livesNote={livesNote}
         calibration={calibration}
         onContinue={() => router.back()}
-        onRetry={() => { setResult(null); setPhase('playing'); setNewAchievements([]); setLivesNote(null); }}
+        onRetry={() => {
+          finishing.current = false;
+          setResult(null);
+          setPhase(practiceOnly ? 'playing' : 'intro');
+          setNewAchievements([]);
+          setLivesNote(null);
+        }}
       />
     );
   } else {
@@ -483,7 +516,7 @@ export default function ExerciseScreen() {
         break;
       }
       case 'reading':
-        content = <FocalReadingExercise initialWpm={readingWpm} initialMode={readingMode} accent={accent} onFinish={handleFinish} onQuit={quit} />;
+        content = <FocalReadingExercise practiceOnly={practiceOnly} initialWpm={readingWpm} initialMode={readingMode} accent={accent} onFinish={handleFinish} onQuit={quit} />;
         break;
       case 'wordspan':
         content = <WordSpanExercise level={wordSpanCount} showMs={wordSpanInterval} distractorCount={config.distractors} accent={accent} onFinish={handleFinish} onQuit={quit} />;
@@ -499,6 +532,7 @@ export default function ExerciseScreen() {
             count={lociCount}
             accent={accent}
             palaceId={palaceId}
+            practiceOnly={practiceOnly}
             recallMode={lociCfg.recall}
             delayed={lociCfg.delayed}
             onFinish={handleFinish}
@@ -508,7 +542,7 @@ export default function ExerciseScreen() {
         break;
       }
       case 'comprehension':
-        content = <ComprehensionExercise accent={accent} onFinish={handleFinish} onQuit={quit} />;
+        content = <ComprehensionExercise practiceOnly={practiceOnly} length={getLevel('comprehension', pinnedLevel ?? getProgress('comprehension').current_level).length} accent={accent} onFinish={handleFinish} onQuit={quit} />;
         break;
       case 'boss':
         content = <BossExercise level={pinnedLevel ?? 1} onFinish={handleFinish} onQuit={quit} />;
@@ -517,7 +551,7 @@ export default function ExerciseScreen() {
         content = <FreeReadingExercise accent={accent} onFinish={handleFinish} onQuit={quit} />;
         break;
       default:
-        content = <FocalReadingExercise accent={accent} onFinish={handleFinish} onQuit={quit} />;
+        content = <FocalReadingExercise practiceOnly={practiceOnly} accent={accent} onFinish={handleFinish} onQuit={quit} />;
         break;
     }
   }
@@ -529,7 +563,7 @@ export default function ExerciseScreen() {
       </View>
 
       {/* Subtle Pull-up handle for Mente IA */}
-      {phase === 'playing' && (
+      {!practiceOnly && phase === 'playing' && (
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -622,7 +656,7 @@ function SelectPill({ label, selected, onPress, color }: {
 }
 
 function ExerciseIntro({
-  exercise,
+  exercise, practiceOnly,
   onStart,
   onBack,
   livesBanner,
@@ -642,6 +676,7 @@ function ExerciseIntro({
   setReadingMode,
 }: {
   exercise: typeof EXERCISES[string];
+  practiceOnly: boolean;
   onStart: () => void;
   onBack: () => void;
   livesBanner?: React.ReactNode;
@@ -668,7 +703,7 @@ function ExerciseIntro({
     default: { shadowColor: color, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 20, elevation: 6 },
   }) ?? {};
 
-  const showSettings = ['schulte', 'wordspan', 'loci', 'reading'].includes(exercise.id);
+  const showSettings = !(practiceOnly && exercise.id === 'loci') && ['schulte', 'wordspan', 'loci', 'reading'].includes(exercise.id);
 
   const renderSettingsPanel = () => {
     if (!showSettings) return null;
@@ -698,10 +733,7 @@ function ExerciseIntro({
               ))}
             </View>
             <Text style={introStyles.settingDesc}>
-              {schulteSize === 3 && "Ideal para entrenar la visión periférica inicial."}
-              {schulteSize === 4 && "Intermedio. Aumenta la velocidad ocular."}
-              {schulteSize === 5 && "Grilla estándar. Requiere alta concentración."}
-              {schulteSize === 6 && "Desafío supremo de visión y agilidad mental."}
+              Encuentra los {schulteSize * schulteSize} números en orden. Prueba primero con una cuadrícula pequeña.
             </Text>
           </View>
         )}
@@ -751,7 +783,7 @@ function ExerciseIntro({
           </View>
         )}
 
-        {exercise.id === 'loci' && (
+        {!practiceOnly && exercise.id === 'loci' && (
           <View style={introStyles.settingSection}>
             <View style={introStyles.settingTextRow}>
               <Text style={introStyles.settingLabel}>Tema del Palacio</Text>
@@ -871,7 +903,7 @@ function ExerciseIntro({
         </Pressable>
         <View style={{ flex: 1 }} />
         <View style={[introStyles.xpBadge, { backgroundColor: c + '15', borderColor: c + '30' }]}>
-          <Text style={[introStyles.xpText, { color: c }]}>+{exercise.xp} XP</Text>
+          <Text style={[introStyles.xpText, { color: c }]}>{practiceOnly ? 'Práctica libre' : `+${exercise.xp} XP`}</Text>
         </View>
       </View>
 
@@ -890,7 +922,7 @@ function ExerciseIntro({
         <View style={introStyles.metaRow}>
           <MetaChip label="Duración"   value={exercise.duration}   color="#3B82F6" />
           <MetaChip label="Dificultad" value={exercise.difficulty} color="#F97316" />
-          <MetaChip label="Mejora"     value={exercise.improves}   color="#8B5CF6" />
+          <MetaChip label="Práctica"     value={exercise.improves}   color="#8B5CF6" />
         </View>
 
         {renderSettingsPanel()}
@@ -899,11 +931,10 @@ function ExerciseIntro({
           <View style={introStyles.memoryExplainerCard}>
             <View style={introStyles.memoryExplainerHeader}>
               <MaterialCommunityIcons name="brain" size={20} color="#8B5CF6" />
-              <Text style={introStyles.memoryExplainerTitle}>¿Cómo Funciona la Mnemotecnia Absurda?</Text>
+              <Text style={introStyles.memoryExplainerTitle}>Cómo construir una asociación</Text>
             </View>
             <Text style={introStyles.memoryExplainerText}>
-              El cerebro humano no está diseñado evolutivamente para memorizar listas frías de palabras abstractas, sino para recordar <Text style={{ fontWeight: 'bold' }}>espacios, recorridos y ubicaciones físicas (visión espacial)</Text> a través del hipocampo.{"\n\n"}
-              Al forzar asociaciones <Text style={{ fontWeight: 'bold', color: '#8B5CF6' }}>inverosímiles, locas, cómicas y surrealistas</Text> en rincones o puntos físicos concretos, provocamos una micro-respuesta emocional en la amígdala. Esta emoción le indica al cerebro: <Text style={{ fontStyle: 'italic', fontWeight: '600' }}>«¡Esto es sumamente inusual y llamativo, no lo borres!»</Text>, consolidando los datos en tu memoria a largo plazo durante mucho más tiempo.
+              Imagina un objeto en cada habitación de tu casa. Si debes recordar una naranja, imagínala rodando por el pasillo. Recorre mentalmente la casa y trata de recuperar cada objeto en orden.
             </Text>
           </View>
         )}
@@ -913,7 +944,7 @@ function ExerciseIntro({
             <MaterialCommunityIcons name="brain" size={20} color={c} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[introStyles.whyLabel, { color: c }]}>Por qué es efectivo</Text>
+            <Text style={[introStyles.whyLabel, { color: c }]}>Qué vas a practicar</Text>
             <Text style={introStyles.whyText}>{exercise.whyEffective ?? exercise.description}</Text>
           </View>
         </View>
@@ -964,7 +995,7 @@ function ExerciseResult({ exercise, result, newAchievements, livesNote, calibrat
   const c = exercise.color;
   const { owned, consume } = useRewardsStore();
   const { addXP } = useProfileStore();
-  const hasDoubleXp = owned.includes('pw-xp2x') && result.passed;
+  const hasDoubleXp = result.xpEarned > 0 && owned.includes('pw-xp2x') && result.passed;
   const [xp2xActivated, setXp2xActivated] = React.useState(false);
 
   const heroShadow = (color: string) => Platform.select({
@@ -989,7 +1020,7 @@ function ExerciseResult({ exercise, result, newAchievements, livesNote, calibrat
       heroScale.value   = withTiming(1, { duration: 500 });
     }, 150);
     // Delay banner until hero animation settles
-    const b = setTimeout(() => { if (result.passed) setShowBanner(true); }, 800);
+    const b = setTimeout(() => { if (result.passed && result.xpEarned > 0) setShowBanner(true); }, 800);
     return () => { clearTimeout(t); clearTimeout(b); };
   }, []);
 
@@ -1006,10 +1037,10 @@ function ExerciseResult({ exercise, result, newAchievements, livesNote, calibrat
             <MascotChar which={result.passed ? 'joy' : 'focus'} expression={result.passed ? 'happy' : 'wow'} motion={result.passed ? 'celebrate' : 'coach'} size={90} breathing={false} blinking={false} />
           </View>
           <Text style={[resultStyles.heroLabel, { color: c }]}>
-            {result.passed ? '¡Completado!' : 'Sigue intentando'}
+            {result.passed ? '¡Completado!' : 'Revisa tu intento'}
           </Text>
           <Text style={resultStyles.heroTitle}>
-            {result.passed ? (result.headline ?? '¡Bien hecho!') : 'Casi, inténtalo de nuevo'}
+            {result.headline ?? (result.passed ? '¡Bien hecho!' : 'Casi, inténtalo de nuevo')}
           </Text>
         </Animated.View>
 
@@ -1049,7 +1080,7 @@ function ExerciseResult({ exercise, result, newAchievements, livesNote, calibrat
           </View>
         ) : null}
 
-        {result.passed && !xp2xActivated && (
+        {result.passed && result.xpEarned > 0 && !xp2xActivated && (
           <View style={resultStyles.xpCard}>
             <Ionicons name="flash" size={36} color="#78350F" />
             <View style={{ flex: 1 }}>
@@ -1232,15 +1263,15 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
           { icon: 'x', value: raw.errors ?? 0, unit: '', label: 'Errores', color: '#EF4444' },
           { icon: 'gauge', value: (((raw.size ?? 5) ** 2) / (raw.time ?? 1)).toFixed(1), unit: '/s', label: 'Ritmo', color: '#F97316' },
         ],
-        insight: passed ? 'Tu visión periférica está ampliándose. Prueba un 6×6 la próxima.' : 'Fija más la vista en el centro. Menos saltos oculares = más velocidad.',
+        insight: 'Prueba a repetir esta cuadrícula con menos errores antes de aumentar su tamaño.',
       };
     }
     case 'wordspan': {
-      const passed = (raw.correct ?? 0) >= (raw.total ?? 1) - 1;
+      const passed = canPassQuiz(raw);
       return {
         passed,
         headline: passed ? 'Memoria afilada' : null,
-        xpEarned: Math.floor(exercise.xp * ((raw.correct ?? 0) / (raw.total ?? 1))),
+        xpEarned: Math.floor(exercise.xp * (assess(exerciseId, raw).score ?? 0)),
         stats: [
           { icon: 'check', value: raw.correct ?? 0, unit: `/${raw.total ?? 0}`, label: 'Correctas', color: '#22C55E' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(1), unit: 's', label: 'Tiempo', color: '#3B82F6' },
@@ -1249,11 +1280,11 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
       };
     }
     case 'loci': {
-      const passed = (raw.correct ?? 0) === (raw.total ?? 1);
+      const passed = canPassQuiz(raw) && raw.correct === raw.total;
       return {
         passed,
-        headline: passed ? 'Palacio mental activado' : null,
-        xpEarned: Math.floor(exercise.xp * ((raw.correct ?? 0) / (raw.total ?? 1))),
+        headline: raw.assisted ? 'Recorrido con ayuda' : passed ? 'Palacio mental activado' : null,
+        xpEarned: Math.floor(exercise.xp * (assess(exerciseId, raw).score ?? 0)),
         stats: [
           { icon: 'check', value: raw.correct ?? 0, unit: `/${raw.total ?? 0}`, label: 'Aciertos', color: '#22C55E' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(1), unit: 's', label: 'Tiempo', color: '#3B82F6' },
@@ -1262,34 +1293,34 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
       };
     }
     case 'comprehension': {
-      const passed = (raw.correct ?? 0) >= (raw.total ?? 1) - 1;
+      const passed = canPassQuiz(raw);
       return {
         passed,
-        headline: passed ? 'Comprensión sólida' : null,
-        xpEarned: Math.floor(exercise.xp * ((raw.correct ?? 0) / (raw.total ?? 1))),
+        headline: raw.omitted ? `Preguntas omitidas: ${raw.omitted}` : passed ? 'Lectura completada' : null,
+        xpEarned: Math.floor(exercise.xp * (raw.comprehension ?? 0)),
         stats: [
           { icon: 'check', value: raw.correct ?? 0, unit: `/${raw.total ?? 0}`, label: 'Correctas', color: '#22C55E' },
           { icon: 'gauge', value: raw.wpm ?? '—', unit: 'WPM', label: 'Lectura', color: '#F97316' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(0), unit: 's', label: 'Tiempo', color: '#3B82F6' },
-          { icon: 'brain', value: Math.round(((raw.correct ?? 0) / (raw.total ?? 1)) * 100), unit: '%', label: 'Comprensión', color: '#8B5CF6' },
+          { icon: 'brain', value: raw.comprehension == null ? '—' : Math.round(raw.comprehension * 100), unit: raw.comprehension == null ? '' : '%', label: 'Comprensión', color: '#8B5CF6' },
         ],
-        insight: passed ? 'Excelente balance entre velocidad y comprensión.' : 'Baja el ritmo un poco y vuelve a leer.',
+        insight: 'Busca en el texto la frase que justifica cada respuesta.',
       };
     }
     case 'reading': {
       const comp = raw.comprehension ?? 0;
-      const passed = comp >= 0.7;
+      const passed = comp >= (raw.goal ? getGoal(raw.goal).passThreshold : 0.7);
       return {
         passed,
-        headline: passed ? `${raw.wpm ?? 0} WPM con comprensión` : null,
-        xpEarned: Math.floor(exercise.xp * Math.max(0.4, comp)),
+        headline: passed ? 'Lectura guiada completada' : null,
+        xpEarned: Math.floor(exercise.xp * comp),
         stats: [
-          { icon: 'gauge', value: raw.wpm ?? 0, unit: 'WPM', label: 'Velocidad', color: '#F97316' },
+          { icon: 'gauge', value: raw.configuredWpm ?? '—', unit: 'WPM', label: 'Ritmo elegido', color: '#F97316' },
           { icon: 'brain', value: Math.round(comp * 100), unit: '%', label: 'Comprensión', color: '#8B5CF6' },
           { icon: 'check', value: raw.correct ?? 0, unit: `/${raw.total ?? 0}`, label: 'Aciertos', color: '#22C55E' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(0), unit: 's', label: 'Tiempo', color: '#3B82F6' },
         ],
-        insight: passed ? 'Excelente balance velocidad/comprensión. Prueba +30 WPM la próxima.' : 'Baja un poco la velocidad para retener más.',
+        insight: 'El ritmo de presentación indica cómo se mostró el texto. No mide tu velocidad de lectura libre.',
       };
     }
     case 'boss': {
@@ -1302,7 +1333,7 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
           { icon: 'trophy', value: Math.round((raw.score ?? 0) * 100), unit: '%', label: 'Puntaje', color: '#EAB308' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(0), unit: 's', label: 'Tiempo', color: '#3B82F6' },
         ],
-        insight: passed ? 'Desbloqueaste la siguiente zona.' : 'Entrena más en esta zona antes de volver a enfrentarlo.',
+        insight: passed ? 'Has superado el reto de esta zona.' : 'Entrena más en esta zona antes de volver a enfrentarlo.',
       };
     }
     case 'freereading': {
@@ -1310,16 +1341,16 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
       const passed = comp >= 0.6;
       return {
         passed,
-        headline: passed ? `${raw.wpm ?? 0} WPM · comprensión validada` : null,
-        xpEarned: Math.floor(exercise.xp * Math.max(0.3, comp)),
+        headline: passed ? 'Lectura libre completada' : null,
+        xpEarned: Math.floor(exercise.xp * comp),
         stats: [
-          { icon: 'gauge', value: raw.wpm ?? 0, unit: 'WPM', label: 'Velocidad', color: '#22C55E' },
+          { icon: 'gauge', value: raw.wpm ?? '—', unit: 'WPM', label: 'Ritmo observado', color: '#22C55E' },
           { icon: 'brain', value: Math.round(comp * 100), unit: '%', label: 'Comprensión', color: '#8B5CF6' },
           { icon: 'check', value: raw.correct ?? 0, unit: `/${raw.total ?? 0}`, label: 'Aciertos', color: '#22C55E' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(0), unit: 's', label: 'Tiempo', color: '#3B82F6' },
         ],
         insight: passed
-          ? 'Buen ritmo de lectura natural. Practica para superar tus propios WPM.'
+          ? 'Prueba a explicar la idea principal sin volver al texto.'
           : 'Intenta leer activamente buscando ideas clave antes de responder.',
       };
     }
@@ -1328,15 +1359,15 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
       const passed = comp >= 0.6;
       return {
         passed,
-        headline: passed ? `Test Diagnóstico: ${raw.wpm ?? 280} WPM` : 'Comprensión insuficiente',
+        headline: passed ? 'Primera referencia' : 'Revisa la lectura',
         xpEarned: passed ? exercise.xp : Math.floor(exercise.xp / 3),
         stats: [
-          { icon: 'gauge', value: passed ? (raw.wpm ?? 280) : 280, unit: 'WPM', label: 'Velocidad', color: '#F97316' },
+          { icon: 'gauge', value: raw.wpm ?? '—', unit: 'WPM', label: 'Ritmo observado', color: '#F97316' },
           { icon: 'brain', value: Math.round(comp * 100), unit: '%', label: 'Comprensión', color: '#8B5CF6' },
           { icon: 'clock', value: (raw.time ?? 0).toFixed(0), unit: 's', label: 'Tiempo', color: '#3B82F6' },
         ],
         insight: passed
-          ? '¡Excelente! Hemos calibrado tus ejercicios a esta velocidad lectora.'
+          ? 'Compara tu resultado con otro pasaje de dificultad similar.'
           : 'Intenta leer con mayor atención la próxima vez para validar tu test.',
       };
     }
@@ -1347,9 +1378,8 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
         xpEarned: exercise.xp,
         stats: [
           { icon: 'clock', value: (raw.time ?? 60).toFixed(0), unit: 's', label: 'Tiempo', color: '#22C55E' },
-          { icon: 'eye', value: '100%', unit: '', label: 'Atención', color: '#8B5CF6' },
         ],
-        insight: '¡Gran trabajo! Mantener la atención expande el tramo útil de fijación ocular.',
+        insight: 'Has terminado la pausa de enfoque. Cuando quieras, vuelve al texto.',
       };
     }
     default:

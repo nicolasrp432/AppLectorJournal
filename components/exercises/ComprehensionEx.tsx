@@ -9,11 +9,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { ExerciseTopBar } from './ExerciseTopBar';
-import { pickPassage } from '../../constants/passages';
+import { pickPassage, type Passage } from '../../constants/passages';
+import { measuredWpm, wordCount, shuffleQuestions, summarizeAnswers, validQuestions } from '../../lib/assessment';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
-import { useRewardsStore } from '../../store/useRewardsStore';
-import { supabase, invokeEdgeFunction } from '../../lib/supabase';
+import { invokeEdgeFunction } from '../../lib/supabase';
 import { simpleHash } from '../../lib/text';
 import { dedupe } from '../../lib/taskQueue';
 
@@ -21,17 +21,24 @@ type Phase = 'read' | 'quiz';
 
 interface Props {
   accent?: string;
-  onFinish: (result: { correct: number; total: number; wpm: number; time: number }) => void;
+  length?: Passage['length'];
+  practiceOnly?: boolean;
+  onFinish: (result: ReturnType<typeof summarizeAnswers> & { wpm?: number; time: number }) => void;
   onQuit: () => void;
 }
 
-export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: Props) {
-  const basePassage = React.useMemo(() => pickPassage('medium'), []);
+export function ComprehensionExercise({ accent = '#EAB308', length = 'medium', practiceOnly = false, onFinish, onQuit }: Props) {
+  const [basePassage] = useState(() => {
+    const source = pickPassage(length);
+    return { ...source, questions: shuffleQuestions(source.questions) };
+  });
+  const quizStarted = useRef(false);
+  const busy = useRef(false);
   const [passage, setPassage] = useState(basePassage);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
   const [phase, setPhase] = useState<Phase>('read');
   const [qIdx, setQIdx] = useState(0);
-  const [answers, setAnswers] = useState<boolean[]>([]);
+  const [answers, setAnswers] = useState<(boolean | null)[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
 
@@ -55,19 +62,17 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
   // Las preguntas vienen PRECARGADAS con el pasaje (constants/passages). La IA es
   // OPCIONAL: solo se generan preguntas nuevas si el usuario lo pide con el botón.
   const regenerateWithAI = async () => {
-    if (isLoadingAI) return;
+    if (practiceOnly || isLoadingAI || quizStarted.current) return;
     setIsLoadingAI(true);
     setAiTried(true);
     try {
       const { data, error } = await dedupe(
-        `ai-questions:${simpleHash(basePassage.text)}`,
-        () => invokeEdgeFunction<{ questions: any[] }>('ai-questions', { text: basePassage.text, count: 3 }),
+        `ai-questions:${simpleHash(basePassage.text)}:${basePassage.questions.length}`,
+        () => invokeEdgeFunction<{ questions: unknown }>('ai-questions', { text: basePassage.text, count: basePassage.questions.length }),
       );
       if (error || !data) throw error || new Error('Respuesta de Edge Function vacía');
-      if (data.questions && data.questions.length > 0) {
-        setPassage({ ...basePassage, questions: data.questions });
-        setQIdx(0);
-        setAnswers([]);
+      if (!quizStarted.current && validQuestions(data.questions, basePassage.questions.length)) {
+        setPassage({ ...basePassage, questions: shuffleQuestions(data.questions) });
       }
     } catch (err) {
       console.warn('No se pudieron generar preguntas con IA; se mantienen las precargadas:', err);
@@ -94,15 +99,12 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
     }
   }, [activeSentence, phase, sentences.length]);
 
-  // Rewards powerup skip question state
-  const { owned, consume } = useRewardsStore();
-  const hasSkip = owned.includes('pw-skip');
-
   const startQuizPhase = () => {
     setPhase('quiz');
   };
 
   const handleNextPhase = () => {
+    quizStarted.current = true;
     readTimeRef.current = (Date.now() - readStart.current) / 1000;
     // Transición directa al quiz. (Antes había un volteo 3D con rotateY +
     // backfaceVisibility:'hidden' que en web dejaba la tarjeta "de canto" =
@@ -110,53 +112,37 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
     startQuizPhase();
   };
 
-  const handlePick = (i: number) => {
-    if (showFeedback) return;
-    setPicked(i);
-    setShowFeedback(true);
-    setTimeout(() => {
-      const correct = i === passage.questions[qIdx].correct;
-      const newAnswers = [...answers, correct];
-      setAnswers(newAnswers);
-      setPicked(null);
-      setShowFeedback(false);
-      
-      if (qIdx + 1 >= passage.questions.length) {
-        const wordCount = passage.text.split(/\s+/).length;
-        const wpm = readTimeRef.current > 0 ? Math.round((wordCount / readTimeRef.current) * 60) : 0;
-        onFinish({
-          correct: newAnswers.filter(Boolean).length,
-          total: passage.questions.length,
-          wpm,
-          time: (Date.now() - startTime.current) / 1000,
-        });
-      } else {
-        // Animate question card swing on correct/wrong
-        setQIdx(i => i + 1);
-      }
-    }, 1200);
-  };
-
-  const handleSkipQuestion = () => {
-    if (showFeedback) return;
-    consume('pw-skip');
-    
-    // Count this current question as correct
-    const newAnswers = [...answers, true];
-    setAnswers(newAnswers);
-    
-    if (qIdx + 1 >= passage.questions.length) {
-      const wordCount = passage.text.split(/\s+/).length;
-      const wpm = readTimeRef.current > 0 ? Math.round((wordCount / readTimeRef.current) * 60) : 0;
+  const record = (answer: boolean | null) => {
+    const next = [...answers, answer];
+    setAnswers(next);
+    if (next.length === passage.questions.length) {
       onFinish({
-        correct: newAnswers.filter(Boolean).length,
-        total: passage.questions.length,
-        wpm,
+        ...summarizeAnswers(next),
+        wpm: measuredWpm(wordCount(passage.text), readTimeRef.current),
         time: (Date.now() - startTime.current) / 1000,
       });
     } else {
-      setQIdx(i => i + 1);
+      busy.current = false;
+      setShowFeedback(false);
+      setPicked(null);
+      setQIdx(next.length);
     }
+  };
+
+  const handlePick = (i: number) => {
+    if (busy.current) return;
+    busy.current = true;
+    setPicked(i);
+    setShowFeedback(true);
+    setTimeout(() => record(i === passage.questions[qIdx].correct), 1200);
+  };
+
+  // La omisión permite explorar la pregunta sin convertirla en acierto.
+  const handleSkipQuestion = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setShowFeedback(true);
+    setTimeout(() => record(null), 1200);
   };
 
   const handlePressSentence = (idx: number) => {
@@ -188,7 +174,7 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
               <View style={styles.header}>
                 <Text style={styles.eyebrow}>Lectura con comprensión</Text>
                 <Text style={styles.passageTitle}>{passage.title}</Text>
-                {isLoadingAI ? (
+                {practiceOnly ? null : isLoadingAI ? (
                   <View style={styles.aiBadgeLoading}>
                     <ActivityIndicator size="small" color={accent} style={{ marginRight: 6 }} />
                     <Text style={styles.aiBadgeText}>Generando preguntas con IA…</Text>
@@ -207,7 +193,7 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
               <View style={[styles.tipBanner, { backgroundColor: `${accent}12`, borderColor: `${accent}25` }]}>
                 <Ionicons name="bulb" size={16} color={accent} style={{ marginRight: 6 }} />
                 <Text style={[styles.tipBannerText, { color: '#374151' }]}>
-                  Toca cualquier línea del texto para guiar tus ojos y evitar regresar.
+                  Toca una oración para resaltarla. Puedes volver a leer cualquier parte.
                 </Text>
               </View>
 
@@ -302,7 +288,7 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
                 })}
               </View>
 
-              {hasSkip && !showFeedback && (
+              {practiceOnly && !showFeedback && (
                 <View style={styles.skipContainer}>
                   <View style={styles.divider} />
                   <Pressable
@@ -310,7 +296,7 @@ export function ComprehensionExercise({ accent = '#EAB308', onFinish, onQuit }: 
                     style={[styles.skipBtn, { borderColor: '#F97316' }]}
                   >
                     <Ionicons name="sparkles" size={16} color="#F97316" />
-                    <Text style={styles.skipBtnText}>Saltar pregunta (Usar power-up)</Text>
+                    <Text style={styles.skipBtnText}>Omitir y ver respuesta</Text>
                   </Pressable>
                 </View>
               )}

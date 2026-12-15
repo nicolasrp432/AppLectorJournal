@@ -95,7 +95,8 @@ interface Props {
   /** @deprecated La fase de estudio es ahora autoguiada; ya no se auto-avanza por tiempo. */
   studyMs?: number;
   accent?: string;
-  palaceId?: string; // New palaceId prop
+  palaceId?: string;
+  practiceOnly?: boolean;
   /**
    * Modo de recuerdo:
    * - 'recognition' (niveles bajos): se da el objeto y el usuario toca la
@@ -112,7 +113,7 @@ interface Props {
    * resultado programa el repaso espaciado SM-2 del palacio.
    */
   delayed?: boolean;
-  onFinish: (result: { correct: number; total: number; time: number }) => void;
+  onFinish: (result: { correct: number; total: number; time: number; assisted: boolean }) => void;
   onQuit: () => void;
 }
 
@@ -131,12 +132,12 @@ function getSurrealLociAssociation(roomLabel: string, objectWord: string): strin
     .replace('{ROOM}', roomLabel.toLowerCase());
 }
 
-export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, recallMode = 'recognition', delayed = false, onFinish, onQuit }: Props) {
+export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practiceOnly = false, recallMode = 'recognition', delayed = false, onFinish, onQuit }: Props) {
   const { getPalace, reviewPalace } = useLociStore();
   const customPalace = palaceId ? getPalace(palaceId) : undefined;
 
   const [assoc] = useState(() => {
-    if (customPalace && customPalace.memories) {
+    if (customPalace?.memories?.length) {
       const themeName = customPalace.theme || 'casa';
       const ALL_ROOMS = themeName !== 'custom' ? (ROOM_THEMES[themeName as keyof typeof ROOM_THEMES] || ROOM_THEMES.casa) : ROOM_THEMES.casa;
       return customPalace.memories.map((m, i) => {
@@ -192,7 +193,8 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, recallMo
 
   // Loci Hint state
   const { owned, consume } = useRewardsStore();
-  const hasHint = owned.includes('pw-hint');
+  const hasHint = practiceOnly || owned.includes('pw-hint');
+  const usedHint = React.useRef(false);
   const [hintActive, setHintActive] = useState(false);
 
   // Fase de estudio AUTOGUIADA: el usuario avanza con el botón "Siguiente"
@@ -224,10 +226,10 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, recallMo
       const correctCount = newAnswers.filter(Boolean).length;
       // Programa el repaso espaciado del palacio (solo palacios reales del
       // usuario; reviewPalace ignora los de ejemplo).
-      if (palaceId) {
+      if (palaceId && !practiceOnly && !usedHint.current) {
         reviewPalace(palaceId, scoreToQuality(assoc.length ? correctCount / assoc.length : 0));
       }
-      onFinish({ correct: correctCount, total: assoc.length, time: (Date.now() - startTime.current) / 1000 });
+      onFinish({ correct: correctCount, total: assoc.length, assisted: usedHint.current, time: (Date.now() - startTime.current) / 1000 });
     } else {
       setRecallIdx(i => i + 1);
     }
@@ -335,13 +337,14 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, recallMo
             {hasHint && !hintActive && !feedback && (
               <Pressable
                 onPress={() => {
-                  consume('pw-hint');
+                  if (!practiceOnly) consume('pw-hint');
+                  usedHint.current = true;
                   setHintActive(true);
                 }}
                 style={styles.lociHintBtn}
               >
                 <Ionicons name="bulb" size={16} color="#fff" />
-                <Text style={styles.lociHintBtnText}>Revelar habitación (Usar pista)</Text>
+                <Text style={styles.lociHintBtnText}>{practiceOnly ? 'Revelar habitación gratis' : 'Usar pista · solo práctica, sin nota'}</Text>
               </Pressable>
             )}
 

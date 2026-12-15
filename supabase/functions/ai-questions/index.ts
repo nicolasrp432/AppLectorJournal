@@ -14,6 +14,11 @@ serve(async (req) => {
 
   try {
     const { text, count = 3 } = await req.json();
+    if (typeof text !== 'string' || !text.trim() || !Number.isInteger(count) || count < 1 || count > 10) {
+      return new Response(JSON.stringify({ error: 'Texto o cantidad no válidos' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
     const apiKey = (Deno.env.get('GEMINI_API_KEY') || Deno.env.get('EXPO_PUBLIC_GEMINI_API_KEY'))?.trim().replace(/^["']|["']$/g, "");
 
     if (!apiKey) {
@@ -32,7 +37,8 @@ serve(async (req) => {
           contents: [{
             parts: [{
               text: `Eres un experto en comprensión lectora. Dado el siguiente texto en español, genera exactamente ${count} preguntas de comprensión.
-Cada pregunta debe tener 4 opciones (A, B, C, D) y una única respuesta correcta (índice 0-3).
+Cada pregunta debe tener 4 opciones diferentes sin letras ni números de posición y una única respuesta correcta (índice 0-3).
+Formula preguntas que se puedan resolver con el texto, incluyendo una sobre la idea central y otra que requiera inferir. No inventes datos.
 Responde estrictamente con un JSON válido en el formato requerido.
 
 Texto: ${JSON.stringify(text)}`
@@ -79,36 +85,36 @@ Texto: ${JSON.stringify(text)}`
 
     // Validate Gemini response — handle empty/blocked candidates
     const candidate = result.candidates?.[0];
-    const fallbackQuestions = {
-      questions: [{
-        q: '¿Cuál es la idea principal del texto?',
-        opts: ['Idea A', 'Idea B', 'Idea C', 'Idea D'],
-        correct: 0
-      }]
-    };
-
-    if (!candidate || candidate.finishReason === 'SAFETY' || !candidate.content?.parts?.[0]?.text) {
-      return new Response(JSON.stringify(fallbackQuestions), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
+    // Ningún resultado de relleno debe poder convertirse en una nota.
+    const unavailable = () => new Response(JSON.stringify({ error: 'No se pudieron validar las preguntas.' }), {
+      status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+    if (!candidate?.content?.parts?.[0]?.text || candidate.finishReason === 'SAFETY') return unavailable();
     let parsed;
     try {
-      const textResponse = candidate.content.parts[0].text;
-      parsed = JSON.parse(textResponse);
-    } catch (parseErr) {
-      // Gemini returned malformed JSON despite responseMimeType
-      return new Response(JSON.stringify(fallbackQuestions), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      parsed = JSON.parse(candidate.content.parts[0].text);
+    } catch {
+      return unavailable();
+    }
+    const items = parsed?.questions;
+    if (!Array.isArray(items) || items.length !== count) return unavailable();
+    const seen = new Set<string>();
+    for (const item of items) {
+      if (!item || typeof item.q !== 'string' || !item.q.trim() ||
+          !Array.isArray(item.opts) || item.opts.length !== 4 ||
+          !Number.isInteger(item.correct) || item.correct < 0 || item.correct > 3) return unavailable();
+      const key = item.q.trim().toLowerCase();
+      const opts = item.opts.map((v: unknown) => typeof v === 'string' ? v.trim().toLowerCase() : '');
+      if (seen.has(key) || opts.includes('') || new Set(opts).size !== 4 ||
+          opts.every((s: string) => /^idea [a-d]$/.test(s))) return unavailable();
+      seen.add(key);
     }
 
     return new Response(JSON.stringify(parsed), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Error interno' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

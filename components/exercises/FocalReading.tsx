@@ -18,6 +18,7 @@ import { simpleHash } from '../../lib/text';
 import { dedupe } from '../../lib/taskQueue';
 import { ReadingGoalStep } from './ReadingGoalStep';
 import type { ReadingGoalId } from '../../lib/readingGoals';
+import { shuffleQuestions } from '../../lib/assessment';
 
 type Mode = 'rsvp' | 'guide' | 'chunk';
 // 'goal' va antes de 'config': declarar para qué se lee recalibra la
@@ -26,7 +27,7 @@ type Mode = 'rsvp' | 'guide' | 'chunk';
 type Phase = 'goal' | 'config' | 'reading' | 'quiz';
 
 interface FocalReadingResult {
-  wpm: number;
+  configuredWpm: number;
   mode: Mode;
   time: number;
   comprehension: number;
@@ -63,6 +64,7 @@ function PageFlipWrapper({ children }: { children: React.ReactNode }) {
 }
 
 interface Props {
+  practiceOnly?: boolean;
   initialWpm?: number;
   initialMode?: Mode;
   accent?: string;
@@ -70,9 +72,12 @@ interface Props {
   onQuit: () => void;
 }
 
-export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', accent = '#F97316', onFinish, onQuit }: Props) {
-  const passage = React.useMemo(() => pickPassage('medium'), []);
-  const words = React.useMemo(() => passage.text.split(/\s+/), [passage]);
+export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', accent = '#F97316', practiceOnly = false, onFinish, onQuit }: Props) {
+  const [passage] = useState(() => {
+    const source = pickPassage('medium');
+    return { ...source, questions: shuffleQuestions(source.questions) };
+  });
+  const words = React.useMemo(() => passage.text.trim().split(/\s+/), [passage]);
 
   const [wpm, setWpm] = useState(initialWpm);
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -92,6 +97,7 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
   const [isLoadingAI, setIsLoadingAI] = useState(false);
 
   useEffect(() => {
+    if (practiceOnly) return;
     let active = true;
     async function analyzeText() {
       setIsLoadingAI(true);
@@ -113,9 +119,6 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
             suggestedWpm: cachedData.suggested_wpm,
           };
           setAiAnalysis(formatted);
-          if (formatted.suggestedWpm) {
-            setWpm(formatted.suggestedWpm);
-          }
           setIsLoadingAI(false);
           return;
         }
@@ -132,9 +135,6 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
         }
         if (data && active) {
           setAiAnalysis(data);
-          if (data.suggestedWpm) {
-            setWpm(data.suggestedWpm);
-          }
           // Persist the result in database for future sessions (caché por hash).
           await supabase.from('reading_analyses').insert({
             library_item_id: passage.id,
@@ -147,7 +147,7 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
       } catch (err) {
         console.warn('AI reading analysis failed, using defaults:', err);
         if (active) {
-          setAiAnalysis({ difficulty: 'medio', explanation: 'Análisis no disponible.', suggestedWpm: 280 });
+          setAiAnalysis(null);
         }
       } finally {
         if (active) setIsLoadingAI(false);
@@ -157,7 +157,7 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
     return () => {
       active = false;
     };
-  }, [passage]);
+  }, [passage, practiceOnly]);
 
   const progressVal = useSharedValue(0);
   useEffect(() => {
@@ -220,7 +220,7 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
       setFeedback(null);
       if (qi + 1 >= passage.questions.length) {
         const totalCorrect = Object.entries(newPicked).filter(([k, v]) => passage.questions[+k].correct === v).length;
-        onFinish({ wpm, mode, time: readSeconds, comprehension: totalCorrect / passage.questions.length, correct: totalCorrect, total: passage.questions.length, goal: goal ?? undefined, targetWpm });
+        onFinish({ configuredWpm: wpm, mode, time: readSeconds, comprehension: totalCorrect / passage.questions.length, correct: totalCorrect, total: passage.questions.length, goal: goal ?? undefined, targetWpm });
       } else {
         setQIdx(qi + 1);
       }
@@ -271,7 +271,7 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
 
           <View style={styles.wpmCard}>
             <View style={styles.wpmRow}>
-              <Text style={styles.sectionLabel}>Velocidad</Text>
+              <Text style={styles.sectionLabel}>Ritmo de presentación</Text>
               <Text style={[styles.wpmValue, { color: accent }]}>{wpm} <Text style={styles.wpmUnit}>WPM</Text></Text>
             </View>
             <View style={styles.wpmControls}>
@@ -327,7 +327,7 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
           <View style={[styles.tipBox, { backgroundColor: accent + '10', borderColor: accent + '25' }]}>
             <Text style={[styles.tipText, { color: '#374151' }]}>
               <Text style={{ color: accent, fontFamily: FONTS.headingSemi }}>Tip: </Text>
-              Después leerás {passage.questions.length} preguntas. La comprensión cuenta tanto como la velocidad.
+              Después responderás {passage.questions.length} preguntas. Solo los aciertos cuentan para la nota.
             </Text>
           </View>
 

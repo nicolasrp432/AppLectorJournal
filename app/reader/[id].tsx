@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
   NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator,
-  FlatList, Dimensions,
+  FlatList, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -31,11 +31,20 @@ const ACCENT = COLORS.swift;
 // RSVP (palabra a palabra) se limita para textos largos: leer un libro entero
 // así no es agradable y conviene proteger el rendimiento. Para libros está el
 // modo "Páginas".
-const RSVP_LIMIT = 2500;
+
 const PAGE_WORDS = 280; // palabras por página en el modo paginado
-const { width: PAGE_W } = Dimensions.get('window');
+
 
 export default function ReaderScreen() {
+  const {width: PAGE_W} = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollMetrics = useRef({height:0, content:0, start:0, restored:false});
+  const restore = () => {
+    const m = scrollMetrics.current;
+    if (m.restored || !m.height || !m.content) return;
+    m.restored = true;
+    scrollRef.current?.scrollTo({y: Math.max(0, m.content - m.height) * m.start, animated:false});
+  };
   const { id, mode: entryMode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const { get, update, ensureContent } = useLibraryStore();
   const { addXP } = useProfileStore();
@@ -94,8 +103,8 @@ export default function ReaderScreen() {
     [book?.content],
   );
 
-  // RSVP limitado para textos largos (no rompe nada con libros enormes).
-  const rsvpWords = React.useMemo(() => words.slice(0, RSVP_LIMIT), [words]);
+  // Los tres modos usan la extensión completa del texto.
+  const rsvpWords = words;
 
   // Páginas para el modo "libro" (página a página).
   const pages = React.useMemo(() => {
@@ -260,11 +269,13 @@ export default function ReaderScreen() {
     router.back();
   };
 
-  const startReading = () => {
+  const startReading = (restart=false) => {
+    const saved = restart ? 0 : (book?.progress ?? 0);
+    scrollMetrics.current = {height:0,content:0,start:saved,restored:false};
     startRef.current = Date.now();
-    setWordIdx(resumeWordIdx);
-    setScrollPct(book?.progress ?? 0);
-    setPageIdx(Math.min(pages.length - 1, Math.floor((book?.progress ?? 0) * pages.length)));
+    setWordIdx(restart ? 0 : resumeWordIdx);
+    setScrollPct(saved);
+    setPageIdx(Math.min(pages.length - 1, Math.floor(saved * pages.length)));
     setPhase('reading');
     if (mode === 'rsvp') setPlaying(true);
   };
@@ -283,7 +294,7 @@ export default function ReaderScreen() {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const maxScroll = contentSize.height - layoutMeasurement.height;
     if (maxScroll > 0) {
-      setScrollPct(Math.min(1, contentOffset.y / maxScroll));
+      setScrollPct(Math.max(0, Math.min(1, contentOffset.y / maxScroll)));
     }
   };
 
@@ -347,13 +358,6 @@ export default function ReaderScreen() {
                 ))}
               </View>
 
-              {words.length > RSVP_LIMIT && (
-                <Text style={styles.longTextHint}>
-                  Texto largo ({words.length.toLocaleString()} palabras). Para leerlo
-                  completo usa “Páginas”; “RSVP” se limita a {RSVP_LIMIT.toLocaleString()} palabras.
-                </Text>
-              )}
-
               {/* WPM stepper (only for RSVP) */}
               {mode === 'rsvp' && (
                 <>
@@ -380,12 +384,12 @@ export default function ReaderScreen() {
               )}
 
               <View style={{ height: 24 }} />
-              <PushButton color={ACCENT} onPress={startReading}>
+              <PushButton color={ACCENT} onPress={()=>startReading()}>
                 {resumeWordIdx > 0 ? `Continuar (${Math.round((book.progress ?? 0) * 100)}% leído)` : 'Comenzar lectura'}
               </PushButton>
               {resumeWordIdx > 0 && (
                 <Pressable
-                  onPress={() => { setWordIdx(0); setScrollPct(0); startReading(); }}
+                  onPress={() => startReading(true)}
                   style={{ alignItems: 'center', paddingVertical: 10 }}
                 >
                   <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted }}>
@@ -577,6 +581,9 @@ export default function ReaderScreen() {
         </SafeAreaView>
 
         <ScrollView
+          ref={scrollRef}
+          onLayout={e=>{scrollMetrics.current.height=e.nativeEvent.layout.height; restore();}}
+          onContentSizeChange={(_,h)=>{scrollMetrics.current.content=h; restore();}}
           contentContainerStyle={styles.scrollReadContent}
           showsVerticalScrollIndicator={false}
           onScroll={handleScroll}
@@ -774,10 +781,10 @@ const styles = StyleSheet.create({
   playBtnText:      { fontSize: 22, color: '#fff' },
 
   // Scroll reading
-  scrollReadContent:{ padding: 24 },
+  scrollReadContent:{ padding: 24, width:'100%',maxWidth:730,alignSelf:'center' },
   divider:          { height: 1, backgroundColor: COLORS.border, marginVertical: 20 },
   scrollText:       { fontFamily: FONTS.bodyLight, fontSize: 16, lineHeight: 28, color: '#1F2937' },
-  pageContent:      { padding: 24, paddingBottom: 16 },
+  pageContent:      { width:'100%',maxWidth:730,alignSelf:'center',padding: 24, paddingBottom: 16 },
   pageNav:          { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   pageNavBtn:       { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surface },
   pageNavLabel:     { flex: 1, textAlign: 'center', fontFamily: FONTS.headingSemi, fontSize: 13, color: COLORS.muted },

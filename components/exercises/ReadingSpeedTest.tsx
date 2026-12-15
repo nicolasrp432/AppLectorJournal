@@ -10,7 +10,7 @@ import { ExerciseTopBar } from './ExerciseTopBar';
 import { MascotChar } from '../ui/MascotChar';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
-import { usePrefsStore } from '../../store/usePrefsStore';
+import { measuredWpm, shuffleQuestions, wordCount } from '../../lib/assessment';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -18,41 +18,32 @@ type Phase = 'intro' | 'read' | 'quiz' | 'result';
 
 interface Props {
   accent?: string;
-  onFinish: (result: { correct: number; total: number; wpm: number; time: number; comprehension: number }) => void;
+  onFinish: (result: { correct: number; total: number; wpm?: number; time: number; comprehension: number }) => void;
   onQuit: () => void;
 }
 
 const PASSAGE = {
-  title: 'El Cerebro y la Lectura',
-  text: 'Cuando lees, tu cerebro no realiza un escaneo continuo de las palabras, sino que da pequeños saltos llamados sacadas. Durante estas sacadas, que duran unos pocos milisegundos, estás funcionalmente ciego. El procesamiento real del texto ocurre durante las pausas entre saltos, conocidas como fijaciones. Un lector promedio realiza una fijación por cada palabra, lo que limita su velocidad a unas doscientas cincuenta palabras por minuto. Sin embargo, el cerebro es altamente plástico y flexible. Con el entrenamiento adecuado de visión periférica y la eliminación de la subvocalización, es posible capturar de tres a cuatro palabras por fijación. Esto te permite duplicar o triplicar tu velocidad de lectura sin sacrificar la comprensión, abriendo una ventana directa al conocimiento eficiente.',
-  words: 125,
+  title: 'El banco junto al río',
+  text: 'Cuando abrió la biblioteca del barrio, el equipo instaló un banco junto a la entrada. Desde allí se veía el río, pero a mediodía el sol caía de frente y casi nadie se sentaba a leer. Antes de comprar otro banco, Vera pidió permiso para mover el que ya tenían. Durante una semana lo colocó bajo el toldo del mercado. A la semana siguiente lo llevó bajo los árboles del paseo. A la misma hora cada día, anotó cuántas personas se sentaban y cuánto tiempo se quedaban. Bajo el toldo pasaba más gente, pero bajo los árboles los lectores permanecían casi el doble de tiempo. Como la biblioteca quería ofrecer un lugar para leer sin prisa, el equipo dejó el banco en el paseo.',
   questions: [
-    {
-      q: '¿Cómo se llaman los saltos oculares que ocurren durante la lectura?',
-      opts: ['Fijaciones', 'Sacadas', 'Subvocalizaciones', 'Regresiones'],
-      correct: 1,
-    },
-    {
-      q: '¿Cuándo ocurre el procesamiento real del texto por parte del cerebro?',
-      opts: ['Durante las sacadas', 'Durante las fijaciones', 'Al parpadear', 'Al subvocalizar'],
-      correct: 1,
-    },
-    {
-      q: '¿Cuál es el beneficio de entrenar la visión periférica?',
-      opts: ['Ver en la oscuridad', 'Evitar parpadear', 'Capturar más palabras por fijación', 'Disminuir las pausas cerebrales'],
-      correct: 2,
-    },
+    { q: '¿Qué problema tenía el sitio original?',
+      opts: ['Estaba lejos de la biblioteca', 'El sol daba de frente al mediodía', 'El río impedía el paso', 'El banco estaba roto'], correct: 1 },
+    { q: '¿Por qué eligieron el paseo a pesar de que por el mercado pasaba más gente?',
+      opts: ['Se podía leer durante más tiempo', 'Había más bancos', 'Era la única zona cubierta', 'Estaba más cerca de la entrada'], correct: 0 },
+    { q: '¿Qué limitación tiene la comparación de Vera?',
+      opts: ['Nunca midió el tiempo de uso', 'Usó dos bancos distintos', 'El tiempo atmosférico pudo variar entre semanas', 'Solo contó a la gente del mercado'], correct: 2 },
   ],
 };
 
 export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props) {
+  const [questions] = useState(() => shuffleQuestions(PASSAGE.questions));
   const [phase, setPhase] = useState<Phase>('intro');
   const [isReadingStarted, setIsReadingStarted] = useState(false);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<boolean[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
-  const [calculatedWpm, setCalculatedWpm] = useState(280);
+  const [calculatedWpm, setCalculatedWpm] = useState<number | undefined>(undefined);
   const [comprehensionScore, setComprehensionScore] = useState(0);
 
   const testStart = useRef(Date.now());
@@ -88,7 +79,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
     setShowFeedback(true);
     
     setTimeout(() => {
-      const correct = i === PASSAGE.questions[qIdx].correct;
+      const correct = i === questions[qIdx].correct;
       const newAnswers = [...answers, correct];
       setAnswers(newAnswers);
       setPicked(null);
@@ -99,16 +90,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
         const comp = totalCorrect / PASSAGE.questions.length;
         setComprehensionScore(comp);
 
-        const wpm = readTimeRef.current > 0 ? Math.round((PASSAGE.words / readTimeRef.current) * 60) : 250;
-        const finalWpm = Math.max(100, Math.min(800, wpm)); // Clamp to sensible bounds
-        setCalculatedWpm(finalWpm);
-
-        // If comprehension is sufficient (>= 60%), update the user defaults!
-        if (comp >= 0.6) {
-          usePrefsStore.getState().update({ wpm_default: finalWpm }).catch(err => {
-            console.warn('Failed to update wpm_default in store:', err);
-          });
-        }
+        setCalculatedWpm(measuredWpm(wordCount(PASSAGE.text), readTimeRef.current));
 
         triggerFadeTransition(() => {
           setPhase('result');
@@ -142,7 +124,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
             </View>
             <Text style={styles.title}>Diagnóstico Inicial</Text>
             <Text style={styles.subtitle}>
-              Para adaptar la experiencia a tus capacidades, mediremos tu velocidad y comprensión lectora base en tres pasos rápidos.
+              Lee a tu ritmo. Verás cuánto tardaste y qué preguntas acertaste sobre este texto.
             </Text>
 
             <View style={styles.stepsCard}>
@@ -161,7 +143,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.stepTitle}>Responde 3 preguntas</Text>
-                  <Text style={styles.stepDesc}>Evaluaremos tu nivel de retención. Necesitamos al menos 60% de comprensión para validar el test.</Text>
+                  <Text style={styles.stepDesc}>Pon a prueba un detalle, una decisión y una conclusión del texto.</Text>
                 </View>
               </View>
               <View style={styles.stepRow}>
@@ -169,8 +151,8 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
                   <Text style={styles.stepDotText}>3</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.stepTitle}>¡Obtén tu nivel base!</Text>
-                  <Text style={styles.stepDesc}>Calibraremos la velocidad base de los ejercicios futuros de acuerdo a tu puntuación.</Text>
+                  <Text style={styles.stepTitle}>Consulta tu resultado</Text>
+                  <Text style={styles.stepDesc}>Tres preguntas dan una primera referencia. Para comparar, usa otro texto de dificultad similar.</Text>
                 </View>
               </View>
             </View>
@@ -237,7 +219,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
   }
 
   if (phase === 'quiz') {
-    const q = PASSAGE.questions[qIdx];
+    const q = questions[qIdx];
     return (
       <View style={styles.container}>
         <ExerciseTopBar progress={0.3 + (qIdx / PASSAGE.questions.length) * 0.5} accent={accent} onQuit={onQuit} title={`Pregunta ${qIdx + 1}/3`} />
@@ -292,18 +274,15 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
             <MascotChar which={validated ? 'joy' : 'calm'} size={120} expression={validated ? 'happy' : 'sleepy'} />
           </View>
 
-          <Text style={styles.title}>{validated ? '¡Diagnóstico Listo!' : 'Test no Concluyente'}</Text>
+          <Text style={styles.title}>{validated ? 'Ya tienes una referencia' : 'Vamos a revisar la lectura'}</Text>
           <Text style={styles.subtitle}>
-            {validated 
-              ? 'Hemos medido tu velocidad y comprensión con éxito. Tus configuraciones de lectura han sido actualizadas.'
-              : 'Tu comprensión fue menor al 60%. Es probable que hayas leído con prisa. Mantendremos la velocidad recomendada base de 280 WPM para entrenar tu foco.'
-            }
+            {validated ? 'Así te ha ido en este pasaje.' : 'Acertaste menos de dos preguntas. Revisa qué indicios te faltaron.'}
           </Text>
 
           <View style={styles.resultStatsCard}>
             <View style={styles.statBox}>
               <Text style={styles.statLabel}>Velocidad</Text>
-              <Text style={[styles.statValue, { color: accent }]}>{validated ? calculatedWpm : 280}</Text>
+              <Text style={[styles.statValue, { color: accent }]}>{calculatedWpm ?? '—'}</Text>
               <Text style={styles.statUnit}>WPM</Text>
             </View>
             <View style={styles.statDivider} />
@@ -319,10 +298,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
           <View style={styles.insightBox}>
             <Ionicons name="sparkles" size={18} color={accent} style={{ marginRight: 8 }} />
             <Text style={styles.insightText}>
-              {validated
-                ? `¡Excelente! Empezarás tu entrenamiento lector en el nivel de ${calculatedWpm} WPM. Esto personalizará tu experiencia en cada ejercicio.`
-                : 'Consejo: La velocidad no sirve sin comprensión. Intenta fijar la mirada en cada línea concentrándote plenamente en absorber los conceptos, no solo en acabar rápido.'
-              }
+              {validated ? 'Intenta explicar de memoria por qué eligieron ese lugar.' : 'Vuelve a leer y busca qué quería conseguir la biblioteca.'}
             </Text>
           </View>
         </ScrollView>

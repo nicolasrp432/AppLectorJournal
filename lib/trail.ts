@@ -1,0 +1,108 @@
+import { QUESTS } from '../constants/quests';
+
+export const DAY = 86_400_000;
+export type Step = 'read' | 'recall' | 'compare' | 'apply' | 'explain';
+export type Mode = 'new' | 'review' | 'practice';
+export type Draft = {
+  id: string; step: Step; mode: Mode; answer: string; checks: number[];
+  order: number[]; choice?: number; started: number; skipped?: boolean;
+};
+export type Recall = { at: number; answer: string; checks: number[]; skipped: boolean };
+export type Entry = Recall & { choice: number; started: number; reviews: Recall[] };
+export type Trail = { records: Record<string, Entry>; draft?: Draft };
+export type Action =
+  | { type: 'start'; id: string; now: number; order: number[] }
+  | { type: 'recall' }
+  | { type: 'write'; text: string }
+  | { type: 'compare'; skip: boolean }
+  | { type: 'toggle'; index: number }
+  | { type: 'apply' }
+  | { type: 'pick'; choice: number }
+  | { type: 'finish'; now: number }
+  | { type: 'discard' };
+
+export const freshTrail = (): Trail => ({ records: {} });
+
+/** Dos ventanas de práctica, medidas desde la lectura. Si se vuelve tarde,
+ * dejar al menos un día entre intentos. Nunca contar un repaso adelantado. */
+export function dueAt(record: Entry) {
+  if (!record.reviews.length) return record.at + DAY;
+  if (record.reviews.length === 1) return Math.max(record.at + 7 * DAY, record.reviews[0].at + DAY);
+  return Infinity;
+}
+
+export function recommendation(state: Trail, now: number) {
+  if (state.draft) return state.draft.id;
+  const byTime = QUESTS.filter(q => state.records[q.id] && dueAt(state.records[q.id]) <= now)
+    .sort((a,b) => dueAt(state.records[a.id]) - dueAt(state.records[b.id]));
+  return (byTime[0] ?? QUESTS.find(q => !state.records[q.id]))?.id;
+}
+
+export function optionOrder(length: number, random = Math.random) {
+  const values = Array.from({length}, (_,i) => i);
+  for (let i=length-1; i>0; i--) {
+    const j = Math.floor(random() * (i+1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+
+export function advance(state: Trail, action: Action): Trail {
+  const d = state.draft;
+  if (action.type === 'start') {
+    const q = QUESTS.find(item => item.id === action.id);
+    if (d || !q || action.order.length !== q.options.length ||
+        !q.options.every((_,i) => action.order.includes(i))) return state;
+    const prev = state.records[q.id];
+    const mode: Mode = !prev ? 'new' : dueAt(prev) <= action.now ? 'review' : 'practice';
+    return { ...state, draft: { id:q.id, mode, started:action.now, order:action.order,
+      step: mode === 'review' ? 'recall' : 'read', answer:'', checks:[] } };
+  }
+  if (!d) return state;
+  const quest = QUESTS.find(q => q.id === d.id);
+  if (!quest) return state;
+  const patch = (change: Partial<Draft>) => ({...state, draft: {...d,...change}});
+  switch (action.type) {
+    case 'discard': return { records: state.records };
+    case 'recall': return d.step === 'read' ? patch({step:'recall'}) : state;
+    case 'write': return d.step === 'recall' ? patch({answer:action.text.slice(0,800)}) : state;
+    case 'compare':
+      if (d.step !== 'recall' || (!action.skip && !d.answer.trim())) return state;
+      return patch({step:'compare', skipped:action.skip, answer:action.skip ? '' : d.answer.trim()});
+    case 'toggle': {
+      const i = action.index;
+      if (d.step !== 'compare' || d.skipped || !quest.ideas[i]) return state;
+      return patch({checks: d.checks.includes(i) ? d.checks.filter(n => n !== i) : [...d.checks,i]});
+    }
+    case 'apply':
+      return d.step === 'compare' && d.mode !== 'review' ? patch({step:'apply'}) : state;
+    case 'pick':
+      return d.step === 'apply' && d.order.includes(action.choice) ?
+        patch({step:'explain', choice:action.choice}) : state;
+    case 'finish': {
+      if (d.mode === 'review' ? d.step !== 'compare' : d.step !== 'explain') return state;
+      const records = {...state.records};
+      const prev = records[d.id];
+      const result = { at:action.now, checks:d.checks, answer:d.answer, skipped:!!d.skipped };
+      if (d.mode === 'new' && !prev && d.choice !== undefined) {
+        records[d.id] = {...result, started:d.started, choice:d.choice, reviews:[]};
+      } else if (d.mode === 'review' && prev && dueAt(prev) <= action.now) {
+        records[d.id] = {...prev, reviews:[...prev.reviews,result]};
+      }
+      return {records};
+    }
+  }
+}
+
+export function summary(state: Trail) {
+  const completed = QUESTS.filter(q => state.records[q.id]);
+  const applied = completed.filter(q => state.records[q.id].choice === q.correct).length;
+  const reviewed = completed.flatMap(q => state.records[q.id].reviews);
+  return {
+    completed: completed.length, applied, reviewed:reviewed.length,
+    remembered:reviewed.reduce((n,r) => n + r.checks.length,0),
+    possible:completed.reduce((n,q) => n+state.records[q.id].reviews.length*q.ideas.length,0),
+    // Las estrellas recompensan el trabajo, nunca se interpretan como comprensión.
+    stars: completed.length + reviewed.length,
+  };
+}

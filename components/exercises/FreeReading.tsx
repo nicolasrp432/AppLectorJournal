@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickPassage } from '../../constants/passages';
+import { measuredWpm, shuffleQuestions, wordCount } from '../../lib/assessment';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
 
 type Phase = 'reading' | 'quiz';
 
 interface FreeReadingResult {
-  wpm: number;
+  wpm?: number;
   mode: 'free';
   time: number;
   comprehension: number;
@@ -23,8 +24,11 @@ interface Props {
 }
 
 export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Props) {
-  const passage = React.useMemo(() => pickPassage('medium'), []);
-  const wordCount = React.useMemo(() => passage.text.split(/\s+/).length, [passage]);
+  const [passage] = useState(() => {
+    const source = pickPassage('medium');
+    return { ...source, questions: shuffleQuestions(source.questions) };
+  });
+  const words = wordCount(passage.text);
 
   const [phase, setPhase] = useState<Phase>('reading');
   const [scrollPct, setScrollPct] = useState(0);
@@ -33,16 +37,11 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
   const [picked, setPicked] = useState<number | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
 
-  const startTime  = React.useRef<number | null>(null);
+  // El texto ya es visible antes del primer scroll.
   const totalStart = React.useRef(Date.now());
-  const hasStarted = React.useRef(false);
-  const wpmRef     = React.useRef(0);
+  const wpmRef = React.useRef<number | undefined>(undefined);
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (!hasStarted.current) {
-      hasStarted.current = true;
-      startTime.current = Date.now();
-    }
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const maxScroll = contentSize.height - layoutMeasurement.height;
     if (maxScroll > 0) {
@@ -51,10 +50,7 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
   };
 
   const finishReading = () => {
-    const readSeconds = startTime.current
-      ? (Date.now() - startTime.current) / 1000
-      : (Date.now() - totalStart.current) / 1000;
-    wpmRef.current = readSeconds > 0 ? Math.round((wordCount / readSeconds) * 60) : 0;
+    wpmRef.current = measuredWpm(words, (Date.now() - totalStart.current) / 1000);
     setPhase('quiz');
   };
 
@@ -101,7 +97,7 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
           scrollEventThrottle={16}
         >
           <View style={styles.header}>
-            <Text style={styles.eyebrow}>{wordCount} palabras</Text>
+            <Text style={styles.eyebrow}>{words} palabras</Text>
             <Text style={styles.passageTitle}>{passage.title}</Text>
           </View>
           <View style={styles.passageCard}>

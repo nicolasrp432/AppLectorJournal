@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { calculateSM2 } from '../lib/sm2';
 import { useProfileStore } from './useProfileStore';
-import { useSessionStore } from './useSessionStore';
+import { useDailyMissionStore } from './useDailyMissionStore';
 import type { Deck, Flashcard } from '../types/db';
 
 interface FlashcardState {
@@ -531,7 +531,8 @@ export const useFlashcardStore = create<FlashcardState>()(
       },
 
       finishSession: async (deckId: string, cardsReviewed: number) => {
-        const xpEarned = 30; // reward exactly 30 XP per completed review session
+        if (!Number.isInteger(cardsReviewed) || cardsReviewed < 1) return 0;
+        const xpEarned = 30;
         await useProfileStore.getState().addXP(xpEarned);
 
         const profile = useProfileStore.getState().profile;
@@ -545,19 +546,9 @@ export const useFlashcardStore = create<FlashcardState>()(
           });
         }
 
-        // Insert in local session store to track progress/heatmap
-        await useSessionStore.getState().insert({
-          exercise_id: 'flashcards',
-          level: 1,
-          started_at: null,
-          score: cardsReviewed, // score represents card count reviewed
-          errors: 0,
-          time_seconds: cardsReviewed * 5, // mock 5s per card reviewed
-          wpm: null,
-          comprehension: 1.0,
-          xp_earned: xpEarned,
-          finished_at: new Date().toISOString(),
-        });
+        // No escribir en sessions: una autoevaluación de tarjetas no mide
+        // comprensión de un texto ni cronometra la lectura. Conservar su misión.
+        useDailyMissionStore.getState().incrementProgress('flashcards_review', { exerciseId: 'flashcards' });
 
         return xpEarned;
       },

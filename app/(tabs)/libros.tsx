@@ -59,7 +59,7 @@ export default function LibrosScreen() {
       const newBook = await insert({
         kind: 'book',
         title: item.title,
-        author: item.author ?? null,
+        author: 'LectorApp · Inspirado en ' + (item.author ?? item.title),
         content,
         words: countWords(content),
         progress: 0,
@@ -176,7 +176,7 @@ export default function LibrosScreen() {
           return (
             <BookCard
               key={b.id}
-              book={b}
+              book={{...b, words:countWords(CATALOG_CONTENT[b.id] ?? ''), author:'Texto de LectorApp · Inspirado en ' + b.author}}
               loading={addingId === b.id}
               badge={inLibrary ? 'En tu biblioteca' : undefined}
               onPress={() => handleCatalogPress(b)}
@@ -255,7 +255,7 @@ function BookCard({
           )}
         </View>
         {book.author && <Text style={styles.bookAuthor}>{book.author}</Text>}
-        {book.words ? <Text style={styles.bookMeta}>{(book.words / 1000).toFixed(0)}k palabras</Text> : null}
+        {book.words ? <Text style={styles.bookMeta}>{book.words.toLocaleString('es-ES')} palabras</Text> : null}
         {book.progress !== undefined && book.progress > 0 && (
           <View style={{ marginTop: 8 }}>
             <ProgressBar value={book.progress} color={book.cover_color} height={6} />
@@ -638,7 +638,7 @@ const CATALOG: CatalogItem[] = [
 ];
 
 const styles = StyleSheet.create({
-  safe:       { flex: 1, backgroundColor: COLORS.canvas },
+  safe:       { flex: 1, width: '100%', maxWidth: 850, alignSelf: 'center', backgroundColor: COLORS.canvas },
   header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
   title:      { fontFamily: FONTS.heading, fontSize: 26, color: COLORS.ink },
   addBtn:     { backgroundColor: COLORS.focus, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },

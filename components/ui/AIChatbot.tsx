@@ -58,7 +58,7 @@ const getSuggestions = (exId?: string) => {
   }
   if (exId === 'reading' || exId === 'reading_test') {
     return [
-      "¿Cómo elimino la subvocalización?",
+      "¿Cómo elijo un ritmo cómodo?",
       "¿Qué velocidad WPM me recomiendas?",
       "Consejos para la lectura RSVP"
     ];
@@ -78,7 +78,7 @@ const getSuggestions = (exId?: string) => {
     ];
   }
   return [
-    "¿Cómo evito la subvocalización?",
+    "¿Cuándo conviene releer?",
     "¿Cómo funciona el método loci?",
     "¿Qué es la asociación inverosímil?",
     "Consejos de lectura rápida"
@@ -190,7 +190,7 @@ export function AIChatbot({ mode = 'embedded', exerciseId, onClose }: AIChatbotP
       role: 'assistant',
       text: exerciseId
         ? `¡Hola! Veo que estás practicando "${activeExercise?.title}". Soy tu mentor neuronal Mente IA. ¿Tienes alguna duda sobre este ejercicio o te gustaría algún truco para mejorar en [${activeExercise?.improves}]? 🧠⚡`
-        : '¡Hola! Soy Mente IA, tu mentor de aprendizaje cognitivo en LectorApp. Pregúntame sobre técnicas de lectura rápida, mnemotecnia (loci), asociación inverosímil o retención mental. ¡Dupliquemos juntos tus capacidades neuronales! 🧠📚',
+        : '¡Hola! Soy Mente IA. Puedo darte pistas para leer con atención, explicar una idea o practicar cómo recordarla después.',
     },
   ]);
 
