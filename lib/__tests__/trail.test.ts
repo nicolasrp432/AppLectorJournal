@@ -61,3 +61,38 @@ describe('Misiones de LectorApp',()=>{
     expect(summary(b).stars).toBe(3);
   });
 });
+
+describe('Retos de ordenar',()=>{
+  function arrange(){
+    let s=advance(freshTrail(),{type:'start',id:'audio',order:[0,1,2],now:0});
+    s=advance(s,{type:'recall'});
+    s=advance(s,{type:'compare',skip:true});
+    return advance(s,{type:'apply'});
+  }
+  it('permite deshacer, reanudar y comprobar solo una secuencia completa',()=>{
+    let s=arrange();
+    expect(s.draft?.order).toEqual([2,0,1]);
+    expect(advance(s,{type:'pick',choice:0})).toBe(s);
+    expect(advance(s,{type:'tile',index:-1})).toBe(s);
+    for(const index of [0,2,2,1]) s=advance(s,{type:'tile',index});
+    expect(s.draft?.sequence).toEqual([0,1]);
+    expect(advance(s,{type:'submitOrder'})).toBe(s);
+    s=advance(JSON.parse(JSON.stringify(s)),{type:'tile',index:2});
+    s=advance(s,{type:'submitOrder'});
+    expect(advance(s,{type:'tile',index:0})).toBe(s);
+    const done=advance(s,{type:'finish',now:1});
+    expect(summary(done).applied).toBe(1);
+    expect(done.records.audio.sequence).toEqual([0,1,2]);
+  });
+  it('distingue el esfuerzo del acierto y conserva el resultado al practicar otro caso',()=>{
+    let s=arrange();
+    for(const index of [2,1,0]) s=advance(s,{type:'tile',index});
+    s=advance(s,{type:'submitOrder'});
+    s=advance(s,{type:'finish',now:1});
+    expect(summary(s).stars).toBe(1);
+    expect(summary(s).applied).toBe(0);
+    const practice=advance(s,{type:'start',id:'audio',order:[2,1,0],now:2});
+    expect(practice.draft?.sequence).toBeUndefined();
+    expect(play(practice,3)).toEqual(s);
+  });
+});

@@ -1285,8 +1285,6 @@ function ChestModal({ node, onClose, onClaim, completed }: {
     }
   }, [node, completed]);
 
-  if (!node) return null;
-
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sheetTranslateY.value }],
   }));
@@ -1297,6 +1295,8 @@ function ChestModal({ node, onClose, onClaim, completed }: {
       { scale: chestState === 'opened' ? withSpring(1.2) : withSpring(1) }
     ],
   }));
+
+  if (!node) return null;
 
   const handleOpen = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -1555,8 +1555,6 @@ function WelcomeModal({ visible, onClose }: { visible: boolean; onClose: () => v
     }
   }, [visible]);
 
-  if (!visible) return null;
-
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sheetTranslateY.value }],
   }));
@@ -1567,6 +1565,8 @@ function WelcomeModal({ visible, onClose }: { visible: boolean; onClose: () => v
       { rotate: `${mascotRotate.value}deg` }
     ],
   }));
+
+  if (!visible) return null;
 
   const handleDismiss = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

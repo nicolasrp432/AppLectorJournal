@@ -8,6 +8,8 @@ export interface Quest {
   evidence: string;
   ideas: string[];
   question: string;
+  // Los tres elementos se guardan en orden de solución. La práctica libre usa el caso de elección.
+  sequence?: { task: string; tiles: [string, string, string]; why: string };
   options: { label: string; feedback: string }[];
   correct: number;
   review: string;
@@ -55,6 +57,11 @@ Su padre apareció a cenar. Había grabado el audio en el muelle y el móvil rec
       'El pregón situaba la grabación antes de la salida del ferry.',
       'El audio llegó más tarde porque el móvil estuvo sin cobertura.',
     ],
+    sequence: {
+      task: 'A mediodía, Alba publica una foto de una plaza mojada. Se hizo diez minutos antes de que abriera el mercado a las nueve. Ordena los hechos del primero al último.',
+      tiles: ['Alba toma la foto.', 'Abre el mercado.', 'Alba publica la foto.'],
+      why: 'La foto se tomó a las 8:50. El mercado abrió a las 9:00 y la publicación llegó a las 12:00. La foto cuenta cómo estaba la plaza por la mañana.',
+    },
     question: 'Un vecino publica a mediodía una foto de tu calle inundada. Quieres saber si la foto muestra lo que ocurría hace unos minutos. ¿Qué dato buscarías?',
     options: [
       { label: 'La hora de captura del archivo original.', feedback: 'Es la hora que interesa para situar la escena. Contrástala con el vecino si el reloj de la cámara puede estar mal.' },
@@ -105,6 +112,11 @@ Por cada cien tazas habían llegado rotas dos en el norte y seis en el sur. Ahor
       'Bruno transportó seis veces más tazas que la otra ruta.',
       'Por cada cien hubo dos roturas en el norte y seis en el sur.',
     ],
+    sequence: {
+      task: 'Tres cines han devuelto entradas. Ordénalos de menor a mayor proporción de devoluciones por entrada vendida.',
+      tiles: ['Sol · 8 de 400', 'Luna · 6 de 200', 'Mar · 5 de 100'],
+      why: 'Imagina cien ventas en cada cine. Sol devuelve dos entradas, Luna tres y Mar cinco. Sol tiene el mayor número de devoluciones y la menor proporción.',
+    },
     question: 'Un cine devolvió 8 entradas de 400 vendidas. Otro devolvió 5 de 100. ¿Dónde fue más frecuente la devolución por entrada vendida?',
     options: [
       { label: 'En el primero, que devolvió ocho.', feedback: 'Ocho es el total mayor, pero se reparte entre cuatrocientas entradas. Eso equivale a dos de cada cien.' },

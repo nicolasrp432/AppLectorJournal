@@ -5,10 +5,10 @@ export type Step = 'read' | 'recall' | 'compare' | 'apply' | 'explain';
 export type Mode = 'new' | 'review' | 'practice';
 export type Draft = {
   id: string; step: Step; mode: Mode; answer: string; checks: number[];
-  order: number[]; choice?: number; started: number; skipped?: boolean;
+  order: number[]; choice?: number; sequence?: number[]; started: number; skipped?: boolean;
 };
 export type Recall = { at: number; answer: string; checks: number[]; skipped: boolean };
-export type Entry = Recall & { choice: number; started: number; reviews: Recall[] };
+export type Entry = Recall & { choice?: number; sequence?: number[]; started: number; reviews: Recall[] };
 export type Trail = { records: Record<string, Entry>; draft?: Draft };
 export type Action =
   | { type: 'start'; id: string; now: number; order: number[] }
@@ -17,6 +17,8 @@ export type Action =
   | { type: 'compare'; skip: boolean }
   | { type: 'toggle'; index: number }
   | { type: 'apply' }
+  | { type: 'tile'; index: number }
+  | { type: 'submitOrder' }
   | { type: 'pick'; choice: number }
   | { type: 'finish'; now: number }
   | { type: 'discard' };
@@ -47,6 +49,12 @@ export function optionOrder(length: number, random = Math.random) {
   return values;
 }
 
+export function solved(q: typeof QUESTS[number], attempt: Pick<Draft, 'choice'|'sequence'>) {
+  const tiles = attempt.sequence;
+  if (!tiles) return attempt.choice === q.correct;
+  return !!q.sequence && tiles.length === q.sequence.tiles.length && tiles.every((item,i)=>item===i);
+}
+
 export function advance(state: Trail, action: Action): Trail {
   const d = state.draft;
   if (action.type === 'start') {
@@ -55,7 +63,10 @@ export function advance(state: Trail, action: Action): Trail {
         !q.options.every((_,i) => action.order.includes(i))) return state;
     const prev = state.records[q.id];
     const mode: Mode = !prev ? 'new' : dueAt(prev) <= action.now ? 'review' : 'practice';
-    return { ...state, draft: { id:q.id, mode, started:action.now, order:action.order,
+    const arrange = mode === 'new' && !!q.sequence;
+    const order = arrange && action.order.every((v,i)=>v===i) ? [2,0,1] : action.order;
+    return { ...state, draft: { id:q.id, mode, started:action.now, order,
+      ...(arrange ? {sequence:[]} : {}),
       step: mode === 'review' ? 'recall' : 'read', answer:'', checks:[] } };
   }
   if (!d) return state;
@@ -76,16 +87,25 @@ export function advance(state: Trail, action: Action): Trail {
     }
     case 'apply':
       return d.step === 'compare' && d.mode !== 'review' ? patch({step:'apply'}) : state;
+    case 'tile': {
+      if (d.step !== 'apply' || !d.sequence || !d.order.includes(action.index)) return state;
+      const list = d.sequence;
+      return patch({sequence:list.includes(action.index)
+        ? list.filter(i=>i!==action.index) : [...list, action.index]});
+    }
+    case 'submitOrder':
+      return d.step === 'apply' && d.sequence && d.sequence.length === d.order.length
+        ? patch({step:'explain'}) : state;
     case 'pick':
-      return d.step === 'apply' && d.order.includes(action.choice) ?
+      return d.step === 'apply' && !d.sequence && d.order.includes(action.choice) ?
         patch({step:'explain', choice:action.choice}) : state;
     case 'finish': {
       if (d.mode === 'review' ? d.step !== 'compare' : d.step !== 'explain') return state;
       const records = {...state.records};
       const prev = records[d.id];
       const result = { at:action.now, checks:d.checks, answer:d.answer, skipped:!!d.skipped };
-      if (d.mode === 'new' && !prev && d.choice !== undefined) {
-        records[d.id] = {...result, started:d.started, choice:d.choice, reviews:[]};
+      if (d.mode === 'new' && !prev && (d.choice !== undefined || d.sequence)) {
+        records[d.id] = {...result, started:d.started, choice:d.choice, sequence:d.sequence, reviews:[]};
       } else if (d.mode === 'review' && prev && dueAt(prev) <= action.now) {
         records[d.id] = {...prev, reviews:[...prev.reviews,result]};
       }
@@ -96,7 +116,7 @@ export function advance(state: Trail, action: Action): Trail {
 
 export function summary(state: Trail) {
   const completed = QUESTS.filter(q => state.records[q.id]);
-  const applied = completed.filter(q => state.records[q.id].choice === q.correct).length;
+  const applied = completed.filter(q => solved(q, state.records[q.id])).length;
   const reviewed = completed.flatMap(q => state.records[q.id].reviews);
   return {
     completed: completed.length, applied, reviewed:reviewed.length,

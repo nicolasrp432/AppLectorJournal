@@ -70,9 +70,17 @@ export function Link({label,run,icon}:{label:string;run:()=>void;icon?:Icon}) {
 
 export function Meter({value}:{value:number}) {
   const pct = Math.round(value*100);
+  const reduced=useReduced();
+  const fill=useRef(new Animated.Value(pct)).current;
+  useEffect(()=>{
+    if (reduced) {fill.setValue(pct);return;}
+    const motion=Animated.timing(fill,{toValue:pct,duration:390,easing:Easing.out(Easing.cubic),useNativeDriver:false});
+    motion.start();
+    return ()=>motion.stop();
+  },[pct,reduced,fill]);
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:pct}}
     style={{height:12,borderRadius:8,backgroundColor:'#DFE9ED',flex:1,overflow:'hidden'}}>
-    <View style={{width:`${pct}%`,height:12,borderRadius:8,backgroundColor:'#20B78E'}}/>
+    <Animated.View style={{width:fill.interpolate({inputRange:[0,100],outputRange:['0%','100%']}),height:12,borderRadius:8,backgroundColor:'#20B78E'}}/>
   </View>;
 }
 

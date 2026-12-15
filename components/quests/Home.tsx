@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { View, Text, Modal, ScrollView, Pressable, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { dueAt, optionOrder, recommendation, summary } from '../../lib/trail';
 import { useTrail } from '../../store/useTrail';
 import { Button, Link, Meter, Reveal, font, ink, paper, sub, teal, u, useNow, useReduced } from './ui';
 import { Valley } from './Valley';
+import Progress from './Progress';
 import { Mission } from './Mission';
 
 export function Home({guest=false}:{guest?:boolean}){
@@ -17,6 +18,7 @@ export function Home({guest=false}:{guest?:boolean}){
   const scroll=React.useRef<ScrollView>(null);
   const [selected,setSelected]=useState<string>();
   const [playing,setPlaying]=useState(false);
+  const [showStats,setShowStats]=useState(false);
   const {width,height}=useWindowDimensions();
   const desktop=width>=1030, compact=width<410;
   const reduced=useReduced();
@@ -48,7 +50,7 @@ export function Home({guest=false}:{guest?:boolean}){
       <View style={{flexDirection:desktop?'row':'column',alignItems:desktop?'flex-start':'stretch',gap:desktop?24:16}}>
         <View style={desktop?{flex:1.55}:{width:'100%',maxWidth:620,alignSelf:'center'}}>
           <View style={[u.card,{padding:0,overflow:'hidden',gap:0,borderColor:'#CCE1E7'}]}>
-            <Valley size={desktop?195:Math.max(104,Math.min(166,Math.round(height*0.18)))} reduced={reduced||playing||!focused} done={allDone&&!review}/>
+            <Valley size={desktop?195:Math.max(104,Math.min(166,Math.round(height*0.18)))} reduced={reduced||playing||showStats||!focused} done={allDone&&!review}/>
             <View style={{padding:desktop?28:18,gap:12}}>
               <Reveal key={id+(review?'review':'')} reduced={reduced} style={{gap:9}}>
                 <View style={u.row}>
@@ -58,13 +60,14 @@ export function Home({guest=false}:{guest?:boolean}){
                 <Text accessibilityRole="header" style={[u.h1,desktop?{fontSize:41,lineHeight:47}:compact?{fontSize:27,lineHeight:31}:null]}>{quest.title}</Text>
                 <Text style={u.body}>{resume?'Guardamos el paso en el que te quedaste.':review?'Focus tiene una pregunta para ti. ¿Qué recuerdas sin volver a leer?':quest.hook}</Text>
               </Reveal>
-              <Button run={start} label={resume?'Continuar misión':review?'Recordar sin mirar':entry?'Practicar otra vez':'Empezar misión'}/>
+              <Button run={start} label={resume?(review?'Continuar repaso':'Continuar misión'):review?'Recordar sin mirar':entry?'Practicar otra vez':'Empezar misión'}/>
               {resume && <Text style={u.note}>Termina o descarta esta misión para elegir otra.</Text>}
             </View>
           </View>
           {guest && <View style={[u.row,{justifyContent:'center',marginTop:6,flexWrap:'wrap',gap:2}]}>
-            <Text style={u.note}>Juega sin cuenta o</Text>
-            <Link label="regístrate" run={()=>router.push('/(auth)/register')}/>
+            <Link label="Mi progreso" icon="stats-chart-outline" run={()=>setShowStats(true)}/>
+            <Text style={u.note}>·</Text>
+            <Link label="Crear cuenta" run={()=>router.push('/(auth)/register')}/>
           </View>}
         </View>
         <View style={[desktop?{flex:1}:{width:'100%',maxWidth:620,alignSelf:'center'},{gap:12}]}>
@@ -102,6 +105,9 @@ export function Home({guest=false}:{guest?:boolean}){
         </View>
       </View>
     </ScrollView>
+    {guest&&showStats&&<Modal visible animationType={reduced?'none':'fade'} onRequestClose={()=>setShowStats(false)}>
+      <Progress onBack={()=>setShowStats(false)}/>
+    </Modal>}
     {playing&&<Mission reduced={reduced} onClose={()=>{setPlaying(false);setSelected(undefined);}}/>}
   </SafeAreaView>;
 }

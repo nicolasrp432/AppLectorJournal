@@ -329,7 +329,7 @@ export function PremiumPaywall({ visible, onClose }: PremiumPaywallProps) {
 
               {/* Security Footer */}
               <Text style={styles.securityFooter}>
-                Esta compra es completamente segura. Al presionar "Activar Acceso Premium" en modo simulación, desbloquearás todas las características de forma local de inmediato. Las transacciones de la App Store/Google Play se gestionan de forma segura a través de RevenueCat SDK.
+                Esta compra es completamente segura. Al presionar «Activar Acceso Premium» en modo simulación, desbloquearás todas las características de forma local de inmediato. Las transacciones de la App Store/Google Play se gestionan de forma segura a través de RevenueCat SDK.
               </Text>
             </View>
           </ScrollView>

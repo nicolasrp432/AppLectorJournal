@@ -54,6 +54,10 @@ export function WarmupModal({
     }
   }, [visible]);
 
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetTranslateY.value }],
+  }));
+
   if (!visible) return null;
 
   const suggested = selectWarmupExercises(allProgress);
@@ -63,10 +67,6 @@ export function WarmupModal({
 
   const progress = allProgress[firstExId] || { mastery: 0, total_sessions: 0, best_score: 0, current_level: 1 };
   const masteryPercent = Math.round((progress.mastery ?? 0) * 100);
-
-  const sheetAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: sheetTranslateY.value }],
-  }));
 
   const handleStart = () => {
     onClose();

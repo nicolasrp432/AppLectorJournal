@@ -669,7 +669,7 @@ function LociMemoryPalace({ onComplete, accent }: { onComplete: () => void; acce
         <Animated.View style={[styles.lociDetailCard, animatedCard, { borderColor: COLORS.loci, borderWidth: 1.5 }]}>
           <Text style={styles.quizQuestionLabel}>Desafío de Retención Nemotécnica</Text>
           <Text style={styles.quizQuestion}>
-            En la sala de la "Biblioteca del Tiempo" (Ubicación 3), ¿qué elemento guiaba a las páginas voladoras para entrenar tu marcador visual?
+            En la sala de la «Biblioteca del Tiempo» (Ubicación 3), ¿qué elemento guiaba a las páginas voladoras para entrenar tu marcador visual?
           </Text>
 
           <View style={styles.optionsCol}>

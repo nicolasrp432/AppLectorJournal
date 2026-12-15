@@ -196,7 +196,7 @@ export function ReadingSpeedTest({ accent = '#F97316', onFinish, onQuit }: Props
               )}
 
               {isReadingStarted && (
-                <Text style={styles.hint}>Toca "Terminé de leer" inmediatamente al acabar la última palabra.</Text>
+                <Text style={styles.hint}>Toca «Terminé de leer» inmediatamente al acabar la última palabra.</Text>
               )}
               <View style={{ height: 24 }} />
             </ScrollView>

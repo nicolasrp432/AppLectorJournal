@@ -20,7 +20,7 @@ config.resolver.assetExts = [
 // JS stub so native worklet threads are never initialized in the browser.
 // Uses startsWith to catch both the root import AND any internal sub-paths
 // the Reanimated Babel plugin may inject (e.g. react-native-worklets/src/...).
-var STUB = path.resolve(__dirname, 'lib/reanimated.web.stub.js');
+const STUB = path.resolve(__dirname, 'lib/reanimated.web.stub.js');
 
 config.resolver.resolveRequest = function (context, moduleName, platform) {
   // Web-specific overrides

@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { QUESTS } from '../../constants/quests';
 import { useTrail } from '../../store/useTrail';
 import { usePrefsStore } from '../../store/usePrefsStore';
-import { dueAt, summary, type Draft } from '../../lib/trail';
+import { dueAt, solved, summary, type Draft } from '../../lib/trail';
 import { Button, Link, Meter, Reveal, font, ink, paper, teal, u } from './ui';
 import { Focus } from './Focus';
 
@@ -24,9 +24,10 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const step = finished?'done':d?.step;
   const review = d?.mode==='review';
   const page = leaving?'leave':step;
+  const correct = !!d && !!quest && solved(quest,d);
   const title = leaving?'¿Hacemos una pausa?':step==='read'?quest?.title:
     step==='recall'?'¿Qué recuerdas?':step==='compare'?'Compara las pistas':
-    step==='apply'?'Un caso nuevo':step==='explain'?(d?.choice===quest?.correct?'¡Bien visto!':'Volvamos a la pista'):
+    step==='apply'?(d?.sequence?'Ordena las pistas':'Un caso nuevo'):step==='explain'?(correct?'¡Bien visto!':'Volvamos a la pista'):
     review?'¡Repaso completado!':d?.mode==='practice'?'¡Práctica completada!':'¡Misión completada!';
   useEffect(()=>{
     scroll.current?.scrollTo({y:0,animated:false});
@@ -45,8 +46,10 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   };
   const report=summary(trail);
   const choice=d.choice??0;
+  const sequence=d.sequence;
+  const puzzle=quest.sequence;
   const when=record?dueAt(record):Infinity;
-  return <Modal visible animationType="none" presentationStyle="fullScreen" onRequestClose={close}>
+  return <Modal visible animationType={reduced?"none":"fade"} presentationStyle="fullScreen" onRequestClose={close}>
     <SafeAreaView style={{flex:1,backgroundColor:paper}}>
       <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
         <View style={[u.row,{paddingHorizontal:16,width:'100%',maxWidth:960,alignSelf:'center',paddingTop:8,paddingBottom:6,gap:16}]}>
@@ -65,7 +68,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[u.h1,width<390&&{fontSize:26,lineHeight:31}]}>{title}</Text>
               </View>
               {!leaving&&step!=='done'&&<Focus key={page} size={width>=600?102:73} reduced={reduced}
-                mood={step==='read'?'read':step==='compare'?'hint':step==='explain'?(choice===quest.correct?'cheer':'hint'):'think'}/>}
+                mood={step==='read'?'read':step==='compare'?'hint':step==='explain'?(correct?'cheer':'hint'):'think'}/>}
             </View>
             {error&&<Text style={u.note}>No se pudo guardar en el dispositivo. Esta sesión es temporal.</Text>}
             {leaving?<View style={{gap:12}}>
@@ -98,6 +101,10 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                   <Text style={u.label}>En el relato</Text><Text style={u.body}>«{quest.evidence}»</Text>
                 </View>
               </View>
+              {review&&record&&<View style={{gap:4}}>
+                <Text style={u.label}>Tu primer intento</Text>
+                <Text style={u.note}>{record.skipped?'Pediste una pista.':record.answer}</Text>
+              </View>}
               <Text style={u.body}>{d.skipped?'Estas eran las dos ideas clave. Puedes intentarlo de nuevo más adelante.':'Marca solo las ideas que ya incluía tu respuesta, aunque usaras otras palabras.'}</Text>
               {quest.ideas.map((idea,index)=><Pressable key={index} disabled={d.skipped}
                 accessibilityRole={d.skipped?'text':'checkbox'} accessibilityState={{checked:d.checks.includes(index)}}
@@ -107,6 +114,29 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               </Pressable>)}
               {!d.skipped&&<Text style={u.note}>Autoevaluación · {d.checks.length} de {quest.ideas.length} ideas. Puedes seguir sin marcar ninguna.</Text>}
               <Button label={review?'Terminar repaso':'Resolver otro caso'} run={review?finish:()=>send({type:'apply'})}/>
+            </>:step==='apply'&&sequence&&puzzle?<>
+              <Text style={[u.body,{fontSize:18,lineHeight:28}]}>{puzzle.task}</Text>
+              <Text style={u.note}>Toca cada ficha en orden. Vuelve a tocarla para quitarla.</Text>
+              <View style={{gap:10}}>
+                {d.order.map(index=>{
+                  const position=sequence.indexOf(index)+1;
+                  return <Pressable key={index} accessibilityRole="button"
+                    accessibilityState={{selected:!!position}}
+                    accessibilityLabel={puzzle.tiles[index]+(position?', posición '+position+', quitar':'')}
+                    onPress={()=>send({type:'tile',index})}
+                    style={({pressed})=>[u.card,u.row,{padding:13,borderColor:position?teal:'#CDDDE5',
+                      backgroundColor:position?'#E2F8EE':pressed?'#EFF4F9':'white'}]}>
+                    <View style={{width:36,height:36,borderRadius:18,backgroundColor:position?teal:'#EAF0F7',alignItems:'center',justifyContent:'center'}}>
+                      <Reveal reduced={reduced} key={position}>
+                        <Text style={{fontFamily:font.heading,color:position?'white':teal,fontSize:19}}>{position||'+'}</Text>
+                      </Reveal>
+                    </View>
+                    <Text style={[u.body,{flex:1}]}>{puzzle.tiles[index]}</Text>
+                    {!!position&&<Ionicons name="close" size={18} color={teal}/>}
+                  </Pressable>;
+                })}
+              </View>
+              <Button label="Comprobar orden" disabled={sequence.length!==puzzle.tiles.length} run={()=>send({type:'submitOrder'})}/>
             </>:step==='apply'?<>
               <Text style={[u.body,{fontSize:18,lineHeight:28}]}>{quest.question}</Text>
               {d.order.map((option,i)=><Pressable key={option} accessibilityRole="button" onPress={()=>send({type:'pick',choice:option})}
@@ -114,13 +144,26 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text style={[u.label,{fontSize:16,width:25}]}>{'ABC'[i]}</Text>
                 <Text style={[u.body,{flex:1}]}>{quest.options[option].label}</Text>
               </Pressable>)}
+            </>:step==='explain'&&sequence&&puzzle?<>
+              <View style={[u.card,{backgroundColor:correct?'#E2F8EE':'#FFF3D6'}]}>
+                <Text style={u.label}>Tu orden</Text>
+                {sequence.map((index,i)=><Text key={index} style={u.body}>{i+1}. {puzzle.tiles[index]}</Text>)}
+              </View>
+              <View style={u.card}>
+                {!correct&&<>
+                  <Text style={u.label}>Orden correcto</Text>
+                  {puzzle.tiles.map((tile,i)=><Text key={tile} style={u.body}>{i+1}. {tile}</Text>)}
+                </>}
+                <Text style={u.body}>{puzzle.why}</Text>
+              </View>
+              <Button label="Terminar misión" icon="checkmark" run={finish}/>
             </>:step==='explain'?<>
-              <View style={[u.card,{backgroundColor:choice===quest.correct?'#E2F8EE':'#FFF3D6'}]}>
+              <View style={[u.card,{backgroundColor:correct?'#E2F8EE':'#FFF3D6'}]}>
                 <Text style={u.label}>Elegiste</Text>
                 <Text style={[u.body,{fontFamily:font.bodyBold}]}>{quest.options[choice].label}</Text>
                 <Text style={u.body}>{quest.options[choice].feedback}</Text>
               </View>
-              {choice!==quest.correct&&<View style={u.card}><Text style={u.label}>Mejor opción</Text>
+              {!correct&&<View style={u.card}><Text style={u.label}>Mejor opción</Text>
                 <Text style={[u.body,{fontFamily:font.bodyBold}]}>{quest.options[quest.correct].label}</Text>
                 <Text style={u.body}>{quest.options[quest.correct].feedback}</Text></View>}
               <Button label="Terminar misión" icon="checkmark" run={finish}/>
@@ -133,7 +176,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               </View>
               <View style={u.card}>
                 <Text style={u.body}>{d.skipped?'Has visto las pistas tras pedir ayuda.':`Autoevaluación · ${d.checks.length} de ${quest.ideas.length} ideas recordadas.`}</Text>
-                {!review&&<Text style={u.body}>{choice===quest.correct?'Resolviste el nuevo caso a la primera.':'Ya sabes qué pista revisar en el nuevo caso.'}</Text>}
+                {!review&&<Text style={u.body}>{correct?'Resolviste el nuevo caso.':'Ya sabes qué pista revisar en el nuevo caso.'}</Text>}
                 {d.mode==='practice'&&<Text style={u.note}>Se conserva el resultado del primer intento.</Text>}
                 <Text style={u.note}>{Number.isFinite(when)?'Próximo repaso a partir del '+new Date(when).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.':'Has terminado los dos repasos de esta misión.'}</Text>
               </View>
