@@ -29,6 +29,21 @@ describe('Misiones de LectorApp',()=>{
     expect(advance(s,{type:'compare',skip:false})).toBe(s);
     expect(advance(s,{type:'finish',now:1})).toBe(s);
   });
+  it('guarda la selección sin puntuar y permite cambiarla al reanudar',()=>{
+    const reading=advance(start(),{type:'recall'});
+    const compare=advance(reading,{type:'compare',skip:true});
+    const apply=advance(compare,{type:'apply'});
+    expect(advance(apply,{type:'select',choice:8})).toBe(apply);
+    const chosen=advance(apply,{type:'select',choice:0});
+    const restored:Trail=JSON.parse(JSON.stringify(chosen));
+    expect(restored.draft?.selection).toBe(0);
+    expect(restored.draft?.step).toBe('apply');
+    expect(advance(restored,{type:'finish',now:1})).toBe(restored);
+    const changed=advance(restored,{type:'select',choice:1});
+    const result=advance(changed,{type:'pick',choice:1});
+    expect(advance(result,{type:'select',choice:2})).toBe(result);
+    expect(advance(result,{type:'finish',now:2}).records[q.id].choice).toBe(1);
+  });
   it('una omisión no se convierte en idea recordada',()=>{
     const s=advance(advance(start(),{type:'recall'}),{type:'compare',skip:true});
     expect(advance(s,{type:'toggle',index:0})).toBe(s);

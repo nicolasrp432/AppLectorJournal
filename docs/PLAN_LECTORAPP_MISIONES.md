@@ -29,7 +29,7 @@ Las fichas se pueden retirar y volver a colocar antes de confirmar. Las misiones
 
 - **Primer día.** Ofrecer una visita breve que se pueda saltar y repetir. Mantener una acción principal en Hoy y dar acceso directo a Biblioteca y Progreso. Reservar la personalización para el avatar y la tienda.
 - **Interacción.** Incluir ejemplos animados para las siete misiones y nueve ejercicios clásicos, con pausa y movimiento reducido. Revisar si la persona puede resolver un ejemplo distinto tras ver la explicación.
-- **Voz.** Permitir dictar respuestas, preguntas y textos. En navegadores compatibles, explicar la posible intervención del proveedor de voz y permitir corregir antes de insertar. Para iOS y Android nativos se usa el dictado del teclado. Probar permiso denegado, ruido, interrupción y corrección de nombres sin perder el borrador.
+- **Voz.** Permitir dictar respuestas, preguntas, textos y contenido para tarjetas de estudio. En navegadores compatibles, explicar la posible intervención del proveedor de voz y permitir corregir antes de insertar. Para iOS y Android nativos se usa el dictado del teclado. Probar permiso denegado, ruido, interrupción y corrección de nombres sin perder el borrador.
 - **Ayuda.** Ofrecer una estrategia local en el ejercicio y abrir el tutor de IA con sesión iniciada. Enviar solo la pregunta voluntaria y el contexto didáctico mínimo. Probar la función de Supabase en un entorno de ensayo con sesión real, límites de uso, desconexión y preguntas que intentan obtener la solución. El temporizador clásico sigue corriendo durante la consulta.
 - **Progreso.** Usar colores para diferenciar las métricas y permitir explorar los días del calendario. La actividad local se complementa con las últimas 50 sesiones clásicas disponibles de la cuenta. Las rachas largas pueden quedar incompletas. Verificar los cambios de día y separar el hábito de la precisión.
 - **Biblioteca y tienda.** Abrir lecturas y guardar textos propios incluso como invitado. Permitir aplicar colores, guía y fondo de lectura localmente. Mantener los artículos de XP de la cuenta. Validar que se pueda volver al aspecto inicial y que distintas cuentas conserven sus elecciones.
@@ -37,7 +37,7 @@ Las fichas se pueden retirar y volver a colocar antes de confirmar. Las misiones
 ## Qué miden los resultados
 
 - **Aplicación** cuenta casos nuevos resueltos al primer intento sobre misiones completadas. La persona ya ha visto la corrección del relato. Un acierto aislado aporta información limitada.
-- **Recuerdo diferido** suma ideas que el lector marcó tras escribir en los repasos sobre las ideas posibles de esos repasos. Pedir ayuda equivale a cero ideas recuperadas. Es una autoevaluación y está sujeta a sesgo.
+- **Recuerdo diferido** suma ideas que el lector marcó tras escribir en los repasos sobre las ideas posibles de esos repasos. Elegir «No lo recuerdo» equivale a cero ideas recuperadas. Consultar el tutor no equivale a omitir y puede influir en el resultado. Es una autoevaluación y está sujeta a sesgo.
 - **Estrellas** cuentan sesiones acreditadas. Siete misiones y catorce repasos dan como máximo 21. El historial clásico conserva sus propias métricas.
 - Los textos y las respuestas de las misiones permanecen en almacenamiento local, separados por cuenta e invitado. Cambiar de navegador, dominio o dispositivo puede dejar el progreso fuera de alcance. Registrar una cuenta no importa la partida invitada.
 

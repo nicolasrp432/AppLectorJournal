@@ -21,7 +21,6 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const [leaving,setLeaving] = useState(false);
   const [big,setBig] = useState(false);
   const [tutor,setTutor] = useState(false);
-  const [selection,select] = useState<number>();
   const {accent:teal,paper,tint,guest}=useAppearance();
   const spaced=usePrefsStore(s=>s.prefs.dyslexia_font);
   const {width} = useWindowDimensions();
@@ -56,6 +55,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   };
   const report=summary(trail);
   const choice=d.choice??0;
+  const selection=d.selection;
   const sequence=d.sequence;
   const puzzle=quest.sequence;
   const when=record?dueAt(record):Infinity;
@@ -114,8 +114,8 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text style={u.note}>{d.answer.length} / 800</Text>
               </View>
               <Button label="Comprobar" disabled={!d.answer.trim()} run={()=>send({type:'compare',skip:false})}/>
-              <Link label="No lo recuerdo" run={()=>send({type:'compare',skip:true})}/>
-              <Text style={u.note}>Podrás corregir tu respuesta antes de compararla con el relato.</Text>
+              {!d.answer.trim()&&<Link label="No lo recuerdo" run={()=>send({type:'compare',skip:true})}/>}
+              <Text style={u.note}>Revisa tu respuesta antes de comprobarla. Después verás la cita del relato.</Text>
             </>:step==='compare'?<>
               <View style={{flexDirection:wide?'row':'column',gap:12}}>
                 <View style={[u.card,wide&&{flex:1}]}>
@@ -128,7 +128,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               </View>
               {review&&record&&<View style={{gap:4}}>
                 <Text style={u.label}>Tu primer intento</Text>
-                <Text style={u.note}>{record.skipped?'Pediste una pista.':record.answer}</Text>
+                <Text style={u.note}>{record.skipped?'Elegiste «No lo recuerdo».':record.answer}</Text>
               </View>}
               <Text style={u.body}>{d.skipped?'Estas eran las dos ideas clave. Puedes intentarlo de nuevo más adelante.':'Marca solo las ideas que ya incluía tu respuesta, aunque usaras otras palabras.'}</Text>
               {quest.ideas.map((idea,index)=><Pressable key={index} disabled={d.skipped}
@@ -165,7 +165,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <Button label="Comprobar orden" disabled={sequence.length!==puzzle.tiles.length} run={()=>send({type:'submitOrder'})}/>
             </>:step==='apply'?<>
               {!desktop&&<Text style={[u.body,{fontSize:18,lineHeight:28}]}>{quest.question}</Text>}
-              {d.order.map((option,i)=><Pressable key={option} accessibilityRole="button" accessibilityState={{selected:selection===option}} onPress={()=>select(option)}
+              {d.order.map((option,i)=><Pressable key={option} accessibilityRole="button" accessibilityState={{selected:selection===option}} onPress={()=>send({type:'select',choice:option})}
                 style={({pressed})=>[u.card,u.row,{padding:16,backgroundColor:pressed||selection===option?tint:'white',borderColor:selection===option?teal:'#DEDFD5'}]}>
                 <Text style={[u.label,{fontSize:16,width:25}]}>{'ABC'[i]}</Text>
                 <Text style={[u.body,{flex:1}]}>{quest.options[option].label}</Text>

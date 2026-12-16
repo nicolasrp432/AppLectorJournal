@@ -5,7 +5,7 @@ export type Step = 'read' | 'recall' | 'compare' | 'apply' | 'explain';
 export type Mode = 'new' | 'review' | 'practice';
 export type Draft = {
   id: string; step: Step; mode: Mode; answer: string; checks: number[];
-  order: number[]; choice?: number; sequence?: number[]; started: number; skipped?: boolean;
+  order: number[]; selection?: number; choice?: number; sequence?: number[]; started: number; skipped?: boolean;
 };
 export type Recall = { at: number; answer: string; checks: number[]; skipped: boolean };
 export type Entry = Recall & { choice?: number; sequence?: number[]; started: number; reviews: Recall[] };
@@ -20,6 +20,7 @@ export type Action =
   | { type: 'apply' }
   | { type: 'tile'; index: number }
   | { type: 'submitOrder' }
+  | { type: 'select'; choice: number }
   | { type: 'pick'; choice: number }
   | { type: 'finish'; now: number }
   | { type: 'discard' };
@@ -98,6 +99,9 @@ export function advance(state: Trail, action: Action): Trail {
     case 'submitOrder':
       return d.step === 'apply' && d.sequence && d.sequence.length === d.order.length
         ? patch({step:'explain'}) : state;
+    case 'select':
+      return d.step === 'apply' && !d.sequence && d.order.includes(action.choice) ?
+        patch({selection:action.choice}) : state;
     case 'pick':
       return d.step === 'apply' && !d.sequence && d.order.includes(action.choice) ?
         patch({step:'explain', choice:action.choice}) : state;

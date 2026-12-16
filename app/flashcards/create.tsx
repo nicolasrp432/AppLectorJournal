@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Dictation } from '../../components/ui/Dictation';
 import { useFlashcardStore } from '../../store/useFlashcardStore';
 import { FONTS, FONT_SIZE } from '../../constants/typography';
 import { COLORS } from '../../constants/colors';
@@ -201,6 +202,7 @@ export default function CreateDeck() {
               placeholderTextColor={COLORS.subtle}
               style={styles.textInput}
             />
+            <Dictation value={name} onChangeText={setName} />
 
             <Text style={styles.inputLabel}>Descripción (Opcional)</Text>
             <TextInput
@@ -212,6 +214,7 @@ export default function CreateDeck() {
               multiline
               numberOfLines={3}
             />
+            <Dictation value={description} onChangeText={setDescription} />
 
             <Text style={styles.inputLabel}>Color de Identidad</Text>
             <View style={styles.colorRow}>
@@ -251,6 +254,7 @@ export default function CreateDeck() {
                 multiline
                 numberOfLines={8}
               />
+              <Dictation value={sourceText} onChangeText={setSourceText} />
 
               <Text style={styles.inputLabel}>Cantidad de tarjetas: {cardCount}</Text>
               <View style={styles.sliderMock}>
