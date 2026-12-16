@@ -34,12 +34,44 @@ Las fichas se pueden retirar y volver a colocar antes de confirmar. Las misiones
 - **Progreso.** Usar colores para diferenciar las métricas y permitir explorar los días del calendario. La actividad local se complementa con las últimas 50 sesiones clásicas disponibles de la cuenta. Las rachas largas pueden quedar incompletas. Verificar los cambios de día y separar el hábito de la precisión.
 - **Biblioteca y tienda.** Abrir lecturas y guardar textos propios incluso como invitado. Permitir aplicar colores, guía y fondo de lectura localmente. Mantener los artículos de XP de la cuenta. Validar que se pueda volver al aspecto inicial y que distintas cuentas conserven sus elecciones.
 
+## Práctica libre y personajes
+
+En Hoy, «Practicar ejercicios» abre 16 ensayos sin XP, estrellas ni racha. Repetir una misión del valle sí suma actividad al calendario. Cada figura reacciona al momento del ejercicio y admite un saludo en las pantallas donde tiene sentido. La preferencia de movimiento reducido desactiva esos gestos.
+
+| Reto de transferencia | Decisión observable |
+| --- | --- |
+| Abre las puertas | Distribuir refuerzos y ver la capacidad de cada puesto y el crecimiento de la cola |
+| Tres relojes | Ajustar las horas de un hecho, un envío y una recepción |
+| La encuesta incompleta | Combinar dos fuentes que incluyan las voces ausentes |
+| Por cada cien | Convertir dos muestras a una base comparable |
+| El último asiento | Clasificar solicitudes por condición necesaria y resultado garantizado |
+| Dos macetas | Modificar una sola variable de una comparación |
+| La conexión imposible | Elegir todos los trayectos compatibles con tres restricciones |
+
+Los nueve ensayos clásicos cubren ritmo y detalle, enfoque, búsqueda visual, lectura por bloques, memoria secuencial, asociación espacial, selección de evidencia, explicación libre y una ronda combinada. La práctica de búsqueda visual solo informa sobre el desempeño en la tarea. No se presupone que mejore por sí misma la comprensión.
+
+## Prueba de voz y lectura con personas
+
+Abrir [el piloto privado](https://app-lector-journal-git-codex-lect-4692a2-nicolasrp432s-projects.vercel.app/piloto). Mantener el mismo enlace, navegador, dispositivo y perfil durante la semana. Usar cuentas de prueba o invitados en dispositivos personales. Pedir consentimiento y evitar datos identificativos. El piloto guarda su estado en el dispositivo y se puede borrar desde su propia pantalla. El servicio de voz del navegador o teclado podría procesar audio.
+
+1. Probar primero en Safari de iPhone y Chrome de Android físicos. Anotar versión, modo de dictado, permiso, errores y necesidad de volver al teclado. En la app nativa probar el micrófono del teclado. En una segunda ronda técnica, probar permiso denegado, ruido, interrupción y cancelación sin perder texto. La medida de la frase es el número de ediciones por palabras sobre la transcripción aceptada. Las correcciones manuales sesgan la medida. Anotar por separado los fallos de arranque y las omisiones voluntarias.
+2. En la primera sesión, asignar al azar el orden de las historias y cuál se practica de memoria. Pedir unos 30 segundos por método. Registrar los tiempos observados y cualquier interrupción. El lector conserva el enlace y no ve una respuesta modelo.
+3. Pasados siete días, recuperar ambos relatos antes de ver los casos nuevos. Pedir a un evaluador que desconozca el método de cada texto que marque las dos ideas de cada respuesta. Si corrige el propio participante, anotar que hubo autoevaluación.
+4. Si el lector decide compartir sus resultados, recoger solo código anónimo, plataforma, incidencias, tiempo, método, texto, ideas de 0 a 2 y aplicación de 0 a 1. Registrar cuántos empezaron y cuántos volvieron. No se envían respuestas automáticamente. Comparar dentro de cada participante, por texto y por orden. Las diferencias de dificultad, los tiempos y el tamaño de la muestra limitan las conclusiones. Cinco sesiones de usabilidad sirven para detectar bloqueos. Una afirmación de eficacia requerirá más textos, una muestra calculada y un análisis previamente definido.
+
+## Activación en un entorno de prueba
+
+1. Confirmar que la vista previa apunte a un proyecto Supabase de prueba distinto de producción y que la configuración de autenticación permita su URL. Revisar la migración previa de cuota `009_ai_rate_limit.sql` y la función `consume_ai_quota`.
+2. Aplicar `supabase/migrations/20261216021500_mission_events.sql` en la base de prueba. En dos dispositivos con la misma cuenta ir a Progreso, abrir «Cómo sincronizar» y pulsar «Activar y combinar». Probar sin red, reintentos, cambio de usuario y dos primeros intentos concurrentes. El primero válido se conserva y el otro queda como práctica. Verificar que la descarga no exponga el texto en el otro dispositivo.
+3. Configurar en el servidor `GEMINI_API_KEY` y opcionalmente `GEMINI_TUTOR_MODEL`. Incluir el dominio de prueba si hay una lista de orígenes permitidos. Desplegar `ai-chat` con `tutor.ts` y el módulo compartido `_shared/guard.ts`. Verificar sesión válida, respuesta útil, cuota agotada y proveedor inaccesible. El tutor recibe el tipo de actividad, la fase y hasta tres intercambios previos al enviar una pregunta. No adjunta el relato ni las respuestas de la misión.
+4. La sincronización voluntaria guarda fechas, intentos, omisiones, aciertos e ideas marcadas. No sube grabaciones, respuestas, opciones elegidas ni borradores. Pausar detiene envíos posteriores desde el dispositivo. Para el piloto debe acordarse el plazo de conservación y borrado en el servidor antes de usar cuentas reales.
+
 ## Qué miden los resultados
 
 - **Aplicación** cuenta casos nuevos resueltos al primer intento sobre misiones completadas. La persona ya ha visto la corrección del relato. Un acierto aislado aporta información limitada.
 - **Recuerdo diferido** suma ideas que el lector marcó tras escribir en los repasos sobre las ideas posibles de esos repasos. Elegir «No lo recuerdo» equivale a cero ideas recuperadas. Consultar el tutor no equivale a omitir y puede influir en el resultado. Es una autoevaluación y está sujeta a sesgo.
 - **Estrellas** cuentan sesiones acreditadas. Siete misiones y catorce repasos dan como máximo 21. El historial clásico conserva sus propias métricas.
-- Los textos y las respuestas de las misiones permanecen en almacenamiento local, separados por cuenta e invitado. Cambiar de navegador, dominio o dispositivo puede dejar el progreso fuera de alcance. Registrar una cuenta no importa la partida invitada.
+- Los textos y las respuestas de las misiones permanecen en almacenamiento local, separados por cuenta e invitado. La sincronización opcional solo cubre resultados y actividad. Cambiar de navegador, dominio o dispositivo puede dejar el progreso fuera de alcance. Registrar una cuenta no importa la partida invitada.
 
 ## Evidencia y límites
 
@@ -55,7 +87,7 @@ Falta evaluar la eficacia de esta aplicación. Para estimar una mejora habrá qu
 | --- | --- | --- |
 | Prueba de usabilidad | Diseño y accesibilidad | Cinco lectores intentan empezar, pausar, volver y explicar el resultado sin instrucciones. Registrar dónde necesitan ayuda. Corregir bloqueos antes de ampliar contenido. |
 | Calidad móvil | Ingeniería y animación | Probar en iOS y Android físicos, con teclado, ampliación de texto, lector de pantalla y movimiento reducido. Revisar también el escritorio con teclado. Probar cuentas y continuidad de la ruta clásica. |
-| Continuidad | Ingeniería de datos | Definir consentimiento para importar la partida invitada, borrado y sincronización opcional. Probar dos cuentas y dos dispositivos, desconexión y conflictos sin duplicar estrellas. Revisar funciones de Supabase en un entorno de prueba antes del despliegue. |
+| Continuidad | Ingeniería de datos | Verificar la sincronización opcional y definir la importación voluntaria de la partida invitada y el borrado. Probar dos cuentas y dos dispositivos, desconexión y conflictos sin duplicar estrellas. Revisar funciones de Supabase en un entorno de prueba antes del despliegue. |
 | Piloto de aprendizaje | Contenido e investigación | Revisar las preguntas con lectores, contrastar autoevaluación con puntuación independiente y evaluar recuerdo y aplicación con textos nuevos a los siete días. |
 | Segunda expedición | Producto, ilustración y movimiento | Elegir las mecánicas que aportaron más. Probar gestos específicos para cada guía y ampliar solo las habilidades que lo necesiten. |
 
