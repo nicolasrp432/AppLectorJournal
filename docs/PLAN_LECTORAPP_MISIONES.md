@@ -59,6 +59,13 @@ Abrir [el piloto privado](https://app-lector-journal-git-codex-lect-4692a2-nicol
 3. Pasados siete días, recuperar ambos relatos antes de ver los casos nuevos. Pedir a un evaluador que desconozca el método de cada texto que marque las dos ideas de cada respuesta. Si corrige el propio participante, anotar que hubo autoevaluación.
 4. Si el lector decide compartir sus resultados, recoger solo código anónimo, plataforma, incidencias, tiempo, método, texto, ideas de 0 a 2 y aplicación de 0 a 1. Registrar cuántos empezaron y cuántos volvieron. No se envían respuestas automáticamente. Comparar dentro de cada participante, por texto y por orden. Las diferencias de dificultad, los tiempos y el tamaño de la muestra limitan las conclusiones. Cinco sesiones de usabilidad sirven para detectar bloqueos. Una afirmación de eficacia requerirá más textos, una muestra calculada y un análisis previamente definido.
 
+## Comprobación de configuración
+
+La aplicación usa `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La segunda admite la clave publicable actual o la clave anon anterior. No usar secretos administrativos en la exportación de Expo. La vista previa se configura en Vercel para la rama correspondiente. Dar una configuración propia a la rama no crea una base nueva.
+
+- Ejecutar `node --test scripts/public-supabase.test.cjs` para comprobar los controles de exportación. La exportación web verifica que la configuración pública llegue al JavaScript y se detiene si encuentra una clave privada moderna en los archivos de texto.
+- Con Node 20.6 o posterior y un archivo local de variables públicas, ejecutar `node --env-file=.env scripts/check-supabase.cjs`. Comprueba Auth, JWKS, la denegación de lectura anónima en la tabla de misiones y la respuesta a OPTIONS del tutor. No lee filas ni invoca al modelo. Una migración pendiente devuelve un estado de salida distinto de cero. Estas señales no verifican la experiencia autenticada.
+
 ## Activación en un entorno de prueba
 
 1. Confirmar que la vista previa apunte a un proyecto Supabase de prueba distinto de producción y que la configuración de autenticación permita su URL. Revisar la migración previa de cuota `009_ai_rate_limit.sql` y la función `consume_ai_quota`.

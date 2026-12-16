@@ -13,6 +13,7 @@ const src = path.join(dist, 'index.html');
 const dst = path.join(dist, '404.html');
 
 if (fs.existsSync(src)) {
+  require('./scripts/public-supabase.cjs').verifyBundle(dist, process.env);
   fs.copyFileSync(src, dst);
   console.log('✅ Copied index.html → 404.html (SPA fallback)');
 } else {
