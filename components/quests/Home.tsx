@@ -1,113 +1,142 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text, Modal, ScrollView, Pressable, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useIsFocused } from '@react-navigation/native';
 import { QUESTS } from '../../constants/quests';
 import { dueAt, optionOrder, recommendation, summary } from '../../lib/trail';
+import { activityReport } from '../../lib/activity';
 import { useTrail } from '../../store/useTrail';
-import { Button, Link, Meter, Reveal, font, ink, paper, sub, teal, u, useNow, useReduced } from './ui';
+import { useProfileStore } from '../../store/useProfileStore';
+import { useSessionStore } from '../../store/useSessionStore';
+import { Button, Link, Meter, Reveal, font, ink, sub, teal, u, useNow, useReduced } from './ui';
 import { Valley } from './Valley';
-import Progress from './Progress';
+import { Guide, Wordmark } from './Guide';
+import { Intro } from './Intro';
 import { Mission } from './Mission';
+import { Collection } from './Collection';
+import { useAppearance } from './useAppearance';
 
-export function Home({guest=false}:{guest?:boolean}){
-  const {trail, ready, send, error, owner} = useTrail();
+export function Home(){
+  const {trail,ready,send,error,owner}=useTrail();
   const stats=summary(trail);
-  const scroll=React.useRef<ScrollView>(null);
+  const scroll=useRef<ScrollView>(null);
   const [selected,setSelected]=useState<string>();
-  const [playing,setPlaying]=useState(false);
-  const [showStats,setShowStats]=useState(false);
+  const [panel,setPanel]=useState<'play'|'tour'|'shop'>();
   const {width,height}=useWindowDimensions();
-  const desktop=width>=1030, compact=width<410;
+  const desktop=width>=980;
   const reduced=useReduced();
-  const focused=useIsFocused();
   const now=useNow();
+  const look=useAppearance();
+  const {accent,tint,paper,guest}=look;
+  const profile=useProfileStore(s=>s.profile);
+  const sessions=useSessionStore(s=>s.sessions);
+  const report=activityReport(trail,owner,sessions,Math.max(now,Date.now()));
+  const name=!guest&&profile?.id===owner?profile?.name?.trim().split(' ')[0]:'';
   const recommended=recommendation(trail,now);
-  const id=trail.draft?.id ?? selected ?? recommended ?? QUESTS[0].id;
+  const id=trail.draft?.id??selected??recommended??QUESTS[0].id;
   const idx=QUESTS.findIndex(q=>q.id===id);
   const quest=QUESTS[idx];
   const entry=trail.records[id];
-  const review=trail.draft ? trail.draft.mode==='review' : !!entry && dueAt(entry)<=now;
-  const allDone = stats.completed===QUESTS.length;
+  const review=trail.draft?trail.draft.mode==='review':!!entry&&dueAt(entry)<=now;
   const resume=!!trail.draft;
   const start=()=>{
-    if(!resume) send({type:'start', id, now:Date.now(), order:optionOrder(quest.options.length)});
-    setPlaying(true);
+    if(!resume) send({type:'start',id,now:Date.now(),order:optionOrder(quest.options.length)});
+    setPanel('play');
   };
-  if(!ready || (guest && owner !== 'guest')) return <View style={{flex:1,justifyContent:'center'}}><ActivityIndicator color={teal}/></View>;
-  return <SafeAreaView style={{flex:1,backgroundColor:paper}} edges={guest?['top','left','right','bottom']:['top','left','right']}>
-    <ScrollView ref={scroll} contentContainerStyle={{width:'100%',maxWidth:guest?1080:1040,alignSelf:'center',paddingHorizontal:desktop?36:16,paddingTop:desktop?28:10,paddingBottom:32,gap:desktop?26:14}}>
+  if(!ready) return <ActivityIndicator color={teal}/>;
+  if(!guest&&!trail.introduced&&!resume&&!stats.completed)
+    return <Intro welcome={false} done={()=>send({type:'introDone'})}/>;
+  const choose=(qid:string)=>{
+    if(qid===id) {start();return;}
+    setSelected(qid);
+    scroll.current?.scrollTo({y:0,animated:!reduced});
+  };
+  return <SafeAreaView style={{flex:1,backgroundColor:paper}} edges={['top','left','right']}>
+    <ScrollView ref={scroll} contentContainerStyle={{width:'100%',maxWidth:desktop?1230:650,alignSelf:'center',paddingHorizontal:desktop?48:19,paddingVertical:desktop?25:10,paddingBottom:36,gap:desktop?28:14}}>
       <View style={u.between}>
+        <Wordmark/>
         <View style={u.row}>
-          <View style={{borderRadius:12,backgroundColor:teal,padding:7}}><Ionicons name="book" color="white" size={21}/></View>
-          <Text style={{fontFamily:font.heading,fontSize:23,letterSpacing:-0.8,color:ink}}>LectorApp</Text>
+          {guest?<Link label="Entrar" run={()=>router.push('/(auth)/login')}/>:look.badge?<Text style={u.note}>{look.badge.title}</Text>:null}
+          <Pressable onPress={()=>guest?setPanel('shop'):router.navigate('/(tabs)/perfil')} accessibilityRole="button"
+            accessibilityLabel={guest?'Personalizar':'Mi perfil'} style={{backgroundColor:tint,borderRadius:25,padding:5}}>
+            <Guide name={look.avatar} size={36}/>
+          </Pressable>
         </View>
-        {guest?<Link label="Entrar" icon="person-circle-outline" run={()=>router.push('/(auth)/login')}/>:
-          <Link label="Mi perfil" icon="person-circle" run={()=>router.navigate('/(tabs)/perfil')}/>}
       </View>
-      <View style={{flexDirection:desktop?'row':'column',alignItems:desktop?'flex-start':'stretch',gap:desktop?24:16}}>
-        <View style={desktop?{flex:1.55}:{width:'100%',maxWidth:620,alignSelf:'center'}}>
-          <View style={[u.card,{padding:0,overflow:'hidden',gap:0,borderColor:'#CCE1E7'}]}>
-            <Valley size={desktop?195:Math.max(104,Math.min(166,Math.round(height*0.18)))} reduced={reduced||playing||showStats||!focused} done={allDone&&!review}/>
-            <View style={{padding:desktop?28:18,gap:12}}>
-              <Reveal key={id+(review?'review':'')} reduced={reduced} style={{gap:9}}>
-                <View style={u.row}>
-                  <Ionicons name={review?'time':'compass'} size={17} color={teal}/>
-                  <Text style={[u.label,{flexShrink:1}]}>{review?'Repaso de memoria':entry?'Práctica libre':'Misión '+(idx+1)} · {review?'1 min':'3 min'}</Text>
-                </View>
-                <Text accessibilityRole="header" style={[u.h1,desktop?{fontSize:41,lineHeight:47}:compact?{fontSize:27,lineHeight:31}:null]}>{quest.title}</Text>
-                <Text style={u.body}>{resume?'Guardamos el paso en el que te quedaste.':review?'Focus tiene una pregunta para ti. ¿Qué recuerdas sin volver a leer?':quest.hook}</Text>
-              </Reveal>
-              <Button run={start} label={resume?(review?'Continuar repaso':'Continuar misión'):review?'Recordar sin mirar':entry?'Practicar otra vez':'Empezar misión'}/>
-              {resume && <Text style={u.note}>Termina o descarta esta misión para elegir otra.</Text>}
-            </View>
+      <View style={{flexDirection:desktop?'row':'column',alignItems:desktop?'flex-start':'stretch',gap:desktop?46:17}}>
+        <View style={[desktop?{flex:1.55}:{width:'100%'},{gap:desktop?20:14}]}>
+          <View style={{gap:6}}>
+            <Text style={u.label}>{new Date(now).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</Text>
+            <Text accessibilityRole="header" style={[u.h1,desktop&&{fontSize:52,lineHeight:58}]}>{resume?'¿Seguimos?':name?'Hola, '+name+'.':review?'Hora de repasar':stats.completed?'Tu siguiente reto':'Tu primera misión'}</Text>
           </View>
-          {guest && <View style={[u.row,{justifyContent:'center',marginTop:6,flexWrap:'wrap',gap:2}]}>
-            <Link label="Mi progreso" icon="stats-chart-outline" run={()=>setShowStats(true)}/>
-            <Text style={u.note}>·</Text>
-            <Link label="Crear cuenta" run={()=>router.push('/(auth)/register')}/>
-          </View>}
+          <View style={[u.card,{padding:0,overflow:'hidden',gap:0}]}>
+            <Reveal key={id} reduced={reduced}>
+              <Valley id={id} height={desktop?243:Math.min(210,Math.max(121,height*.18))}/>
+              <View style={{padding:desktop?26:17,gap:desktop?15:10}}>
+                <View style={u.between}>
+                  <Text style={u.label}>{review?'Repaso de memoria':entry?'Práctica libre':'Misión 0'+(idx+1)+' / 07'}</Text>
+                  <Text style={u.note}>{review?'1 min':'3 min'}</Text>
+                </View>
+                <Text accessibilityRole="header" style={[u.h2,desktop&&{fontSize:36,lineHeight:41}]}>{quest.title}</Text>
+                <Text style={u.body}>{resume?(error?'La sesión es temporal.': 'Puedes continuar donde lo dejaste.'):review?'¿Qué recuerdas de esta historia sin volver a leerla?':quest.hook}</Text>
+                <Button run={start} label={resume?(review?'Continuar repaso':'Continuar misión'):review?'Recordar sin mirar':entry?'Practicar otra vez':'Empezar misión'}/>
+              </View>
+            </Reveal>
+          </View>
+          {resume&&<Text style={u.note}>Termina o descarta esta misión para elegir otra.</Text>}
+          {guest&&<Text style={u.note}>Modo invitado · El avance se guarda aquí, separado de tu cuenta.</Text>}
+          {error&&<Text accessibilityRole="alert" style={u.note}>No se pudo guardar. Esta partida es temporal.</Text>}
         </View>
-        <View style={[desktop?{flex:1}:{width:'100%',maxWidth:620,alignSelf:'center'},{gap:12}]}>
-          <View style={[u.card,{gap:13,padding:desktop?21:17}]}>
+        <View style={[desktop?{flex:1}:{width:'100%'},{gap:14}]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ver mi progreso" onPress={()=>router.navigate('/(tabs)/progreso')}
+            style={[u.between,{backgroundColor:tint,padding:15,borderRadius:18}]}>
+            <Guide name={report.streak?'joy':'calm'} size={49}/>
+            <View style={{flex:1,gap:4}}>
+              <Text style={u.label}>Tu actividad</Text>
+              <Text style={[u.body,{fontFamily:font.bodyBold}]}>{report.streak?report.streak+(report.streak===1?' día de racha':' días de racha'):'Ver mi progreso'}</Text>
+            </View>
+            <Ionicons name="stats-chart-outline" size={22} color={accent}/>
+          </Pressable>
+          <View style={[u.card,{padding:desktop?20:15,gap:12}]}>
             <View style={u.between}>
               <Text style={u.label}>Expedición 01</Text>
-              <View style={u.row}><Ionicons name="star" color="#E3910D" size={19}/><Text style={[u.body,{fontFamily:font.heading}]}>{stats.stars}</Text></View>
+              <View style={u.row}><Ionicons name="star" color="#B57108" size={18}/><Text style={u.body}>{stats.stars}</Text></View>
             </View>
-            <Text style={u.h2}>{allDone?'¡Valle explorado!':'El valle de las pistas'}</Text>
+            <Text style={u.h2}>{stats.completed===QUESTS.length?'¡Valle explorado!':'El valle de las pistas'}</Text>
             <View style={u.row}><Meter value={stats.completed/QUESTS.length}/><Text style={u.note}>{stats.completed} de {QUESTS.length}</Text></View>
             {QUESTS.map((q,i)=>{
               const done=trail.records[q.id], pending=done&&dueAt(done)<=now;
               const active=q.id===id, disabled=resume&&!active;
               return <Pressable key={q.id} accessibilityRole="button" disabled={disabled}
-                accessibilityState={{selected:active,disabled}} accessibilityLabel={`Misión ${i+1}, ${q.title}${pending?', repaso pendiente':done?', completada':''}`}
-                onPress={()=>{if(active) start(); else {setSelected(q.id); scroll.current?.scrollTo({y:0,animated:!reduced});}}}
-                style={({pressed})=>[u.row,{gap:11,paddingVertical:6,paddingHorizontal:9,minHeight:52,borderRadius:16,
-                  borderWidth:1.5,borderColor:active?'#8CD4BF':'transparent',backgroundColor:active?'#E2F8EE':pressed?'#EFF4F9':'transparent',opacity:disabled?0.65:1}]}>
-                <View style={{borderRadius:18,width:34,height:35,alignItems:'center',justifyContent:'center',backgroundColor:pending?'#FFE8A2':active||done?teal:'#EAF0F7',
-                  borderBottomWidth:3,borderColor:pending?'#EDC661':active||done?'#075247':'#D2DDEB'}}>
-                  {done?<Ionicons name={pending?'time':'checkmark'} size={19} color={pending?ink:'white'}/>:<Text style={{fontFamily:font.heading,color:active?'white':sub,fontSize:16}}>{i+1}</Text>}
+                accessibilityState={{selected:active,disabled}} accessibilityLabel={'Misión '+(i+1)+', '+q.title+(pending?', repaso pendiente':done?', completada':'')}
+                onPress={()=>choose(q.id)}
+                style={({pressed})=>[u.row,{gap:11,paddingVertical:5,paddingHorizontal:9,minHeight:49,borderRadius:14,
+                  backgroundColor:active||pressed?tint:'transparent',opacity:disabled?0.65:1}]}>
+                <View style={{borderRadius:18,width:34,height:34,alignItems:'center',justifyContent:'center',backgroundColor:pending?'#FFE8A2':active||done?accent:'#ECEEE6'}}>
+                  {done?<Ionicons name={pending?'time':'checkmark'} size={19} color={pending?ink:'white'}/>:<Text style={{fontFamily:font.bodyBold,color:active?'white':sub,fontSize:15}}>{i+1}</Text>}
                 </View>
-                <View style={{flex:1}}><Text style={{fontFamily:font.headingBold,fontSize:16,color:ink}}>{q.title}</Text>
-                {(active||pending)&&<Text style={{fontFamily:font.bodyLight,color:teal,fontSize:13}}>{pending?'Repaso disponible':q.skill}</Text>}</View>
-                {active&&<Ionicons name="play" size={17} color={teal}/>}
+                <View style={{flex:1}}><Text style={{fontFamily:font.body,fontSize:15,color:ink}}>{q.title}</Text>
+                {(active||pending)&&<Text style={{fontFamily:font.bodyLight,color:accent,fontSize:13}}>{pending?'Repaso disponible':q.skill}</Text>}</View>
+                {active&&<Ionicons name="play" size={17} color={accent}/>}
               </Pressable>;
             })}
-            <Text style={u.note}>Cada misión y cada repaso programado te dan una estrella. Puedes equivocarte y seguir jugando.</Text>
+            <Text style={u.note}>Cada misión y cada repaso programado suman una estrella por practicar.</Text>
           </View>
-          {!guest && <View style={[u.row,{flexWrap:'wrap',justifyContent:'space-between'}]}>
-            <Link label="Ruta clásica" icon="map-outline" run={()=>router.navigate('/(tabs)/clasica')}/>
-            <Link label="Mis tarjetas" icon="albums-outline" run={()=>router.push('/flashcards' as never)}/>
-          </View>}
-          <Text style={u.note}>{error?'No se ha podido guardar. Esta partida es temporal.':guest?'Modo invitado. El avance queda en este dispositivo, separado de tu cuenta.':'Las misiones se guardan en este dispositivo.'}</Text>
+          <View style={[u.row,{flexWrap:'wrap',justifyContent:'space-between'}]}>
+            <Link label={guest?'Personalizar':'Tienda'} icon="color-palette-outline" run={()=>guest?setPanel('shop'):router.navigate('/(tabs)/tienda')}/>
+            <Link label="Ver tour" icon="play-circle-outline" run={()=>setPanel('tour')}/>
+            {guest?<Link label="Crear cuenta" icon="person-add-outline" run={()=>router.push('/(auth)/register')}/>:<>
+              <Link label="Ruta clásica" icon="map-outline" run={()=>router.navigate('/(tabs)/clasica')}/>
+              <Link label="Mis tarjetas" icon="albums-outline" run={()=>router.push('/flashcards' as never)}/>
+            </>}
+          </View>
         </View>
       </View>
     </ScrollView>
-    {guest&&showStats&&<Modal visible animationType={reduced?'none':'fade'} onRequestClose={()=>setShowStats(false)}>
-      <Progress onBack={()=>setShowStats(false)}/>
+    {(panel==='tour'||panel==='shop')&&<Modal visible animationType={reduced?'none':'fade'} onRequestClose={()=>setPanel(undefined)}>
+      {panel==='tour'?<Intro welcome={false} done={()=>setPanel(undefined)}/>:<Collection onBack={()=>setPanel(undefined)}/>}
     </Modal>}
-    {playing&&<Mission reduced={reduced} onClose={()=>{setPlaying(false);setSelected(undefined);}}/>}
+    {panel==='play'&&<Mission key={owner} reduced={reduced} onClose={()=>{setPanel(undefined);setSelected(undefined);}}/>}
   </SafeAreaView>;
 }

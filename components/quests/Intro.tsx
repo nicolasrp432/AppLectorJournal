@@ -1,0 +1,62 @@
+import React, { useState } from 'react';
+import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { art } from './Valley';
+import { Guide, Wordmark } from './Guide';
+import { Button, Link, Meter, Reveal, ink, serif, u, useReduced } from './ui';
+import { useAppearance } from './useAppearance';
+
+const tour=[
+  {name:'calm',title:'Lee a tu ritmo.',text:'En Hoy encontrarás una misión breve. Elige la sugerida o abre la ruta para cambiar de historia.',example:'«Llovía cuando Ana abrió el paraguas».',icon:'book-outline'},
+  {name:'memo',title:'Cuéntalo a tu manera.',text:'El relato se oculta. Puedes dictar o escribir lo que recuerdas. El tutor te orienta si te atascas.',example:'Ana se protegió de la lluvia.',icon:'mic-outline'},
+  {name:'swift',title:'Prueba tu idea.',text:'Resuelve un caso nuevo y revisa las pistas. En Progreso verás tus días de práctica. Mañana podrás volver a recordar la historia.',example:'Empieza a llover. ¿Qué llevarías al salir?',icon:'layers-outline'},
+] as const;
+
+export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
+  const [step,go]=useState(welcome?-1:0);
+  const {width,height}=useWindowDimensions();
+  const wide=width>=900;
+  const reduced=useReduced();
+  const look=useAppearance();
+  const page=tour[step];
+  return <SafeAreaView style={{flex:1,backgroundColor:look.paper}}>
+    <ScrollView contentContainerStyle={{flexGrow:1,width:'100%',maxWidth:1260,alignSelf:'center',paddingHorizontal:wide?48:22,paddingBottom:24}}>
+      <View style={[u.between,{paddingVertical:12}]}>
+        <Wordmark/>
+        {step<0?<Link label="Entrar" icon="log-in-outline" run={()=>router.push('/(auth)/login')}/>:
+          <Link label="Saltar tour" run={done}/>}
+      </View>
+      <View style={{flexDirection:wide?'row':'column',flex:1,alignItems:'center',justifyContent:'center',gap:wide?76:24}}>
+        {wide?<Image source={art.study} resizeMode="cover" style={{width:'48%',height:Math.min(690,Math.max(480,height-145)),borderRadius:24,borderTopLeftRadius:260,borderTopRightRadius:260}}/>:
+          step<0?<View style={{width:'100%',maxWidth:540,overflow:'hidden',borderRadius:22}}>
+            <Image source={art.sea} resizeMode="cover" style={{height:Math.min(285,Math.max(160,height*.28)),width:'150%',marginLeft:'-3%'}}/>
+          </View>:null}
+        <View style={{width:'100%',maxWidth:wide?458:540,flexShrink:1,gap:22}}>
+          {step<0?<View style={{gap:17}}>
+            <Text style={u.label}>LectorApp  /  por LectorLab</Text>
+            <Text accessibilityRole="header" style={[u.h1,{fontSize:wide?62:width<360?36:43,lineHeight:wide?67:48,letterSpacing:-1.9}]}>Lee con calma.{'\n'}<Text style={{fontStyle:'italic'}}>Recuerda más.</Text></Text>
+            <Text style={[u.body,{fontSize:wide?19:17,lineHeight:wide?29:26}]}>Una historia breve, una pregunta y una nueva situación donde poner a prueba lo que entendiste.</Text>
+            <View style={u.row}><Guide size={44}/><Text style={[u.note,{flex:1}]}>Tu primera misión dura unos 3 minutos.</Text></View>
+            <Button label="Probar sin cuenta" run={()=>go(0)}/>
+            <Link label="Crear una cuenta" icon="person-add-outline" run={()=>router.push('/(auth)/register')}/>
+          </View>:<>
+            <View style={u.row}><Meter value={(step+1)/tour.length}/><Text style={u.note}>{step+1} de 3</Text></View>
+            <Reveal key={step} reduced={reduced} style={{gap:18}}>
+              <Guide name={page.name} size={86}/>
+              <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={u.h1}>{page.title}</Text>
+              <Text style={u.body}>{page.text}</Text>
+              <View style={[u.card,u.row,{backgroundColor:look.tint,minHeight:104}]}>
+                <Ionicons name={page.icon} color={ink} size={25}/>
+                <Text style={{fontFamily:serif,fontSize:21,color:ink,flex:1,lineHeight:28}}>{page.example}</Text>
+              </View>
+            </Reveal>
+            <Button label={step===2?'Ir a Hoy':'Siguiente'} run={()=>step===2?done():go(step+1)}/>
+            {(step>0||welcome)&&<Link label="Atrás" icon="arrow-back" run={()=>go(step-1)}/>}
+          </>}
+        </View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
+}

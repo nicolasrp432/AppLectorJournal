@@ -4,7 +4,7 @@
 
 ¿Puede una persona leer un relato breve, explicar lo esencial sin mirar, aplicar la idea en otro contexto y recuperarla días después? La primera expedición ofrece siete oportunidades de practicar. El siguiente paso es comprobar si el lector quiere volver y si entiende mejor textos nuevos.
 
-LectorApp tiene identidad propia. Focus, el zorro, guía al lector con gestos y reacciones. Peter pertenece al universo editorial de LectorLab. La inspiración de Duolingo y Brilliant se concreta en una acción principal, decisiones frecuentes, corrección inmediata y una ruta corta que se puede explorar libremente.
+LectorApp tiene identidad propia. Siete figuras geométricas acompañan la práctica con gestos breves. Calm es un arco azul con un hueco central. Peter pertenece al universo editorial de LectorLab. La inspiración de Duolingo y Brilliant se concreta en una acción principal, decisiones frecuentes, corrección inmediata y una ruta corta que se puede explorar libremente.
 
 ## Fases implementadas en la rama piloto
 
@@ -24,6 +24,15 @@ LectorApp tiene identidad propia. Focus, el zorro, guía al lector con gestos y 
 | El traje de boda | Combinar restricciones | Elegir un trayecto |
 
 Las fichas se pueden retirar y volver a colocar antes de confirmar. Las misiones con fichas ofrecen un caso de elección diferente en práctica libre. Los relatos y casos son originales. Las citas proceden de cada relato.
+
+## Cambios a partir de la revisión visual
+
+- **Primer día.** Ofrecer una visita breve que se pueda saltar y repetir. Mantener una acción principal en Hoy y dar acceso directo a Biblioteca y Progreso. Reservar la personalización para el avatar y la tienda.
+- **Interacción.** Incluir ejemplos animados para las siete misiones y nueve ejercicios clásicos, con pausa y movimiento reducido. Revisar si la persona puede resolver un ejemplo distinto tras ver la explicación.
+- **Voz.** Permitir dictar respuestas, preguntas y textos. En navegadores compatibles, explicar la posible intervención del proveedor de voz y permitir corregir antes de insertar. Para iOS y Android nativos se usa el dictado del teclado. Probar permiso denegado, ruido, interrupción y corrección de nombres sin perder el borrador.
+- **Ayuda.** Ofrecer una estrategia local en el ejercicio y abrir el tutor de IA con sesión iniciada. Enviar solo la pregunta voluntaria y el contexto didáctico mínimo. Probar la función de Supabase en un entorno de ensayo con sesión real, límites de uso, desconexión y preguntas que intentan obtener la solución. El temporizador clásico sigue corriendo durante la consulta.
+- **Progreso.** Usar colores para diferenciar las métricas y permitir explorar los días del calendario. La actividad local se complementa con las últimas 50 sesiones clásicas disponibles de la cuenta. Las rachas largas pueden quedar incompletas. Verificar los cambios de día y separar el hábito de la precisión.
+- **Biblioteca y tienda.** Abrir lecturas y guardar textos propios incluso como invitado. Permitir aplicar colores, guía y fondo de lectura localmente. Mantener los artículos de XP de la cuenta. Validar que se pueda volver al aspecto inicial y que distintas cuentas conserven sus elecciones.
 
 ## Qué miden los resultados
 
@@ -48,7 +57,7 @@ Falta evaluar la eficacia de esta aplicación. Para estimar una mejora habrá qu
 | Calidad móvil | Ingeniería y animación | Probar en iOS y Android físicos, con teclado, ampliación de texto, lector de pantalla y movimiento reducido. Revisar también el escritorio con teclado. Probar cuentas y continuidad de la ruta clásica. |
 | Continuidad | Ingeniería de datos | Definir consentimiento para importar la partida invitada, borrado y sincronización opcional. Probar dos cuentas y dos dispositivos, desconexión y conflictos sin duplicar estrellas. Revisar funciones de Supabase en un entorno de prueba antes del despliegue. |
 | Piloto de aprendizaje | Contenido e investigación | Revisar las preguntas con lectores, contrastar autoevaluación con puntuación independiente y evaluar recuerdo y aplicación con textos nuevos a los siete días. |
-| Segunda expedición | Producto, ilustración y movimiento | Elegir las mecánicas que aportaron más. Diseñar otro personaje con una función en los retos y ampliar solo las habilidades que lo necesiten. |
+| Segunda expedición | Producto, ilustración y movimiento | Elegir las mecánicas que aportaron más. Probar gestos específicos para cada guía y ampliar solo las habilidades que lo necesiten. |
 
 ## Verificación de la rama
 

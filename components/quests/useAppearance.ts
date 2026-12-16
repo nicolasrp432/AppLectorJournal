@@ -1,0 +1,42 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { REWARDS } from '../../constants/rewards';
+import { useRewardsStore } from '../../store/useRewardsStore';
+import { useProfileStore } from '../../store/useProfileStore';
+import { useTrail } from '../../store/useTrail';
+import type { RewardItem } from '../../types/rewards';
+
+type Look = { theme: string; avatar: string; background?: string; badge?: string };
+const initial = {theme: 'theme-green', avatar:'avatar-focus'};
+type Guest = { look:Look; setLook:(item?:RewardItem)=>void };
+export const useGuestLook = create<Guest>()(persist((set)=>({
+  look:initial,
+  setLook:item=>set(state=>({look:item?{...state.look, [item.type]:item.id}:initial})),
+}),{name:'lectorapp:guest-look:v1',storage:createJSONStorage(()=>AsyncStorage)}));
+
+// Las muestras del catálogo se conservan. Los controles usan variantes oscuras
+// para mantener el texto blanco legible, incluso en los temas ámbar y menta.
+export const palette:Record<string,string>={
+  'theme-green':'#123E34', 'theme-blue':'#234E80', 'theme-amber':'#75480E',
+  'theme-sunset':'#923F1F', 'theme-violet':'#543588', 'theme-rose':'#8F325B',
+  'theme-mint':'#135F56', 'theme-night':'#111827',
+};
+export const papers:Record<string,string>={
+  'bg-cafe':'#FAEFE5','bg-library':'#F5EDD9','bg-forest':'#EFF4E7','bg-space':'#E9EDF9',
+};
+const lookup=(id?:string)=>REWARDS.find(r=>r.id===id);
+
+export function useAppearance(){
+  const guest = useTrail(s=>!s.owner||s.owner==='guest');
+  const account = useRewardsStore(s=>s.equipped);
+  const local = useGuestLook(s=>s.look);
+  const profileAvatar = useProfileStore(s=>s.profile?.avatar);
+  const look = guest ? local : account;
+  const accent = palette[look.theme] ?? palette['theme-green'];
+  const avatar = (!guest && profileAvatar) || lookup(look.avatar)?.mascot || 'focus';
+  return {
+    guest, accent, tint:accent+'14', paper:papers[look.background??'']??'#F9F8F2',
+    avatar, theme:lookup(look.theme), badge:lookup(look.badge), background:lookup(look.background),
+  };
+}

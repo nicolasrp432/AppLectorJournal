@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
   NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator,
-  FlatList, useWindowDimensions,
+  FlatList, useWindowDimensions, Platform, Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -12,12 +12,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useProfileStore } from '../../store/useProfileStore';
 import { usePrefsStore } from '../../store/usePrefsStore';
-import { useQuizCacheStore, QuizQuestion } from '../../store/useQuizCacheStore';
-import { supabase, invokeEdgeFunction } from '../../lib/supabase';
-import { simpleHash } from '../../lib/text';
-import { dedupe } from '../../lib/taskQueue';
+import type { QuizQuestion } from '../../store/useQuizCacheStore';
 import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
-import { MascotChar } from '../../components/ui/MascotChar';
+import { Guide } from '../../components/quests/Guide';
+import { useAppearance } from '../../components/quests/useAppearance';
 import { PushButton } from '../../components/ui/PushButton';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { XPBanner } from '../../components/ui/XPBanner';
@@ -27,7 +25,7 @@ import { FONTS } from '../../constants/typography';
 type ReaderPhase = 'setup' | 'reading' | 'quiz' | 'done';
 type ReadMode = 'rsvp' | 'scroll' | 'page';
 
-const ACCENT = COLORS.swift;
+const serif=Platform.OS==='android'?'serif':'Georgia';
 // RSVP (palabra a palabra) se limita para textos largos: leer un libro entero
 // así no es agradable y conviene proteger el rendimiento. Para libros está el
 // modo "Páginas".
@@ -37,6 +35,8 @@ const PAGE_WORDS = 280; // palabras por página en el modo paginado
 
 export default function ReaderScreen() {
   const {width: PAGE_W} = useWindowDimensions();
+  const {accent:ACCENT,paper,avatar}=useAppearance();
+  const [quizRequested,setQuizRequested]=useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const scrollMetrics = useRef({height:0, content:0, start:0, restored:false});
   const restore = () => {
@@ -76,7 +76,7 @@ export default function ReaderScreen() {
   const book = get(id ?? '');
 
   const [phase, setPhase] = useState<ReaderPhase>('setup');
-  const [mode, setMode] = useState<ReadMode>('rsvp');
+  const [mode, setMode] = useState<ReadMode>('scroll');
   const [wpm, setWpm] = useState(defaultWpm || 250);
   const [wordIdx, setWordIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -188,9 +188,10 @@ export default function ReaderScreen() {
   };
 
   const finishSession = async () => {
-    const progress = computeProgress();
-
-    const slice = getReadSlice();
+    const visibleAll=mode==='scroll'&&scrollMetrics.current.height>0&&scrollMetrics.current.content<=scrollMetrics.current.height+1;
+    const progress = visibleAll ? 1 : computeProgress();
+    if(visibleAll) setScrollPct(1);
+    const slice = visibleAll ? (book?.content??'').slice(-3000) : getReadSlice();
     const sliceWords = slice.split(/\s+/).filter(Boolean).length;
 
     if (book?.id && progress > 0) {
@@ -200,7 +201,7 @@ export default function ReaderScreen() {
       });
     }
 
-    if (book && sliceWords >= 40) {
+    if (quizRequested && book && sliceWords >= 40) {
       setLoadingQuiz(true);
       setPhase('quiz');
       try {
@@ -260,7 +261,7 @@ export default function ReaderScreen() {
 
   const handleBack = () => {
     const progress = computeProgress();
-    if (book?.id) {
+    if (phase === 'reading' && book?.id) {
       update(book.id, {
         progress,
         last_read_at: new Date().toISOString(),
@@ -300,7 +301,7 @@ export default function ReaderScreen() {
 
   if (!book) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
         <View style={styles.emptyCenter}>
           <Text style={styles.emptyText}>Libro no encontrado</Text>
           <Pressable onPress={() => router.back()} style={styles.backLink}>
@@ -315,7 +316,7 @@ export default function ReaderScreen() {
   if (phase === 'setup') {
     const hasContent = !!book.content && words.length > 0;
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
         <View style={styles.header}>
           <Pressable onPress={handleBack} style={styles.backBtn} hitSlop={8}>
             <Ionicons name="arrow-back" size={20} color={COLORS.ink} />
@@ -324,7 +325,7 @@ export default function ReaderScreen() {
 
         <ScrollView contentContainerStyle={styles.setupScroll} showsVerticalScrollIndicator={false}>
           <View style={styles.mascotRow}>
-            <MascotChar which="swift" size={90} />
+            <Guide name={avatar} size={86}/>
           </View>
 
           <Text style={styles.bookTitle} numberOfLines={2}>{book.title}</Text>
@@ -343,9 +344,9 @@ export default function ReaderScreen() {
               <Text style={styles.sectionLabel}>Modo de lectura</Text>
               <View style={styles.modeRow}>
                 {([
-                  { k: 'rsvp' as ReadMode,  label: 'RSVP',   desc: 'Palabra a palabra' },
-                  { k: 'page' as ReadMode,  label: 'Páginas', desc: 'Página a página' },
-                  { k: 'scroll' as ReadMode, label: 'Scroll', desc: 'Texto completo' },
+                  { k: 'scroll' as ReadMode, label: 'Libre', desc: 'Texto completo' },
+                  { k: 'page' as ReadMode,  label: 'Páginas', desc: 'Una a una' },
+                  { k: 'rsvp' as ReadMode,  label: 'Guiada', desc: 'Por palabras' },
                 ]).map(m => (
                   <Pressable
                     key={m.k}
@@ -361,7 +362,7 @@ export default function ReaderScreen() {
               {/* WPM stepper (only for RSVP) */}
               {mode === 'rsvp' && (
                 <>
-                  <Text style={styles.sectionLabel}>Velocidad</Text>
+                  <Text style={styles.sectionLabel}>Ritmo de presentación</Text>
                   <View style={styles.wpmRow}>
                     <Pressable
                       onPress={() => setWpm(w => Math.max(100, w - 25))}
@@ -383,7 +384,13 @@ export default function ReaderScreen() {
                 </>
               )}
 
-              <View style={{ height: 24 }} />
+              {words.length>=40&&<View style={[styles.quizSetting,{borderColor:ACCENT+'35'}]}>
+                <View style={{flex:1,gap:5}}>
+                  <Text style={{fontFamily:FONTS.bodyBold,color:COLORS.ink}}>Practicar al terminar</Text>
+                  <Text style={styles.consent}>Si lo activas, un fragmento de tu lectura se podrá enviar al servicio de IA para crear preguntas.</Text>
+                </View>
+                <Switch value={quizRequested} onValueChange={setQuizRequested} accessibilityLabel="Practicar al terminar con IA" trackColor={{true:ACCENT}}/>
+              </View>}
               <PushButton color={ACCENT} onPress={()=>startReading()}>
                 {resumeWordIdx > 0 ? `Continuar (${Math.round((book.progress ?? 0) * 100)}% leído)` : 'Comenzar lectura'}
               </PushButton>
@@ -422,7 +429,7 @@ export default function ReaderScreen() {
     const progress = rsvpWords.length > 0 ? wordIdx / rsvpWords.length : 0;
 
     return (
-      <View style={styles.safe}>
+      <View style={[styles.safe,{backgroundColor:paper}]}>
         {/* Top bar */}
         <SafeAreaView edges={['top']} style={{ backgroundColor: COLORS.canvas }}>
           <View style={styles.topBar}>
@@ -484,7 +491,7 @@ export default function ReaderScreen() {
   // ── Reading phase (páginas, tipo libro) ──────────────────────────────────────
   if (phase === 'reading' && mode === 'page') {
     return (
-      <View style={styles.safe}>
+      <View style={[styles.safe,{backgroundColor:paper}]}>
         <SafeAreaView edges={['top']} style={{ backgroundColor: COLORS.canvas }}>
           <View style={styles.topBar}>
             <Pressable onPress={handleBack} style={styles.backBtn} hitSlop={8}>
@@ -525,7 +532,7 @@ export default function ReaderScreen() {
                   <View style={styles.divider} />
                 </>
               )}
-              <Text style={[styles.scrollText, { fontFamily: fontBg, fontSize, lineHeight, letterSpacing }]}>
+              <Text selectable style={[styles.scrollText, { fontFamily: fontBg, fontSize, lineHeight, letterSpacing }]}>
                 {item}
               </Text>
               <View style={{ height: 24 }} />
@@ -567,7 +574,7 @@ export default function ReaderScreen() {
   // ── Reading phase (scroll) ───────────────────────────────────────────────────
   if (phase === 'reading' && mode === 'scroll') {
     return (
-      <View style={styles.safe}>
+      <View style={[styles.safe,{backgroundColor:paper}]}>
         <SafeAreaView edges={['top']} style={{ backgroundColor: COLORS.canvas }}>
           <View style={styles.topBar}>
             <Pressable onPress={handleBack} style={styles.backBtn} hitSlop={8}>
@@ -592,7 +599,7 @@ export default function ReaderScreen() {
           <Text style={styles.bookTitle}>{book.title}</Text>
           {book.author && <Text style={styles.bookAuthor}>{book.author}</Text>}
           <View style={styles.divider} />
-          <Text style={[styles.scrollText, { fontFamily: fontBg, fontSize, lineHeight, letterSpacing }]}>{book.content}</Text>
+          <Text selectable style={[styles.scrollText, { fontFamily: fontBg, fontSize, lineHeight, letterSpacing }]}>{book.content}</Text>
           <View style={{ height: 100 }} />
         </ScrollView>
 
@@ -611,9 +618,9 @@ export default function ReaderScreen() {
   if (phase === 'quiz') {
     if (loadingQuiz) {
       return (
-        <SafeAreaView style={styles.safe}>
+        <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
           <View style={styles.quizLoadingBox}>
-            <MascotChar which="swift" expression="happy" motion="focus" size={110} />
+            <Guide name="swift" size={90}/>
             <ActivityIndicator color={ACCENT} size="large" style={{ marginTop: 24 }} />
             <Text style={styles.quizLoadingText}>Procesando lectura con IA...</Text>
             <Text style={styles.quizLoadingSub}>Diseñando preguntas personalizadas para evaluar tu comprensión lectora.</Text>
@@ -625,7 +632,7 @@ export default function ReaderScreen() {
     if (activeQuiz.length > 0) {
       const currentQ = activeQuiz[qIdx];
       return (
-        <SafeAreaView style={styles.safe}>
+        <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
           <ScrollView contentContainerStyle={styles.quizScroll} showsVerticalScrollIndicator={false}>
             <View style={styles.quizHeader}>
               <Text style={[styles.eyebrow, { color: ACCENT }]}>Evaluación de Comprensión</Text>
@@ -685,10 +692,10 @@ export default function ReaderScreen() {
   const readPct = Math.round(computeProgress() * 100);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
       <ScrollView contentContainerStyle={styles.doneScroll} showsVerticalScrollIndicator={false}>
         <View style={styles.doneMascot}>
-          <MascotChar which="joy" expression="happy" motion="celebrate" size={110} />
+          <Guide name="joy" size={96}/>
         </View>
 
         <Text style={[styles.doneLabel, { color: ACCENT }]}>¡Sesión completada!</Text>
@@ -707,13 +714,13 @@ export default function ReaderScreen() {
           />
           <StatCard label="XP" value={`+${xpEarned}`} color="#EAB308" />
           {mode === 'rsvp' && (
-            <StatCard label="Velocidad" value={`${wpm} WPM`} color="#F97316" />
+            <StatCard label="Ritmo elegido" value={`${wpm} WPM`} color="#F97316" />
           )}
         </View>
 
         <View style={{ height: 32 }} />
         <PushButton color={ACCENT} onPress={() => router.back()}>
-          Continuar el viaje
+          Volver a Biblioteca
         </PushButton>
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -738,16 +745,18 @@ function StatCard({ label, value, color }: { label: string; value: string; color
 }
 
 const styles = StyleSheet.create({
-  safe:             { flex: 1, backgroundColor: COLORS.canvas },
+  safe:{flex:1},
+  quizSetting:{flexDirection:'row',alignItems:'center',gap:12,padding:16,borderWidth:1,borderRadius:16,marginBottom:24,backgroundColor:'#FFFEFA'},
+  consent:{fontFamily:FONTS.bodyLight,fontSize:13,lineHeight:20,color:'#526159'},
   header:           { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8 },
   topBar:           { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 },
   backBtn:          { width: 38, height: 38, borderRadius: 12, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
   backIcon:         { fontSize: 18, color: COLORS.ink },
   progressText:     { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, minWidth: 34, textAlign: 'right' },
 
-  setupScroll:      { padding: 24 },
+  setupScroll:      { padding: 22,width:'100%',maxWidth:620,alignSelf:'center' },
   mascotRow:        { alignItems: 'center', marginBottom: 16 },
-  bookTitle:        { fontFamily: FONTS.heading, fontSize: 22, color: COLORS.ink, textAlign: 'center', lineHeight: 28, marginBottom: 4 },
+  bookTitle:        { fontFamily: serif, fontSize: 32, color: '#122F29', textAlign: 'center', lineHeight: 38, marginBottom: 4 },
   bookAuthor:       { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted, textAlign: 'center', marginBottom: 4 },
   bookMeta:         { fontFamily: FONTS.body, fontSize: 12, color: COLORS.subtle, textAlign: 'center', marginBottom: 24 },
 
@@ -791,7 +800,7 @@ const styles = StyleSheet.create({
   longTextHint:     { fontFamily: FONTS.body, fontSize: 12, color: COLORS.muted, marginTop: -2, marginBottom: 12, lineHeight: 17 },
 
   // Done
-  doneScroll:       { padding: 24, alignItems: 'center' },
+  doneScroll:       {width:'100%',maxWidth:700,alignSelf:'center',padding: 24, alignItems: 'center' },
   doneMascot:       { marginBottom: 16 },
   doneLabel:        { fontFamily: FONTS.headingSemi, fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4 },
   doneTitle:        { fontFamily: FONTS.heading, fontSize: 22, color: COLORS.ink, textAlign: 'center', marginBottom: 24 },
@@ -805,7 +814,7 @@ const styles = StyleSheet.create({
   emptyText:        { fontFamily: FONTS.heading, fontSize: 18, color: COLORS.muted },
 
   // Quiz styling
-  quizScroll:       { padding: 24 },
+  quizScroll:       {width:'100%',maxWidth:760,alignSelf:'center',padding: 24 },
   quizHeader:       { marginBottom: 20, alignItems: 'center' },
   eyebrow:          { fontFamily: FONTS.headingSemi, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 },
   quizProgressText: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },

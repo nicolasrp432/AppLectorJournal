@@ -38,7 +38,10 @@ describe('Misiones de LectorApp',()=>{
     expect(summary(s).stars).toBe(1);
     expect(summary(s).applied).toBe(1);
     expect(advance(s,{type:'finish',now:11})).toBe(s);
-    expect(play(start(12,s),13)).toEqual(s);
+    const replay=play(start(12,s),13);
+    expect(replay.records).toEqual(s.records);
+    expect(summary(replay)).toEqual(summary(s));
+    expect(replay.practices).toEqual([13]);
     expect(summary(s).possible).toBe(0);
   });
   it('prioriza el repaso y evita exponer el texto antes de responder',()=>{
@@ -93,6 +96,17 @@ describe('Retos de ordenar',()=>{
     expect(summary(s).applied).toBe(0);
     const practice=advance(s,{type:'start',id:'audio',order:[2,1,0],now:2});
     expect(practice.draft?.sequence).toBeUndefined();
-    expect(play(practice,3)).toEqual(s);
+    expect(play(practice,3).records).toEqual(s.records);
   });
+});
+
+it('conserva el tour y las prácticas al descartar un borrador posterior',()=>{
+  const intro=advance(freshTrail(),{type:'introDone'});
+  const first=play(start(0,intro),1);
+  const replay=play(start(2,first),3);
+  const stopped=advance(start(4,replay),{type:'discard'});
+  expect(stopped.draft).toBeUndefined();
+  expect(stopped.introduced).toBe(true);
+  expect(stopped.practices).toEqual([3]);
+  expect(summary(stopped).stars).toBe(1);
 });

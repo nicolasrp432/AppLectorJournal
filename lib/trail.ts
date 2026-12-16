@@ -9,8 +9,9 @@ export type Draft = {
 };
 export type Recall = { at: number; answer: string; checks: number[]; skipped: boolean };
 export type Entry = Recall & { choice?: number; sequence?: number[]; started: number; reviews: Recall[] };
-export type Trail = { records: Record<string, Entry>; draft?: Draft };
+export type Trail = { records: Record<string, Entry>; draft?: Draft; introduced?: boolean; practices?: number[] };
 export type Action =
+  | { type: 'introDone' }
   | { type: 'start'; id: string; now: number; order: number[] }
   | { type: 'recall' }
   | { type: 'write'; text: string }
@@ -57,6 +58,7 @@ export function solved(q: typeof QUESTS[number], attempt: Pick<Draft, 'choice'|'
 
 export function advance(state: Trail, action: Action): Trail {
   const d = state.draft;
+  if (action.type === 'introDone') return state.introduced ? state : {...state, introduced:true};
   if (action.type === 'start') {
     const q = QUESTS.find(item => item.id === action.id);
     if (d || !q || action.order.length !== q.options.length ||
@@ -74,7 +76,7 @@ export function advance(state: Trail, action: Action): Trail {
   if (!quest) return state;
   const patch = (change: Partial<Draft>) => ({...state, draft: {...d,...change}});
   switch (action.type) {
-    case 'discard': return { records: state.records };
+    case 'discard': return {...state, draft:undefined};
     case 'recall': return d.step === 'read' ? patch({step:'recall'}) : state;
     case 'write': return d.step === 'recall' ? patch({answer:action.text.slice(0,800)}) : state;
     case 'compare':
@@ -109,7 +111,9 @@ export function advance(state: Trail, action: Action): Trail {
       } else if (d.mode === 'review' && prev && dueAt(prev) <= action.now) {
         records[d.id] = {...prev, reviews:[...prev.reviews,result]};
       }
-      return {records};
+      const next:Trail = {...state, records, draft:undefined};
+      if (d.mode==='practice') next.practices=[...(state.practices??[]),action.now];
+      return next;
     }
   }
 }

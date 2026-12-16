@@ -1,0 +1,151 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { appendSpeech, getSpeechEngine, speechSession, type DictationPhase } from '../../lib/dictation';
+
+interface Props {
+  value: string;
+  onChangeText: (text: string) => void;
+  maxLength?: number;
+  disabled?: boolean;
+}
+
+const keyboardHelp = 'Toca el campo y usa el micrófono del teclado si está disponible. Puedes revisar el texto antes de continuar.';
+const labels = {
+  starting: 'Esperando permiso del micrófono…',
+  listening: 'Escuchando en español…',
+  stopping: 'Terminando la transcripción…',
+};
+
+export function Dictation({ value, onChangeText, maxLength, disabled = false }: Props) {
+  const [visible, setVisible] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [notice, setNotice] = useState('');
+  const [phase, setPhase] = useState<DictationPhase>('idle');
+  const current = useRef<ReturnType<typeof speechSession> | null>(null);
+  const Engine = Platform.OS === 'web' ? getSpeechEngine() : undefined;
+  const combined = appendSpeech(value, draft);
+  const excess = maxLength == null ? 0 : combined.length - maxLength;
+  const active = phase !== 'idle';
+
+  function dismiss() {
+    current.current?.cancel();
+    current.current = null;
+    setPhase('idle');
+    setDraft('');
+    setNotice('');
+    setVisible(false);
+  }
+
+  useEffect(() => {
+    if (disabled) dismiss();
+  }, [disabled]);
+
+  useEffect(() => {
+    if (!visible || !Engine) return;
+    function interrupt() {
+      if (!current.current) return;
+      current.current.cancel();
+      current.current = null;
+      setPhase('idle');
+      setNotice('El dictado se detuvo al salir de la página.');
+    }
+    const check = () => { if (document.hidden) interrupt(); };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pagehide', interrupt);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pagehide', interrupt);
+      current.current?.cancel();
+      current.current = null;
+    };
+  }, [visible, Engine]);
+
+  function begin() {
+    if (!Engine || disabled || current.current) return;
+    try {
+      const session = speechSession(new Engine(), (next, text, error) => {
+        if (next === 'idle') current.current = null;
+        setDraft(appendSpeech(draft, text));
+        setPhase(next);
+        setNotice(error ?? '');
+      });
+      current.current = session;
+      session.start();
+    } catch {
+      current.current?.cancel();
+      current.current = null;
+      setPhase('idle');
+      setNotice('Este navegador no pudo iniciar el dictado.');
+    }
+  }
+  function accept() {
+    if (disabled || active || !draft.trim() || excess > 0) return;
+    onChangeText(combined);
+    dismiss();
+  }
+
+  return <>
+    <Pressable onPress={() => setVisible(true)} disabled={disabled}
+      accessibilityRole="button" accessibilityLabel="Dictar" accessibilityState={{ disabled }}
+      style={({pressed}) => [s.mic, (pressed || disabled) && s.dim]}>
+      <Ionicons name="mic-outline" size={19} color="#123E34" />
+      <Text style={s.label}>Dictar</Text>
+    </Pressable>
+    {visible && <Modal transparent visible onRequestClose={dismiss} animationType="none">
+      <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View accessibilityViewIsModal style={s.panel}>
+          <ScrollView contentContainerStyle={s.contents} keyboardShouldPersistTaps="handled">
+            <Text accessibilityRole="header" style={s.title}>{Engine ? 'Dictar en español' : 'Dictado del teclado'}</Text>
+            {Engine ? <>
+              <Text style={s.body}>Tu navegador puede enviar el audio a su servicio de reconocimiento de voz. LectorApp solo añade el texto que confirmes.</Text>
+              {active && <Text accessibilityLiveRegion="polite" style={s.label}>{labels[phase]}</Text>}
+              {!!notice && <Text accessibilityRole="alert" style={s.error}>{notice} {keyboardHelp}</Text>}
+              {(!!draft || active) && <>
+                <TextInput style={s.field} multiline editable={!active} textAlignVertical="top"
+                  value={draft} onChangeText={setDraft} accessibilityLabel="Revisar transcripción"
+                  placeholder="Tu voz aparecerá aquí…" placeholderTextColor="#59675F" />
+                {excess > 0 ? <Text style={s.error}>Reduce el texto en {excess} caracteres para que quepa en el campo.</Text>
+                  : !active && <Text style={s.body}>Revisa el dictado antes de añadirlo al final del campo.</Text>}
+              </>}
+              {phase === 'listening' && <Pressable accessibilityRole="button" onPress={() => current.current?.stop()} style={s.action}>
+                <Ionicons name="stop" size={16} color="white" /><Text style={s.white}>Detener dictado</Text>
+              </Pressable>}
+              {!active && <>
+                {!!draft.trim() && <Pressable accessibilityRole="button" disabled={excess > 0}
+                  accessibilityState={{ disabled: excess > 0 }} onPress={accept} style={[s.action, excess > 0 && s.dim]}>
+                  <Text style={s.white}>Añadir texto</Text>
+                </Pressable>}
+                <Pressable accessibilityRole="button" onPress={begin} style={draft ? s.secondary : s.action}>
+                  <Text style={draft ? s.label : s.white}>{draft ? 'Seguir dictando' : 'Empezar dictado'}</Text>
+                </Pressable>
+              </>}
+            </> : <Text style={s.body}>{keyboardHelp}</Text>}
+            <Pressable accessibilityRole="button" onPress={dismiss} style={s.secondary}>
+              <Text style={s.label}>{Engine ? 'Cancelar' : 'Volver al campo'}</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>}
+  </>;
+}
+
+const s = StyleSheet.create({
+  mic: { alignSelf: 'center', minHeight: 44, paddingHorizontal: 10, borderRadius: 14, gap: 5,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#E5EDDE' },
+  dim: { opacity: 0.5 },
+  overlay: { flex: 1, backgroundColor: 'rgba(11,35,27,.56)', alignItems: 'center', justifyContent: 'center', padding: 18 },
+  panel: { backgroundColor: '#F9F8F2', borderRadius: 22, maxHeight: '90%', width: '100%', maxWidth: 470, overflow: 'hidden' },
+  contents: { padding: 22, gap: 12 },
+  title: { color: '#123E34', fontSize: 24, fontWeight: '600' },
+  label: { fontWeight: '600', fontSize: 15, color: '#123E34' },
+  body: { color: '#42574C', fontSize: 15, lineHeight: 22 },
+  error: { color: '#913911', fontSize: 15, lineHeight: 21 },
+  field: { backgroundColor: '#FFFEFB', padding: 14, minHeight: 120, maxHeight: 200,
+    color: '#122F29', fontSize: 17, lineHeight: 24, borderColor: '#9BB2A3', borderWidth: 1, borderRadius: 14 },
+  action: { backgroundColor: '#123E34', minHeight: 48, borderRadius: 14, justifyContent: 'center',
+    alignItems: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 10 },
+  white: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
+  secondary: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+});

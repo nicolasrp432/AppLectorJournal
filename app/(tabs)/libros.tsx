@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, ActivityIndicator, Image, Modal, KeyboardAvoidingView, Platform, Dimensions, Animated, PanResponder } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, ActivityIndicator, Image, Modal, KeyboardAvoidingView, Platform, Dimensions, Animated, PanResponder, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +16,10 @@ import { useFlashcardStore } from '../../store/useFlashcardStore';
 import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
 import { searchCoverByTitle, uploadCover } from '../../lib/covers';
 import { COLORS } from '../../constants/colors';
+import { Dictation } from '../../components/ui/Dictation';
+import { GuestLibrary } from '../../components/quests/GuestLibrary';
+import { useTrail } from '../../store/useTrail';
+import { useAppearance } from '../../components/quests/useAppearance';
 import { FONTS } from '../../constants/typography';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { PushButton } from '../../components/ui/PushButton';
@@ -28,6 +32,11 @@ const COVER_COLORS = [COLORS.focus, COLORS.calm, COLORS.swift, COLORS.joy, COLOR
 type Tab = 'mybooks' | 'catalog';
 
 export default function LibrosScreen() {
+  const owner = useTrail(s => s.owner);
+  return !owner || owner === 'guest' ? <GuestLibrary/> : <AccountLibrary key={owner}/>;
+}
+
+function AccountLibrary() {
   const [tab, setTab]           = useState<Tab>('mybooks');
   const [showForm, setShowForm] = useState(false);
   const [editItem, setEditItem] = useState<LibraryItem | null>(null);
@@ -41,6 +50,14 @@ export default function LibrosScreen() {
   const fetchMore     = useLibraryStore(s => s.fetchMore);
   const userId        = useProfileStore(s => s.profile?.id);
   const books         = list();
+  const {accent,paper}=useAppearance();
+  const [query,setQuery]=useState('');
+  const wide=useWindowDimensions().width>=980;
+  const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const matches=(item:{title:string;author?:string|null})=>normalize(item.title+' '+(item.author??'')).includes(normalize(query));
+  const results=tab==='mybooks'?books.filter(matches):CATALOG.filter(matches);
+  const recent=books.find(book=>book.progress>0&&book.progress<1);
+  const add=()=>{setEditItem(null);setShowForm(true);};
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -69,6 +86,8 @@ export default function LibrosScreen() {
         source: 'catalog',
       });
       router.push({ pathname: '/reader/[id]' as any, params: { id: newBook.id } });
+    } catch {
+      flash('No se pudo abrir esta lectura. Vuelve a intentarlo.');
     } finally {
       setAddingId(null);
     }
@@ -127,51 +146,76 @@ export default function LibrosScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Biblioteca</Text>
-        <Pressable onPress={() => { setEditItem(null); setShowForm(true); }} style={styles.addBtn}>
-          <Text style={styles.addBtnText}>+ Agregar</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.tabs}>
-        {(['mybooks', 'catalog'] as Tab[]).map(t => (
-          <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabActive]}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === 'mybooks' ? 'Mis libros' : 'Catálogo'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {tab === 'mybooks' && (
-          books.length === 0
-            ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="library-outline" size={48} color={COLORS.subtle} />
-                <Text style={styles.emptyText}>Tu biblioteca está vacía</Text>
-                <Text style={styles.emptyHint}>Explora el Catálogo o pulsa “+ Agregar”</Text>
-              </View>
-            )
-            : books.map(b => (
-              <BookCard
-                key={b.id}
-                book={b}
-                onPress={() => router.push({ pathname: '/reader/[id]' as any, params: { id: b.id } })}
-                onMenu={b.source !== 'catalog' ? () => setMenuItem(b) : undefined}
-              />
-            ))
-        )}
+    <SafeAreaView style={[styles.safe,{backgroundColor:paper}]} edges={['top','left','right']}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,{flexDirection:wide?'row':'column',paddingTop:wide?44:14}]}>
+        <View style={{width:wide?'40%':'100%',gap:16}}>
+          <View style={styles.header}>
+            <View style={{flex:1}}>
+              <Text style={styles.caption}>TU COLECCIÓN</Text>
+              <Text accessibilityRole="header" style={styles.title}>Biblioteca</Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={add} style={[styles.addBtn,{backgroundColor:accent}]}>
+              <Text style={styles.addBtnText}>+ Añadir</Text>
+            </Pressable>
+          </View>
+          {(wide||(books.length===0&&tab==='mybooks'&&!query.trim()))&&(
+            <View style={{gap:14}}>
+              <Image source={require('../../assets/quests/study.jpg')} resizeMode="cover" style={{width:'100%',height:wide?302:178,borderRadius:18}}/>
+              {wide&&recent&&<>
+                <Text style={styles.caption}>RETOMAR LECTURA</Text>
+                <Text style={[styles.bookTitle,{fontSize:21,lineHeight:28}]}>{recent.title}</Text>
+                <ProgressBar value={recent.progress} color={accent} height={6}/>
+                <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/reader/[id]',params:{id:recent.id}})}
+                  style={[styles.addBtn,{backgroundColor:accent}]}>
+                  <Text style={styles.addBtnText}>Continuar · {Math.round(recent.progress*100)} %</Text>
+                </Pressable>
+              </>}
+              {wide&&!recent&&<Text style={styles.emptyHint}>Elige una lectura del catálogo o añade tus propios textos para volver a ellos cuando quieras.</Text>}
+            </View>
+          )}
+        </View>
+        <View style={wide?{flex:1}:{width:'100%'}}>
+          <View style={styles.tabs}>
+            {(['mybooks', 'catalog'] as Tab[]).map(t => (
+              <Pressable key={t} accessibilityRole="button" accessibilityState={{selected:tab===t}} onPress={() => {setTab(t);setQuery('');}} style={[styles.tab, tab === t && styles.tabActive]}>
+                <Text style={[styles.tabText, tab === t && {color:accent}]}>{t === 'mybooks' ? 'Mis textos' : 'Explorar'}</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={()=>router.push('/flashcards' as never)} style={styles.tab}>
+              <Text style={styles.tabText}>Tarjetas</Text>
+            </Pressable>
+          </View>
+          <View style={styles.search}>
+            <Ionicons name="search" color={accent} size={19}/>
+            <TextInput value={query} onChangeText={setQuery} accessibilityLabel="Buscar por título o autor"
+              placeholder="Buscar por título o autor" placeholderTextColor="#596960" style={styles.query}/>
+            {!!query&&<Pressable onPress={()=>setQuery('')} accessibilityRole="button" accessibilityLabel="Borrar búsqueda" hitSlop={10}>
+              <Ionicons name="close-circle" size={20} color={accent}/>
+            </Pressable>}
+          </View>
+          {!results.length&&(
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyText}>{query.trim()?'Sin coincidencias':'Tu primera lectura'}</Text>
+              <Text style={styles.emptyHint}>{query.trim()?'Prueba con otro título o autor.':'Pega o dicta un texto que te interese, o explora nuestra selección.'}</Text>
+              <Pressable accessibilityRole="button" onPress={()=>{setTab('catalog');setQuery('');}} style={[styles.addBtn,{backgroundColor:accent}]}>
+                <Text style={styles.addBtnText}>Explorar catálogo</Text>
+              </Pressable>
+            </View>
+          )}
+          {tab==='mybooks'&&books.filter(matches).map(b=>
+            <BookCard key={b.id} book={b}
+              onPress={() => router.push({ pathname: '/reader/[id]', params: { id: b.id } })}
+              onMenu={b.source !== 'catalog' ? () => setMenuItem(b) : undefined}
+            />
+          )}
         {tab === 'mybooks' && hasMore && userId && userId !== 'local' && books.length > 0 && (
           <Pressable style={styles.loadMore} onPress={() => fetchMore(userId)} disabled={isLoadingMore}>
             {isLoadingMore
-              ? <ActivityIndicator size="small" color={COLORS.focus} />
+              ? <ActivityIndicator size="small" color="#123E34" />
               : <Text style={styles.loadMoreText}>Cargar más</Text>}
           </Pressable>
         )}
-        {tab === 'catalog' && CATALOG.map(b => {
+        {tab === 'catalog' && CATALOG.filter(matches).map(b => {
           const inLibrary = books.some(lb => lb.source === 'catalog' && lb.title === b.title);
           return (
             <BookCard
@@ -183,7 +227,7 @@ export default function LibrosScreen() {
             />
           );
         })}
-        <View style={{ height: 110 }} />
+        </View>
       </ScrollView>
 
       {showForm && (
@@ -243,7 +287,7 @@ function BookCard({
   onMenu?: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} disabled={loading} style={[styles.bookCard, { borderColor: book.cover_color + '40' }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={loading} style={styles.bookCard}>
       <Cover book={book} loading={loading} />
       <View style={styles.bookInfo}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -264,7 +308,7 @@ function BookCard({
         )}
       </View>
       {onMenu && (
-        <Pressable onPress={onMenu} hitSlop={10} style={styles.menuBtn}>
+        <Pressable accessibilityLabel="Opciones de lectura" accessibilityRole="button" onPress={e=>{e.stopPropagation();onMenu();}} hitSlop={8} style={styles.menuBtn}>
           <Ionicons name="ellipsis-vertical" size={18} color={COLORS.muted} />
         </Pressable>
       )}
@@ -345,7 +389,8 @@ function BookFormModal({
   // Bottom sheet arrastrable (RN Animated + PanResponder; compatible con web,
   // sin worklets de Reanimated). Entra deslizando hacia arriba y se cierra
   // deslizando hacia abajo por el handle, por la X, por tap en el fondo o atrás.
-  const SHEET_MAX = Math.min(SCREEN_HEIGHT * 0.9, 760);
+  const SHEET_MAX = Math.min(useWindowDimensions().height * 0.92, 780);
+  const {accent}=useAppearance();
   const translateY = React.useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
@@ -395,7 +440,11 @@ function BookFormModal({
       if (!title) setTitle(fileName.replace(/\.[^/.]+$/, ''));
       if (isPdf) {
         const formData = new FormData();
-        formData.append('file', { uri: asset.uri, name: fileName, type: 'application/pdf' } as any);
+        if(Platform.OS==='web'){
+          formData.append('file',asset.file??await (await fetch(asset.uri)).blob(),fileName);
+        }else{
+          formData.append('file', { uri: asset.uri, name: fileName, type: 'application/pdf' } as any);
+        }
         const { data: sessionData } = await supabase.auth.getSession();
         const response = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/process-pdf`, {
           method: 'POST',
@@ -479,7 +528,7 @@ function BookFormModal({
     <Modal transparent visible animationType="fade" onRequestClose={handleClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1, justifyContent: 'flex-end' }}
+        style={{ flex: 1, justifyContent: 'flex-end',backgroundColor:'rgba(18,47,41,.38)' }}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
 
@@ -491,7 +540,7 @@ function BookFormModal({
 
           {/* Cabecera con X */}
           <View style={styles.formHeader}>
-            <Text style={styles.modalTitle}>{isEdit ? 'Editar texto' : 'Agregar libro o documento'}</Text>
+            <Text style={styles.modalTitle}>{isEdit ? 'Editar texto' : 'Añadir texto'}</Text>
             <Pressable onPress={handleClose} hitSlop={10} style={styles.closeBtn}>
               <Ionicons name="close" size={22} color={COLORS.muted} />
             </Pressable>
@@ -522,9 +571,13 @@ function BookFormModal({
               placeholderTextColor={COLORS.subtle}
             />
             <View style={{ height: 12 }} />
-            <Text style={styles.fieldLabel}>Texto o contenido</Text>
+            <View style={styles.header}>
+              <Text style={styles.fieldLabel}>Texto o contenido</Text>
+              <Dictation value={content} onChangeText={setContent} disabled={isLoading}/>
+            </View>
             <TextInput
               style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
+              accessibilityLabel="Contenido del texto"
               value={content}
               onChangeText={setContent}
               placeholder="Pega aquí el contenido o súbelo en “Subir archivo”…"
@@ -545,11 +598,11 @@ function BookFormModal({
                 </View>
                 <View style={{ flex: 1, gap: 8 }}>
                   <Pressable onPress={handlePickImage} style={styles.coverBtn}>
-                    <Ionicons name="image-outline" size={16} color={COLORS.focus} />
+                    <Ionicons name="image-outline" size={16} color="#123E34" />
                     <Text style={styles.coverBtnText}>Elegir imagen</Text>
                   </Pressable>
                   <Pressable onPress={handleSearchCover} style={styles.coverBtn}>
-                    <Ionicons name="search-outline" size={16} color={COLORS.focus} />
+                    <Ionicons name="search-outline" size={16} color="#123E34" />
                     <Text style={styles.coverBtnText}>Buscar por título</Text>
                   </Pressable>
                   {coverUrl && (
@@ -573,13 +626,14 @@ function BookFormModal({
 
             {/* Sección colapsable: Subir archivo */}
             <Collapsible title="Subir archivo (PDF o TXT)" icon="document-attach-outline" open={uploadOpen} onToggle={() => setUploadOpen(o => !o)}>
+              <Text style={styles.emptyHint}>Los PDF se envían al servicio de extracción de texto. También puedes pegar el contenido directamente.</Text>
               <Pressable onPress={handlePickFile} disabled={isLoading} style={[styles.uploadBtn, isLoading && { opacity: 0.7 }]}>
-                <Ionicons name="document-attach-outline" size={20} color={COLORS.focus} />
+                <Ionicons name="document-attach-outline" size={20} color="#123E34" />
                 <Text style={styles.uploadBtnText}>Elegir archivo</Text>
               </Pressable>
               {isLoading && (
                 <View style={styles.uploadingContainer}>
-                  <ActivityIndicator color={COLORS.focus} size="small" />
+                  <ActivityIndicator color="#123E34" size="small" />
                   <Text style={styles.uploadingText}>Procesando con Inteligencia Artificial...</Text>
                 </View>
               )}
@@ -588,8 +642,8 @@ function BookFormModal({
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
             <View style={{ height: 8 }} />
-            <PushButton color={COLORS.focus} onPress={handleSubmit} disabled={isLoading || !title.trim()}>
-              {isEdit ? 'Guardar cambios' : 'Agregar a biblioteca'}
+            <PushButton color={accent} onPress={handleSubmit} disabled={isLoading || !title.trim()}>
+              {isEdit ? 'Guardar cambios' : 'Guardar en Biblioteca'}
             </PushButton>
             <View style={{ height: 8 }} />
             <Pressable onPress={handleClose} style={{ alignItems: 'center', paddingVertical: 8 }}>
@@ -613,7 +667,7 @@ function Collapsible({ title, icon, open, onToggle, children }: {
   return (
     <View style={styles.collapsible}>
       <Pressable onPress={onToggle} style={styles.collapsibleHeader}>
-        <Ionicons name={icon} size={18} color={COLORS.focus} />
+        <Ionicons name={icon} size={18} color="#123E34" />
         <Text style={styles.collapsibleTitle}>{title}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.muted} style={{ marginLeft: 'auto' }} />
       </Pressable>
@@ -627,45 +681,47 @@ const CATALOG: CatalogItem[] = [
   { id: 'c1', title: 'El cerebro lector',        author: 'S. Dehaene',     words: 95000,  cover_color: COLORS.calm,  progress: 0, source: 'catalog' },
   { id: 'c2', title: 'La atención como recurso',  author: 'D. Kahneman',   words: 55000,  cover_color: COLORS.joy,   progress: 0, source: 'catalog' },
   { id: 'c3', title: 'Memoria de trabajo',        author: 'A. Baddeley',    words: 40000,  cover_color: COLORS.loci,  progress: 0, source: 'catalog' },
-  { id: 'c4', title: 'Hábitos pequeños',          author: 'J. Clear',       words: 70000,  cover_color: COLORS.focus, progress: 0, source: 'catalog' },
+  { id: 'c4', title: 'Hábitos pequeños',          author: 'J. Clear',       words: 70000,  cover_color: '#123E34', progress: 0, source: 'catalog' },
   { id: 'c5', title: 'Dormir para aprender',      author: 'M. Walker',      words: 48000,  cover_color: COLORS.calm,  progress: 0, source: 'catalog' },
   { id: 'c6', title: 'El método Pomodoro',        author: 'F. Cirillo',     words: 22000,  cover_color: COLORS.swift, progress: 0, source: 'catalog' },
   { id: 'c7', title: 'Lectura activa',            author: 'M. Adler',       words: 35000,  cover_color: COLORS.memo,  progress: 0, source: 'catalog' },
   { id: 'c8', title: 'Neuroplasticidad',          author: 'M. Doidge',      words: 65000,  cover_color: COLORS.joy,   progress: 0, source: 'catalog' },
-  { id: 'c9', title: 'La meta es el enfoque',     author: 'C. Newport',     words: 80000,  cover_color: COLORS.focus, progress: 0, source: 'catalog' },
+  { id: 'c9', title: 'La meta es el enfoque',     author: 'C. Newport',     words: 80000,  cover_color: '#123E34', progress: 0, source: 'catalog' },
   { id: 'c10', title: 'Aprender a aprender',      author: 'B. Oakley',      words: 45000,  cover_color: COLORS.loci,  progress: 0, source: 'catalog' },
   { id: 'c11', title: 'El arte del palacio mental',author: 'F. Yates',       words: 38000,  cover_color: COLORS.memo,  progress: 0, source: 'catalog' },
 ];
 
 const styles = StyleSheet.create({
-  safe:       { flex: 1, width: '100%', maxWidth: 850, alignSelf: 'center', backgroundColor: COLORS.canvas },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
-  title:      { fontFamily: FONTS.heading, fontSize: 26, color: COLORS.ink },
-  addBtn:     { backgroundColor: COLORS.focus, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  addBtnText: { fontFamily: FONTS.heading, fontSize: 13, color: '#fff' },
-  tabs:       { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 12, gap: 8 },
-  tab:        { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: COLORS.surface },
-  tabActive:  { backgroundColor: COLORS.ink },
-  tabText:    { fontFamily: FONTS.headingSemi, fontSize: 13, color: COLORS.muted },
-  tabTextActive: { color: '#fff' },
-  scroll:     { paddingHorizontal: 20 },
-  bookCard:   { flexDirection: 'row', backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1.5, padding: 12, marginBottom: 12, gap: 12 },
-  cover:      { width: 72, height: 96, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  safe:{flex:1},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
+  caption:{fontFamily:FONTS.bodyBold,fontSize:11,color:'#944625',letterSpacing:1.35,marginBottom:6},
+  title:{fontFamily:Platform.OS==='android'?'serif':'Georgia',fontSize:33,color:'#122F29',letterSpacing:-1.3},
+  addBtn:{borderRadius:14,minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:14},
+  addBtnText:{fontFamily:FONTS.bodyBold,fontSize:14,color:'#fff'},
+  tabs:{flexDirection:'row',gap:4,padding:4,backgroundColor:'#EBECE4',borderRadius:14,marginBottom:14},
+  tab:{flex:1,alignItems:'center',justifyContent:'center',minHeight:44,borderRadius:11},
+  tabActive:{backgroundColor:'#fff'},
+  tabText:{fontFamily:FONTS.body,fontSize:13,color:'#526159'},
+  search:{flexDirection:'row',gap:10,paddingHorizontal:14,alignItems:'center',backgroundColor:'#FFFEFA',borderWidth:1,borderColor:'#DBDED3',borderRadius:14,marginBottom:12},
+  query:{flex:1,fontSize:15,minHeight:50,color:'#122F29',fontFamily:FONTS.bodyLight},
+  scroll:{paddingHorizontal:20,paddingBottom:40,maxWidth:1120,width:'100%',alignSelf:'center',gap:24},
+  bookCard:{flexDirection:'row',paddingVertical:16,borderBottomWidth:1,borderColor:'#DBDED3',gap:14,alignItems:'center'},
+  cover:{width:58,height:80,borderRadius:7,alignItems:'center',justifyContent:'center',overflow:'hidden'},
   coverImg:   { width: '100%', height: '100%' },
   coverInitial: { fontFamily: FONTS.heading, fontSize: 32, color: '#fff' },
   bookInfo:   { flex: 1, justifyContent: 'center' },
   bookTitle:  { fontFamily: FONTS.headingSemi, fontSize: 15, color: COLORS.ink, lineHeight: 20 },
   bookAuthor: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  bookMeta:   { fontFamily: FONTS.body, fontSize: 11, color: COLORS.subtle, marginTop: 4 },
+  bookMeta:   { fontFamily: FONTS.body, fontSize: 12, color: '#596960', marginTop: 4 },
   bookProgress: { fontFamily: FONTS.body, fontSize: 10, color: COLORS.muted, marginTop: 3 },
   menuBtn:    { padding: 4, alignSelf: 'flex-start' },
   badge:        { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1 },
   badgeText:    { fontFamily: FONTS.headingSemi, fontSize: 9 },
-  emptyState:   { alignItems: 'center', paddingTop: 60, gap: 8 },
+  emptyState:   { alignItems: 'center', paddingTop: 22, gap: 14 },
   emptyText:    { fontFamily: FONTS.heading, fontSize: 18, color: COLORS.ink },
   emptyHint:    { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },
   loadMore:     { marginTop: 8, paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF', borderWidth: 1, borderColor: COLORS.border },
-  loadMoreText: { fontFamily: FONTS.headingSemi, fontSize: 14, color: COLORS.focus },
+  loadMoreText: { fontFamily: FONTS.headingSemi, fontSize: 14, color: '#123E34' },
 
   // Toast
   toast:      { position: 'absolute', bottom: 96, left: 24, right: 24, backgroundColor: COLORS.ink, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center' },
@@ -673,7 +729,7 @@ const styles = StyleSheet.create({
 
   // Action sheet
   sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheet:      { backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 32, gap: 4 },
+  sheet:      { width:'100%',maxWidth:620,alignSelf:'center',backgroundColor: COLORS.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 32, gap: 4 },
   sheetTitle: { fontFamily: FONTS.heading, fontSize: 16, color: COLORS.ink, paddingHorizontal: 8, paddingVertical: 8 },
   sheetConfirm: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted, paddingHorizontal: 8, paddingBottom: 8, lineHeight: 19 },
   sheetItem:  { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 12 },
@@ -681,7 +737,7 @@ const styles = StyleSheet.create({
 
   // Modal form
   modalTitle: { fontFamily: FONTS.heading, fontSize: 20, color: COLORS.ink },
-  formSheet:  { backgroundColor: COLORS.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 6, paddingBottom: 28 },
+  formSheet:  { width:'100%',maxWidth:620,alignSelf:'center',backgroundColor: COLORS.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 6, paddingBottom: 28 },
   dragZone:   { alignItems: 'center', paddingVertical: 8 },
   dragHandle: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.15)' },
   formHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
@@ -693,11 +749,11 @@ const styles = StyleSheet.create({
   coverRow:   { flexDirection: 'row', gap: 14, marginBottom: 16, alignItems: 'center' },
   coverPreview: { width: 72, height: 96, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   coverBtn:   { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 },
-  coverBtnText: { fontFamily: FONTS.headingSemi, fontSize: 12, color: COLORS.focus },
+  coverBtnText: { fontFamily: FONTS.headingSemi, fontSize: 12, color: '#123E34' },
   fieldLabel: { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 },
   input:      { fontFamily: FONTS.body, fontSize: 15, borderWidth: 2, borderColor: COLORS.border, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, color: COLORS.ink },
   uploadBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 2, borderStyle: 'dashed', borderColor: COLORS.focus + '80', borderRadius: 14, paddingVertical: 14, marginBottom: 16, backgroundColor: COLORS.focus + '05' },
-  uploadBtnText: { fontFamily: FONTS.headingSemi, fontSize: 14, color: COLORS.focus },
+  uploadBtnText: { fontFamily: FONTS.headingSemi, fontSize: 14, color: '#123E34' },
   uploadingContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16 },
   uploadingText: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },
   errorText:  { fontFamily: FONTS.body, fontSize: 13, color: '#EF4444', textAlign: 'center', marginBottom: 16 },

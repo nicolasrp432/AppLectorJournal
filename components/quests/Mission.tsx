@@ -7,14 +7,23 @@ import { QUESTS } from '../../constants/quests';
 import { useTrail } from '../../store/useTrail';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import { dueAt, solved, summary, type Draft } from '../../lib/trail';
-import { Button, Link, Meter, Reveal, font, ink, paper, teal, u } from './ui';
-import { Focus } from './Focus';
+import { Button, Link, Meter, Reveal, font, ink, serif, u } from './ui';
+import { Guide } from './Guide';
+import { Tutor } from './Tutor';
+import { Dictation } from '../ui/Dictation';
+import { Valley } from './Valley';
+import { useAppearance } from './useAppearance';
+import { ExerciseDemo } from './ExerciseDemo';
 
 export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const {trail,send,error} = useTrail();
   const [finished,setFinished] = useState<Draft>();
   const [leaving,setLeaving] = useState(false);
   const [big,setBig] = useState(false);
+  const [tutor,setTutor] = useState(false);
+  const [selection,select] = useState<number>();
+  const {accent:teal,paper,tint,guest}=useAppearance();
+  const spaced=usePrefsStore(s=>s.prefs.dyslexia_font);
   const {width} = useWindowDimensions();
   const size=usePrefsStore(s=>s.prefs.font_size);
   const textSize=Math.max(18,Math.min(30,size||18))+(big?4:0);
@@ -37,8 +46,9 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const record=trail.records[d.id];
   const steps=review?['recall','compare']:['read','recall','compare','apply','explain'];
   const n=finished?steps.length:steps.indexOf(d.step)+1;
-  const wide=width>=900 && step==='compare';
-  const close=()=>{ if(finished) onClose(); else setLeaving(v=>!v); };
+  const desktop=width>=970&&!leaving;
+  const wide=desktop&&step==='compare';
+  const close=()=>{ if(tutor) setTutor(false); else if(finished) onClose(); else setLeaving(v=>!v); };
   const finish=()=>{
     if(!trail.draft) return;
     setFinished(d); send({type:'finish',now:Date.now()});
@@ -49,27 +59,37 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const sequence=d.sequence;
   const puzzle=quest.sequence;
   const when=record?dueAt(record):Infinity;
+  const guide=step==='read'?'calm':step==='recall'?'memo':step==='apply'&&sequence?'swift':
+    step==='explain'&&correct?'joy':step==='apply'&&d.id==='maleta'?'boss':'focus';
   return <Modal visible animationType={reduced?"none":"fade"} presentationStyle="fullScreen" onRequestClose={close}>
     <SafeAreaView style={{flex:1,backgroundColor:paper}}>
-      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-        <View style={[u.row,{paddingHorizontal:16,width:'100%',maxWidth:960,alignSelf:'center',paddingTop:8,paddingBottom:6,gap:16}]}>
+      {tutor?<Tutor quest={quest} step={step??d.step} guest={guest} onClose={()=>setTutor(false)}/>:<KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+        <View style={[u.row,{paddingHorizontal:16,width:'100%',maxWidth:960,alignSelf:'center',paddingTop:8,paddingBottom:6,gap:9}]}>
           <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={leaving?'Volver':'Salir'}
             style={{width:46,height:46,justifyContent:'center',alignItems:'center'}}>
             <Ionicons name={leaving?'arrow-back':'close'} size={25} color={ink}/>
           </Pressable>
-          <Meter value={n/steps.length}/><Text style={u.label}>{review?'Repaso':'Misión'} {n}/{steps.length}</Text>
+          <Meter value={n/steps.length}/><Text style={u.note}>{n} / {steps.length}</Text>
+          {!leaving&&<Link label="Tutor" icon="chatbubble-ellipses-outline" run={()=>setTutor(true)}/>}
         </View>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{
-          alignSelf:'center',width:'100%',maxWidth:wide?960:700,paddingHorizontal:width>=600?32:18,paddingTop:width>=600?30:14,paddingBottom:48}}>
-          <Reveal reduced={reduced} key={page} style={{gap:19}}>
+          alignSelf:'center',width:'100%',maxWidth:desktop?1190:700,paddingHorizontal:width>=600?32:20,paddingTop:width>=600?30:14,paddingBottom:46,flexGrow:1,justifyContent:desktop?'center':'flex-start'}}>
+          <Reveal reduced={reduced} key={page} style={{gap:desktop?54:19,flexDirection:desktop?'row':'column',alignItems:desktop?'center':'stretch'}}>
+            <View style={[desktop&&{flex:0.84},{gap:20}]}>
             <View style={u.between}>
               <View style={{flex:1,gap:6}}>
                 <Text style={u.label}>{review?'Recuerdo diferido':quest.skill}</Text>
-                <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[u.h1,width<390&&{fontSize:26,lineHeight:31}]}>{title}</Text>
+                <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[u.h1,desktop&&{fontSize:48,lineHeight:54},width<390&&{fontSize:30,lineHeight:35}]}>{title}</Text>
               </View>
-              {!leaving&&step!=='done'&&<Focus key={page} size={width>=600?102:73} reduced={reduced}
-                mood={step==='read'?'read':step==='compare'?'hint':step==='explain'?(correct?'cheer':'hint'):'think'}/>}
+              {!leaving&&step!=='done'&&<Guide key={page} name={guide} size={desktop?86:57} still={step==='read'||reduced}/>}
             </View>
+            {desktop&&(step==='read'||step==='done')&&<View style={{borderRadius:18,overflow:'hidden'}}><Valley id={d.id} height={180}/></View>}
+            {desktop&&step==='read'&&<Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>}
+            {desktop&&step==='recall'&&<Text style={u.body}>{review?quest.review:quest.prompt}</Text>}
+            {desktop&&step==='apply'&&<Text style={[u.body,{fontSize:19,lineHeight:29}]}>{sequence&&puzzle?puzzle.task:quest.question}</Text>}
+            {desktop&&(step==='apply'||step==='read')&&<ExerciseDemo id={d.id}/>}
+            </View>
+            <View style={[desktop&&{flex:1.26},{gap:16}]}>
             {error&&<Text style={u.note}>No se pudo guardar en el dispositivo. Esta sesión es temporal.</Text>}
             {leaving?<View style={{gap:12}}>
               <Text style={u.body}>{error?'Vuelve para no perder este intento.':'Podrás retomar este paso en el mismo dispositivo.'}</Text>
@@ -77,27 +97,32 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <Button secondary icon="bookmark-outline" label={error?'Salir':'Guardar y salir'} run={onClose}/>
               <Link label="Descartar este intento" run={()=>{send({type:'discard'});onClose();}}/>
             </View>:step==='read'?<>
-              <View style={u.card}>
-                {quest.story.split('\n\n').map((p,i)=><Text key={i} selectable style={[u.body,{fontSize:textSize,lineHeight:Math.round(textSize*1.6)}]}>{p}</Text>)}
+              <View style={{gap:16}}>
+                {quest.story.split('\n\n').map((p,i)=><Text key={i} selectable style={[u.body,{fontFamily:serif,fontSize:textSize+(desktop?4:1),letterSpacing:spaced?1.2:0,lineHeight:Math.round((textSize+(desktop?4:1))*(spaced?1.86:1.55))}]}>{p}</Text>)}
               </View>
-              <Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>
+              {!desktop&&<Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>}
               <Button label="Ya lo leí" run={()=>send({type:'recall'})}/>
+              {!desktop&&<ExerciseDemo id={d.id}/>}
               <Link icon="text" label={big?'Tamaño normal':'Aumentar texto'} run={()=>setBig(!big)}/>
             </>:step==='recall'?<>
-              <Text style={u.body}>{review?quest.review:quest.prompt}</Text>
+              {!desktop&&<Text style={u.body}>{review?quest.review:quest.prompt}</Text>}
               <TextInput value={d.answer} onChangeText={text=>send({type:'write',text})} multiline maxLength={800}
-                textAlignVertical="top" accessibilityLabel="Tu explicación" placeholder="Escribe con tus palabras…" placeholderTextColor="#66788A"
+                textAlignVertical="top" accessibilityLabel="Tu explicación" placeholder="Escribe o dicta tu respuesta…" placeholderTextColor="#66788A"
                 style={[u.card,u.body,{minHeight:156,fontSize:18,lineHeight:27,borderColor:'#9BBAC2'}]}/>
+              <View style={u.between}>
+                <Dictation value={d.answer} onChangeText={text=>send({type:'write',text})} maxLength={800}/>
+                <Text style={u.note}>{d.answer.length} / 800</Text>
+              </View>
               <Button label="Comprobar" disabled={!d.answer.trim()} run={()=>send({type:'compare',skip:false})}/>
               <Link label="No lo recuerdo" run={()=>send({type:'compare',skip:true})}/>
-              <Text style={u.note}>Tu respuesta se queda en este dispositivo. Tú la compararás con el relato.</Text>
+              <Text style={u.note}>Podrás corregir tu respuesta antes de compararla con el relato.</Text>
             </>:step==='compare'?<>
               <View style={{flexDirection:wide?'row':'column',gap:12}}>
                 <View style={[u.card,wide&&{flex:1}]}>
                   <Text style={u.label}>Tu explicación</Text>
                   <Text style={u.body}>{d.skipped?'No lo recuerdo.':d.answer}</Text>
                 </View>
-                <View style={[u.card,{backgroundColor:'#E2F8EE',borderColor:'#B4E5D3'},wide&&{flex:1}]}>
+                <View style={[u.card,{backgroundColor:tint,borderColor:'#CCD9CB'},wide&&{flex:1}]}>
                   <Text style={u.label}>En el relato</Text><Text style={u.body}>«{quest.evidence}»</Text>
                 </View>
               </View>
@@ -115,7 +140,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               {!d.skipped&&<Text style={u.note}>Autoevaluación · {d.checks.length} de {quest.ideas.length} ideas. Puedes seguir sin marcar ninguna.</Text>}
               <Button label={review?'Terminar repaso':'Resolver otro caso'} run={review?finish:()=>send({type:'apply'})}/>
             </>:step==='apply'&&sequence&&puzzle?<>
-              <Text style={[u.body,{fontSize:18,lineHeight:28}]}>{puzzle.task}</Text>
+              {!desktop&&<Text style={[u.body,{fontSize:18,lineHeight:28}]}>{puzzle.task}</Text>}
               <Text style={u.note}>Toca cada ficha en orden. Vuelve a tocarla para quitarla.</Text>
               <View style={{gap:10}}>
                 {d.order.map(index=>{
@@ -125,7 +150,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                     accessibilityLabel={puzzle.tiles[index]+(position?', posición '+position+', quitar':'')}
                     onPress={()=>send({type:'tile',index})}
                     style={({pressed})=>[u.card,u.row,{padding:13,borderColor:position?teal:'#CDDDE5',
-                      backgroundColor:position?'#E2F8EE':pressed?'#EFF4F9':'white'}]}>
+                      backgroundColor:position?tint:pressed?'#EFF4F9':'white'}]}>
                     <View style={{width:36,height:36,borderRadius:18,backgroundColor:position?teal:'#EAF0F7',alignItems:'center',justifyContent:'center'}}>
                       <Reveal reduced={reduced} key={position}>
                         <Text style={{fontFamily:font.heading,color:position?'white':teal,fontSize:19}}>{position||'+'}</Text>
@@ -136,14 +161,18 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                   </Pressable>;
                 })}
               </View>
+              {!desktop&&<ExerciseDemo id={d.id}/>}
               <Button label="Comprobar orden" disabled={sequence.length!==puzzle.tiles.length} run={()=>send({type:'submitOrder'})}/>
             </>:step==='apply'?<>
-              <Text style={[u.body,{fontSize:18,lineHeight:28}]}>{quest.question}</Text>
-              {d.order.map((option,i)=><Pressable key={option} accessibilityRole="button" onPress={()=>send({type:'pick',choice:option})}
-                style={({pressed})=>[u.card,u.row,{padding:16,backgroundColor:pressed?'#DAF6E9':'white'}]}>
+              {!desktop&&<Text style={[u.body,{fontSize:18,lineHeight:28}]}>{quest.question}</Text>}
+              {d.order.map((option,i)=><Pressable key={option} accessibilityRole="button" accessibilityState={{selected:selection===option}} onPress={()=>select(option)}
+                style={({pressed})=>[u.card,u.row,{padding:16,backgroundColor:pressed||selection===option?tint:'white',borderColor:selection===option?teal:'#DEDFD5'}]}>
                 <Text style={[u.label,{fontSize:16,width:25}]}>{'ABC'[i]}</Text>
                 <Text style={[u.body,{flex:1}]}>{quest.options[option].label}</Text>
+                {selection===option&&<Ionicons name="radio-button-on" size={20} color={teal}/>}
               </Pressable>)}
+              <Button label="Comprobar respuesta" disabled={selection===undefined} run={()=>{if(selection!==undefined)send({type:'pick',choice:selection});}}/>
+              {!desktop&&<ExerciseDemo id={d.id}/>}
             </>:step==='explain'&&sequence&&puzzle?<>
               <View style={[u.card,{backgroundColor:correct?'#E2F8EE':'#FFF3D6'}]}>
                 <Text style={u.label}>Tu orden</Text>
@@ -169,7 +198,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <Button label="Terminar misión" icon="checkmark" run={finish}/>
             </>:<>
               <View style={{alignItems:'center',gap:14}}>
-                <Focus mood="cheer" size={width<400?130:172} reduced={reduced}/>
+                <Guide name="joy" size={112} still={reduced}/>
                 <View style={u.row}><Ionicons name="star" color="#DB8D04" size={26}/>
                   <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+1 estrella'} · {report.stars} en total</Text>
                 </View>
@@ -182,9 +211,10 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               </View>
               <Button label="Volver al valle" icon="map-outline" run={onClose}/>
             </>}
+            </View>
           </Reveal>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingView>}
     </SafeAreaView>
   </Modal>;
 }

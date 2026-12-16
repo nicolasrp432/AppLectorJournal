@@ -13,7 +13,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, withSpring,
 } from 'react-native-reanimated';
 import { MascotChar } from '../../components/ui/MascotChar';
-import * as Haptics from 'expo-haptics';
+import { useReduced } from '../../components/quests/ui';
 import { AIChatbot } from '../../components/ui/AIChatbot';
 
 import { EXERCISES } from '../../constants/exercises';
@@ -45,7 +45,7 @@ import { LociExercise } from '../../components/exercises/LociExercise';
 import { ComprehensionExercise } from '../../components/exercises/ComprehensionEx';
 import { BossExercise } from '../../components/exercises/BossExercise';
 import { FreeReadingExercise } from '../../components/exercises/FreeReading';
-import { ExerciseDemo } from '../../components/exercises/ExerciseDemo';
+import { ExerciseDemo } from '../../components/quests/ExerciseDemo';
 import { ReadingSpeedTest } from '../../components/exercises/ReadingSpeedTest';
 import { FocusCircle } from '../../components/exercises/FocusCircle';
 
@@ -95,26 +95,7 @@ export default function ExerciseScreen() {
     : undefined;
   const exercise = EXERCISES[exerciseId];
   const [showAIChat, setShowAIChat] = useState(false);
-  const touchStartY = useRef(0);
-  const touchStartX = useRef(0);
-
-  const handleTouchStart = (e: any) => {
-    touchStartY.current = e.nativeEvent.pageY;
-    touchStartX.current = e.nativeEvent.pageX;
-  };
-
-  const handleTouchEnd = (e: any) => {
-    const deltaY = touchStartY.current - e.nativeEvent.pageY;
-    const deltaX = Math.abs(touchStartX.current - e.nativeEvent.pageX);
-    
-    // Si se desliza hacia arriba al menos 80px y no se desvía lateralmente más de 60px
-    if (deltaY > 80 && deltaX < 60) {
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      }
-      setShowAIChat(true);
-    }
-  };
+  const reduced = useReduced();
 
   const {
     addXP,
@@ -562,42 +543,26 @@ export default function ExerciseScreen() {
         {content}
       </View>
 
-      {/* Subtle Pull-up handle for Mente IA */}
-      {!practiceOnly && phase === 'playing' && (
+      <SafeAreaView edges={['bottom']} style={aiStyles.helpBar}>
         <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-            setShowAIChat(true);
-          }}
-          style={aiStyles.pullUpHandle}
+          accessibilityRole="button"
+          accessibilityLabel={phase === 'playing' ? 'Abrir tutor. La actividad seguirá en curso.' : 'Abrir tutor'}
+          onPress={() => setShowAIChat(true)}
+          style={({ pressed }) => [aiStyles.open, pressed && { opacity: 0.65 }]}
         >
-          <View style={aiStyles.pullUpLine} />
-          <Text style={aiStyles.pullUpText}>✨ Mente IA</Text>
+          <Ionicons name="chatbubbles-outline" size={20} color="#123e34" />
+          <Text style={aiStyles.title}>Tutor de lectura</Text>
+          {phase === 'playing' && <Text style={aiStyles.note}>La actividad sigue en curso</Text>}
         </Pressable>
+      </SafeAreaView>
+
+      {showAIChat && (
+        <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={() => setShowAIChat(false)}>
+          <SafeAreaView style={aiStyles.chat}>
+            <AIChatbot mode="modal" exerciseId={exerciseId} onClose={() => setShowAIChat(false)} />
+          </SafeAreaView>
+        </Modal>
       )}
-
-      {/* Modal deslizante con la IA en modo modal */}
-      <Modal
-        visible={showAIChat}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowAIChat(false)}
-      >
-        <View style={aiStyles.chatModalOverlay}>
-          {/* Pause Blur Overlay for Active Gameplay */}
-          {phase === 'playing' && (
-            <BlurView intensity={35} tint="dark" style={StyleSheet.absoluteFill} />
-          )}
-
-          <View style={aiStyles.chatModalContent}>
-            <AIChatbot
-              mode="modal"
-              exerciseId={exerciseId}
-              onClose={() => setShowAIChat(false)}
-            />
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -778,7 +743,7 @@ function ExerciseIntro({
               ))}
             </View>
             <Text style={introStyles.settingDesc}>
-              A menor intervalo, mayor velocidad de procesamiento cognitivo requerida.
+              Cuanto más corto sea el intervalo, menos tiempo tendrás para ver cada palabra.
             </Text>
           </View>
         )}
@@ -916,8 +881,18 @@ function ExerciseIntro({
         {livesBanner ? <View style={{ marginBottom: 14 }}>{livesBanner}</View> : null}
 
         <View style={introStyles.demoWrap}>
-          <ExerciseDemo kind={exercise.id as ExerciseId} accent={c} height={180} />
+          <ExerciseDemo id={exercise.id} />
         </View>
+
+        <Text style={introStyles.stepsTitle}>Cómo funciona</Text>
+        {exercise.steps.map((step, i) => (
+          <View key={i} style={introStyles.step}>
+            <View style={[introStyles.stepNum, { backgroundColor: c }]}>
+              <Text style={introStyles.stepNumText}>{i + 1}</Text>
+            </View>
+            <Text style={introStyles.stepText}>{step}</Text>
+          </View>
+        ))}
 
         <View style={introStyles.metaRow}>
           <MetaChip label="Duración"   value={exercise.duration}   color="#3B82F6" />
@@ -948,16 +923,6 @@ function ExerciseIntro({
             <Text style={introStyles.whyText}>{exercise.whyEffective ?? exercise.description}</Text>
           </View>
         </View>
-
-        <Text style={introStyles.stepsTitle}>Cómo funciona</Text>
-        {exercise.steps.map((step, i) => (
-          <View key={i} style={introStyles.step}>
-            <View style={[introStyles.stepNum, { backgroundColor: c }]}>
-              <Text style={introStyles.stepNumText}>{i + 1}</Text>
-            </View>
-            <Text style={introStyles.stepText}>{step}</Text>
-          </View>
-        ))}
 
         <View style={{ height: 24 }} />
       </ScrollView>
@@ -1620,87 +1585,10 @@ const limitStyles = StyleSheet.create({
 });
 
 const aiStyles = StyleSheet.create({
-  pullUpHandle: {
-    height: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-  },
-  pullUpLine: {
-    width: 28,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-  },
-  pullUpText: {
-    fontFamily: FONTS.headingSemi || 'System',
-    fontSize: 9,
-    color: 'rgba(255, 255, 255, 0.45)',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
-  floatingAiFab: {
-    position: 'absolute',
-    bottom: 24,
-    right: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 11,
-    borderRadius: 25,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 6,
-    zIndex: 999,
-  },
-  floatingAiFabText: {
-    fontFamily: FONTS.headingBold || 'System',
-    fontSize: 12.5,
-    color: '#FFF',
-    letterSpacing: 0.5,
-  },
-  chatModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  chatModalContent: {
-    height: '80%',
-    width: '100%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: '#0F172A',
-  },
-  pauseBadge: {
-    position: 'absolute',
-    top: -15,
-    left: '50%',
-    marginLeft: -80,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
-    zIndex: 1000,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
-    width: 160,
-  },
-  pauseBadgeText: {
-    fontFamily: FONTS.headingBold || 'System',
-    fontSize: 9,
-    color: '#FFF',
-    letterSpacing: 0.5,
-  },
+  helpBar: { backgroundColor: '#f9f8f2', borderTopColor: '#dedfd5', borderTopWidth: 1 },
+  open: { minHeight: 46, flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingVertical: 6,
+    justifyContent: 'center', alignItems: 'center', gap: 7 },
+  title: { color: '#123e34', fontSize: 15, fontWeight: '600' },
+  note: { color: '#586962', fontSize: 12 },
+  chat: { flex: 1, backgroundColor: '#f9f8f2' },
 });
