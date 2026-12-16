@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
 import type { MascotKey } from '../ui/MascotChar';
 import { ink, u, useReduced } from './ui';
@@ -15,44 +15,166 @@ const cast: Record<MascotKey,Shape> = {
   boss:{color:'#E87761',y:52,path:'M50 6L90 30V80L50 105L10 80V30Z'},
 };
 
-export function Guide({name='focus',size=56,still=false}:{name?:MascotKey;size?:number;still?:boolean}){
-  const reduced=useReduced();
-  const shape=cast[name]??cast.focus;
-  const move=useRef(new Animated.Value(0)).current;
-  const blink=useRef(new Animated.Value(1)).current;
-  const stop=reduced||still;
-  useEffect(()=>{
-    move.setValue(0);
-    blink.setValue(1);
-    if(stop) return;
-    const shift=(v:Animated.Value,toValue:number,duration:number)=>Animated.timing(v,{toValue,duration,
-      easing:Easing.inOut(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
-    const ms=name==='joy'?210:name==='calm'?750:365;
-    const greeting=Animated.parallel([
-      Animated.sequence([shift(move,1,ms),shift(move,0,ms)]),
-      Animated.sequence([Animated.delay(420),shift(blink,.12,80),shift(blink,1,100)]),
-    ]);
-    greeting.start();
-    return ()=>greeting.stop();
-  },[move,blink,name,stop]);
-  const unit=size/112;
-  const interp=(v:number)=>move.interpolate({inputRange:[0,1],outputRange:[0,v*unit]});
-  return <View style={{width:size,height:size}} accessible={false} pointerEvents="none">
-    <Svg width={size} height={size} viewBox="0 0 100 112"><Ellipse cx={50} cy={102} rx={39} ry={5} fill="#192612" opacity={0.09}/></Svg>
-    <Animated.View style={{position:'absolute',width:size,height:size,transform:[
-      {translateY:interp(name==='joy'?-10:name==='memo'?-4:0)},
-      {translateX:interp(name==='loci'?5:0)},
-      {rotate:move.interpolate({inputRange:[0,1],outputRange:['0deg',name==='boss'?'-7deg':name==='focus'||name==='loci'?'5deg':'0deg']})},
-      {scale:move.interpolate({inputRange:[0,1],outputRange:[1,name==='calm'?1.045:1]})}]}}>
+export type GuideMood = 'idle' | 'think' | 'success' | 'retry' | 'read';
+type GuideProps = {
+  name?: MascotKey;
+  size?: number;
+  still?: boolean;
+  mood?: GuideMood;
+  /** Solo para figuras independientes, fuera de otros botones. */
+  interactive?: boolean;
+};
+
+// Distancias en el espacio del dibujo. El estiramiento conserva la base
+// apoyada y se compensa en horizontal para no dar sensación de inflado.
+type Pose = [ms: number, x: number, lift: number, tilt: number, stretch: number];
+type Gesture = {
+  label: string;
+  glance: [number, number];
+  signature: Pose[];
+  jump: number;
+};
+
+const gestures: Record<MascotKey, Gesture> = {
+  focus: { label:'Focus', glance:[5,0], jump:6,
+    signature:[[180,-1,0,-2,-.025],[270,3,1,5,.035],[340,0,0,0,0]] },
+  calm: { label:'Calm', glance:[0,2], jump:3,
+    signature:[[720,0,0,0,.052],[820,0,0,0,0]] },
+  joy: { label:'Joy', glance:[2,-3], jump:11,
+    signature:[[140,0,0,0,-.055],[205,0,7,5,.025],[200,0,0,-2,-.04],[215,0,0,0,0]] },
+  swift: { label:'Swift', glance:[7,0], jump:7,
+    signature:[[155,-4,0,-4,-.02],[200,5,3,7,.01],[190,-1,0,-2,-.02],[190,0,0,0,0]] },
+  memo: { label:'Memo', glance:[-4,-3], jump:5,
+    signature:[[360,-1,4,-3,.018],[330,1,5,2,.005],[390,0,0,0,0]] },
+  loci: { label:'Loci', glance:[-5,1], jump:6,
+    signature:[[290,-4,1,-6,.01],[375,3,2,4,0],[320,0,0,0,0]] },
+  boss: { label:'Boss', glance:[0,3], jump:4,
+    signature:[[200,0,0,0,-.05],[250,0,0,0,.02],[230,0,0,0,0]] },
+};
+
+function createRig() {
+  const zero = () => new Animated.Value(0);
+  return {x:zero(), lift:zero(), tilt:zero(), stretch:zero(), eyeX:zero(), eyeY:zero(), lid:new Animated.Value(1)};
+}
+type Rig = ReturnType<typeof createRig>;
+
+function animate(rig: Rig, actor: Gesture, mood: GuideMood | 'hello', direction = 1) {
+  const { x, lift, tilt, stretch, eyeX, eyeY, lid } = rig;
+  const [dx,dy] = actor.glance;
+  const side = Math.sign(dx) || 1;
+  const move = (value: Animated.Value, toValue: number, duration: number) =>
+    Animated.timing(value, {toValue, duration, easing:Easing.inOut(Easing.sin),
+      useNativeDriver:Platform.OS !== 'web', isInteraction:false});
+
+  const poses = (...frames: Pose[]) => Animated.sequence(frames.map(([ms,px,h,angle,s]) =>
+    Animated.parallel([move(x,px,ms),move(lift,h,ms),move(tilt,angle,ms),move(stretch,s,ms)])));
+  const look = (px:number, py:number, ms:number) =>
+    Animated.parallel([move(eyeX,px,ms),move(eyeY,py,ms)]);
+  const blink = (delay:number) => Animated.sequence([
+    move(lid,1,70),Animated.delay(delay),move(lid,.09,72),move(lid,1,115),
+  ]);
+  const glance = (px:number, py:number, hold:number) =>
+    Animated.sequence([look(px,py,155), Animated.delay(hold), look(0,0,235)]);
+
+  // Una sola frase por evento. No hay bucles ni temporizadores en reposo.
+  switch (mood) {
+    case 'read':
+      return Animated.parallel([
+        poses([280,0,0,-1,-.01],[460,0,0,1,-.01],[260,0,0,0,0]),
+        Animated.sequence([look(-4,3,170),look(4,3,590),look(0,0,220)]),blink(680),
+      ]);
+    case 'think':
+      return Animated.parallel([
+        poses([300,0,0,-2*side,-.02],[360,side*2,2,4*side,.02],[440,0,0,0,0]),
+        glance(side*5,-4,560),blink(650),
+      ]);
+    case 'success':
+      return Animated.parallel([
+        poses([150,0,0,-side*2,-.07],[250,side*2,actor.jump,side*6,.032],
+          [215,0,0,-side*2,-.052],[155,0,1,side,.012],[160,0,0,0,0]),
+        glance(side*2,-2,180),blink(400),
+      ]);
+    case 'retry':
+      // Un asentimiento de apoyo, sin negar con la cabeza.
+      return Animated.parallel([
+        poses([300,side,0,3*side,-.045],[315,0,0,0,.02],[300,0,0,0,0]),
+        glance(0,4,145),blink(165),
+      ]);
+    case 'hello':
+      return Animated.parallel([
+        poses([130,0,0,0,-.04],[210,3*direction,actor.jump*.55,7*direction,.018],
+          [240,-direction,0,-3*direction,-.015],[240,0,0,0,0]),
+        glance(direction*5,-2,200),blink(320),
+      ]);
+    default:
+      return Animated.parallel([poses(...actor.signature),glance(dx,dy,255),blink(360)]);
+  }
+}
+
+export function Guide({name='focus',size=56,still=false,mood='idle',interactive=false}:GuideProps) {
+  const reduced = useReduced();
+  const stopped = reduced || still;
+  const shape = cast[name] ?? cast.focus;
+  const actor = gestures[name] ?? gestures.focus;
+  const unit = size/112;
+  const rig = useMemo(createRig, []);
+  const running = useRef<Animated.CompositeAnimation | null>(null);
+  const play = useCallback((action: GuideMood | 'hello', direction?: number) => {
+    // Conservar la pose actual al interrumpir un gesto evita saltos al tocar.
+    running.current?.stop();
+    running.current = animate(rig, actor, action, direction);
+    running.current.start();
+  }, [rig,actor]);
+
+  useEffect(() => {
+    if (stopped) {
+      for (const [part,v] of Object.entries(rig)) v.setValue(part==='lid'?1:0);
+    } else {
+      play(mood);
+    }
+    return () => {running.current?.stop();running.current=null;};
+  }, [rig,play,mood,stopped]);
+
+  const motion = useMemo(() => {
+    const {x,lift,tilt,stretch,eyeX,eyeY,lid} = rig;
+    const px = (value:Animated.Value) => Animated.multiply(value,unit);
+    return {
+      shadow: {opacity:lift.interpolate({inputRange:[0,12],outputRange:[.1,.045]}),
+        transform:[{translateX:px(x)},{scaleX:lift.interpolate({inputRange:[0,12],outputRange:[1,.7]})}]},
+      body: {transform:[
+        {translateX:px(x)},
+        {translateY:Animated.multiply(Animated.add(lift,Animated.multiply(stretch,46)),-unit)},
+        {rotate:tilt.interpolate({inputRange:[-10,10],outputRange:['-10deg','10deg']})},
+        {scaleX:Animated.add(1,Animated.multiply(stretch,-.7))},
+        {scaleY:Animated.add(1,stretch)},
+      ]},
+      eyes: {transform:[{translateX:px(eyeX)},{translateY:px(eyeY)},{scaleY:lid}]},
+    };
+  },[rig,unit]);
+
+  const art = <View style={{width:size,height:size}} accessible={false} pointerEvents="none">
+    <Animated.View style={motion.shadow}>
+      <Svg width={size} height={size} viewBox="0 0 100 112">
+        <Ellipse cx={50} cy={102} rx={39} ry={5} fill="#192612"/>
+      </Svg>
+    </Animated.View>
+    <Animated.View style={[{position:'absolute',width:size,height:size},motion.body]}>
       <Svg width={size} height={size} viewBox="0 0 100 112"><Path d={shape.path} fill={shape.color}/></Svg>
-      <Animated.View style={{position:'absolute',width:size,top:(shape.y-7)*unit,height:unit*14,
-        transform:[{scaleY:blink},{translateX:interp(name==='swift'?7:0)}]}}>
+      <Animated.View style={[{position:'absolute',width:size,top:(shape.y-7)*unit,height:unit*14},motion.eyes]}>
         <Svg height={unit*14} width={size} viewBox="0 0 112 14">
-          <Rect width="7" height="14" x="44" rx="3.5" fill="#152D22"/><Rect width="7" height="14" x="61" rx="3.5" fill="#152D22"/>
+          <Rect width="7" height="14" x="44" rx="3.5" fill="#152D22"/>
+          <Rect width="7" height="14" x="61" rx="3.5" fill="#152D22"/>
         </Svg>
       </Animated.View>
     </Animated.View>
   </View>;
+  if (!interactive || stopped) return art;
+  return <Pressable accessibilityRole="button" accessibilityLabel={'Saludar a '+actor.label}
+    accessibilityHint="El personaje responde con un gesto breve."
+    style={{width:size,height:size}} hitSlop={Math.max(0,(48-size)/2)}
+    onPress={event=>play('hello',event.nativeEvent.locationX<size/2?-1:1)}>
+    {art}
+  </Pressable>;
 }
 
 export function Wordmark(){

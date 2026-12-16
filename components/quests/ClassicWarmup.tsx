@@ -1,0 +1,244 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { games, gridMove, matches, shuffled, toggleTile, type Build } from '../../lib/warmups';
+import { Dictation } from '../ui/Dictation';
+import { Button, Link, Reveal, font, ink, serif, teal, u, useReduced } from './ui';
+
+type Done = (note:string, correct?:boolean)=>void;
+type Props = {id:string;defaultOpen?:boolean};
+
+export function ClassicWarmup(props:Props){
+  return Object.prototype.hasOwnProperty.call(games,props.id) ? <Warmup key={props.id} {...props}/> : null;
+}
+
+function Warmup({id,defaultOpen=false}:Props){
+  const [open,show]=useState(defaultOpen);
+  const [attempt,setAttempt]=useState(0);
+  const [step,move]=useState(0);
+  const [result,report]=useState<{note:string;correct:boolean}>();
+  const reduced=useReduced();
+  const game=games[id](attempt%2===1);
+  const drill=game.drills[step];
+  const last=step===game.drills.length-1;
+  const finish:Done=(note,correct=true)=>report({note,correct});
+  const next=()=>{move(step+1);report(undefined);};
+  const reset=()=>{move(0);report(undefined);setAttempt(attempt+1);};
+  if(!open) return <Link icon="hand-left-outline" label="Probar sin puntuar" run={()=>show(true)}/>;
+  return <View style={[u.card,s.panel]}>
+    <View style={[u.between,{flexWrap:'wrap'}]}>
+      <Text style={u.label}>Ensayo · Sin puntos</Text>
+      {!defaultOpen&&<Link label="Cerrar" icon="close" run={()=>{show(false);reset();}}/>}
+    </View>
+    <Text accessibilityRole="header" style={u.h2}>{game.title}</Text>
+    {game.drills.length>1&&<View style={u.row}>
+      {game.drills.map((d,i)=><View key={i} style={{flex:1,height:4,borderRadius:2,backgroundColor:i<=step?teal:'#D8E1D2'}}/>)}
+      <Text style={u.note}>{step+1} de {game.drills.length}</Text>
+    </View>}
+    <Reveal key={attempt+'-'+step+'-'+!!result} reduced={reduced} style={{gap:12}}>
+      {result ? <>
+        <View accessibilityLiveRegion="polite" style={[s.box,!result.correct&&s.amber]}>
+          <Text style={[u.body,s.bold]}>{result.correct?(last?'Ensayo completado':'Paso completado'):'Revisa la pista'}</Text>
+          <Text style={u.body}>{result.note}</Text>
+        </View>
+        {last?<Button icon="refresh" label="Otro ensayo" run={reset} secondary/>:
+          <Button label="Continuar" run={next}/>}
+      </> : drill.kind==='page'? <Passage body={drill.body} clock={drill.clock} next={next}/> :
+        drill.kind==='focus'? <Focus finish={finish}/> :
+        drill.kind==='grid'? <Grid reverse={drill.reverse} finish={finish}/> :
+        drill.kind==='series'? <Series cards={drill.cards} auto={drill.auto} next={next}/> :
+        drill.kind==='number'? <Counter {...drill} finish={finish}/> :
+        drill.kind==='recall'? <Recall {...drill} repeat={reset}/> :
+        <BuildAnswer drill={drill} finish={finish}/>}
+    </Reveal>
+  </View>;
+}
+
+function Passage({body,clock,next}:{body:string;clock?:boolean;next:()=>void}){
+  const [start,begin]=useState<number>();
+  const [elapsed,stop]=useState<number>();
+  if(clock&&start===undefined) return <>
+    <Text style={u.body}>Lee a tu ritmo. Detén el reloj al terminar y responde sin mirar.</Text>
+    <Button label="Empezar lectura" run={()=>begin(Date.now())} icon="stopwatch-outline"/>
+  </>;
+  if(elapsed!==undefined) return <>
+    <Text style={u.h2} accessibilityLiveRegion="polite">{elapsed<1?'Menos de 1 s':elapsed+' s de lectura'}</Text>
+    <Text style={u.note}>Este fragmento es demasiado breve para estimar tu velocidad habitual.</Text>
+    <Button label="Continuar" run={next}/>
+  </>;
+  return <>
+    <Text selectable style={s.prose}>{body}</Text>
+    <Button label="Terminé de leer" run={()=>start===undefined?next():stop(Math.floor((Date.now()-start)/1000))}/>
+  </>;
+}
+
+function Counter({question,unit,answer,why,finish}:{
+  question:string;unit:string;answer:number;why:string;finish:Done;
+}){
+  const [value,set]=useState(5);
+  return <>
+    <Text style={u.body}>{question}</Text>
+    <View style={[s.box,u.between]}>
+      <Link icon="remove" label="Menos" run={()=>set(value===1?12:value-1)}/>
+      <View style={{alignItems:'center',flex:1}}>
+        <Text style={u.note}>{unit}</Text>
+        <Text accessibilityLiveRegion="polite" style={u.h2}>{value}</Text>
+      </View>
+      <Link icon="add" label="Más" run={()=>set(value===12?1:value+1)}/>
+    </View>
+    <Button label="Comprobar" run={()=>finish('Elegiste el '+value+'. '+why,value===answer)}/>
+  </>;
+}
+
+function Focus({finish}:{finish:Done}){
+  const reduced=useReduced();
+  const scale=useRef(new Animated.Value(.6)).current;
+  const [cycle,set]=useState(0);
+  const [ready,mark]=useState(false);
+  useEffect(()=>{
+    if(!cycle) return;
+    if(reduced) scale.setValue(1);
+    const pulse=(toValue:number)=>Animated.timing(scale,{toValue,duration:1450,
+      easing:Easing.inOut(Easing.sin),useNativeDriver:Platform.OS!=='web'});
+    const motion=Animated.sequence([pulse(1),pulse(.6)]);
+    if(!reduced) motion.start();
+    const timer=setTimeout(()=>mark(true),3000);
+    return ()=>{clearTimeout(timer);motion.stop();};
+  },[cycle,scale,reduced]);
+  const start=()=>{mark(false);set(cycle+1);};
+  return <>
+    <Text style={u.body}>Mira el centro. Cuando el punto se convierta en un aro, tócalo. Hazlo dos veces, a tu ritmo.</Text>
+    <Pressable accessibilityRole="button" disabled={!ready} accessibilityState={{disabled:!ready}}
+      accessibilityLabel={ready?'Toca el aro':'Punto central'} style={s.target}
+      onPress={()=>cycle===1?start():finish('Has seguido dos cambios. Si te distraes, vuelve al punto central con calma.')}>
+      <Animated.View style={[s.disk,{transform:[{scale}]}]}/>
+      <View style={[s.dot,ready&&s.ring]}/>
+    </Pressable>
+    {cycle===0?<Button label="Empezar" run={start}/>:
+      <Text accessibilityLiveRegion="polite" style={[u.body,s.bold,{textAlign:'center'}]}>
+        {cycle} de 2 · {ready?'Toca el aro':'Observa el punto'}
+      </Text>}
+  </>;
+}
+
+function Grid({reverse,finish}:{reverse:boolean;finish:Done}){
+  const [cells]=useState(()=>shuffled(9).map(n=>n+1));
+  const [count,advance]=useState(0);
+  const [hint,alert]=useState(false);
+  const pick=(n:number)=>{
+    const value=gridMove(count,n,reverse);
+    if(value===9) return finish('Has recorrido las nueve casillas '+(reverse?'de mayor a menor.':'de menor a mayor.'));
+    alert(value===count);advance(value);
+  };
+  return <>
+    <Text style={u.body}>Toca los números del {reverse?'9 al 1':'1 al 9'}.</Text>
+    <Text style={[u.body,s.bold]} accessibilityLiveRegion="polite">{hint?'Vuelve a buscar el ':'Ahora toca el '}{reverse?9-count:count+1}.</Text>
+    <View style={s.grid}>{[0,3,6].map(row=><View key={row} style={u.row}>
+      {cells.slice(row,row+3).map(n=>{
+        const used=reverse?n>9-count:n<=count;
+        return <Pressable key={n} accessibilityRole="button" disabled={used} accessibilityState={{disabled:used}}
+          style={({pressed})=>[s.tile,{flex:1,minHeight:54},used&&s.on,pressed&&s.press]} onPress={()=>pick(n)}>
+          <Text style={[u.h2,used&&s.white]}>{n}</Text>
+        </Pressable>;
+      })}
+    </View>)}</View>
+  </>;
+}
+
+function Series({cards,auto,next}:{cards:string[];auto?:boolean;next:()=>void}){
+  const [index,go]=useState(0);
+  const [run,play]=useState(false);
+  const [slow,pace]=useState(true);
+  const last=index===cards.length-1;
+  const reduced=useReduced();
+  useEffect(()=>{
+    if(!run||last) return;
+    const timer=setTimeout(()=>go(index+1),slow?1900:1050);
+    return ()=>clearTimeout(timer);
+  },[index,last,run,slow]);
+  return <>
+    <Text style={u.body}>{auto?'Une los bloques para entender la frase.':'Imagina cada escena y enlázala con la anterior. Recuerda el orden.'}</Text>
+    <View style={[s.box,{minHeight:124,justifyContent:'center',alignItems:'center'}]}>
+      <Text style={u.note}>{index+1} / {cards.length}</Text>
+      <Reveal key={index} reduced={reduced}>
+        <Text style={[u.h2,{textAlign:'center'}]} accessibilityLiveRegion="polite">{cards[index]}</Text>
+      </Reveal>
+    </View>
+    {auto&&!last&&<View style={[u.between,{flexWrap:'wrap'}]}>
+      <Link icon={run?'pause':'play'} label={run?'Pausa':'Automático'} run={()=>play(!run)}/>
+      <Link icon="speedometer-outline" label={slow?'Acelerar':'Más lento'} run={()=>pace(!slow)}/>
+    </View>}
+    <Button label={last?'Recordar sin mirar':'Siguiente'} run={()=>{play(false);if(last)next();else go(index+1);}}/>
+  </>;
+}
+
+function BuildAnswer({drill,finish}:{drill:Build;finish:Done}){
+  const [order]=useState(()=>drill.unordered?drill.tiles.map((_,i)=>i):shuffled(drill.tiles.length));
+  const [selected,set]=useState<number[]>([]);
+  const complete=selected.length===drill.correct.length;
+  const preview=selected.map(n=>drill.tiles[n]).join(' → ');
+  return <>
+    <Text style={u.body}>{drill.task}</Text>
+    {!drill.unordered&&<View style={s.box} accessibilityLiveRegion="polite">
+      {drill.places?drill.places.map((place,i)=><Text key={place} style={[u.body,i===selected.length&&s.bold]}>
+        {place} · {drill.tiles[selected[i]]??'…'}
+      </Text>):<Text style={[u.body,s.bold]}>{preview||'Toca las fichas para empezar.'}</Text>}
+    </View>}
+    <View style={[u.row,{flexWrap:'wrap'}]}>
+      {order.map(index=>{
+        const active=selected.includes(index);
+        return <Pressable key={index} accessibilityRole="button" accessibilityState={{selected:active,disabled:complete&&!active}}
+          disabled={complete&&!active} onPress={()=>set(prev=>toggleTile(drill,prev,index))}
+          style={({pressed})=>[s.tile,drill.unordered&&{width:'100%'},active&&s.on,pressed&&s.press]}>
+          <Text style={[u.body,active&&s.white]}>{drill.tiles[index]}</Text>
+        </Pressable>;
+      })}
+    </View>
+    <Text style={u.note}>{selected.length} de {drill.correct.length} · Vuelve a tocar una ficha para quitarla.</Text>
+    <Button label="Comprobar" disabled={!complete} run={()=>finish(
+      (matches(drill,selected)?'':'Tu selección · '+preview+'\n\n')+drill.why,matches(drill,selected))}/>
+  </>;
+}
+
+function Recall({question,ideas,repeat}:{question:string;ideas:string[];repeat:()=>void}){
+  const [draft,write]=useState('');
+  const [compare,show]=useState(false);
+  const [marked,mark]=useState<string[]>([]);
+  return <>
+    <Text style={u.body}>{question}</Text>
+    {compare?<View style={s.box}>
+      <Text style={u.label}>Tu explicación</Text>
+      <Text style={u.body}>{draft}</Text>
+      <Text style={u.note}>Marca las ideas que ya incluía tu respuesta, aunque las contaras con otras palabras.</Text>
+      {ideas.map(idea=><Pressable key={idea} accessibilityRole="checkbox" accessibilityState={{checked:marked.includes(idea)}}
+        onPress={()=>mark(old=>old.includes(idea)?old.filter(x=>x!==idea):[...old,idea])}
+        style={[s.tile,marked.includes(idea)&&s.on]}>
+        <Text style={[u.body,marked.includes(idea)&&s.white]}>{idea}</Text>
+      </Pressable>)}
+      <Text accessibilityLiveRegion="polite" style={u.body}>Autoevaluación · {marked.length} de {ideas.length} ideas.</Text>
+      <Button icon="refresh" label="Otro ensayo" run={repeat} secondary/>
+    </View>:<>
+      <TextInput style={[u.card,u.body,{minHeight:110}]} multiline textAlignVertical="top" maxLength={500}
+        value={draft} onChangeText={write} accessibilityLabel="Tu explicación" placeholder="Escribe o dicta tu explicación…"/>
+      <Dictation value={draft} onChangeText={write} maxLength={500}/>
+      <Button label="Comparar ideas" disabled={!draft.trim()} run={()=>show(true)}/>
+    </>}
+  </>;
+}
+
+const s=StyleSheet.create({
+  panel:{padding:14,maxWidth:650,width:'100%',alignSelf:'center',gap:12},
+  box:{padding:14,gap:9,borderRadius:14,backgroundColor:'#EAF1E4'},
+  amber:{backgroundColor:'#FAECDC'},
+  bold:{fontFamily:font.bodyBold},
+  white:{color:'white'},
+  prose:{fontFamily:serif,fontSize:21,lineHeight:31,color:ink},
+  target:{height:150,alignItems:'center',justifyContent:'center'},
+  disk:{position:'absolute',height:144,width:144,borderRadius:72,backgroundColor:teal},
+  dot:{width:16,height:16,borderRadius:8,backgroundColor:'white'},
+  ring:{width:44,height:44,borderRadius:22,borderWidth:7,borderColor:'white',backgroundColor:teal},
+  grid:{gap:9,width:'100%',maxWidth:300,alignSelf:'center'},
+  tile:{borderRadius:13,minHeight:48,paddingHorizontal:13,paddingVertical:9,backgroundColor:'white',
+    borderWidth:1,borderColor:'#BFCCC3',alignItems:'center',justifyContent:'center',maxWidth:'100%'},
+  on:{backgroundColor:teal,borderColor:teal},
+  press:{opacity:.64},
+});

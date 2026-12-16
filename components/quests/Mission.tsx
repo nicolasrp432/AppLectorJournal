@@ -9,6 +9,7 @@ import { usePrefsStore } from '../../store/usePrefsStore';
 import { dueAt, solved, summary, type Draft } from '../../lib/trail';
 import { Button, Link, Meter, Reveal, font, ink, serif, u } from './ui';
 import { Guide } from './Guide';
+import { Practice } from './Practice';
 import { Tutor } from './Tutor';
 import { Dictation } from '../ui/Dictation';
 import { Valley } from './Valley';
@@ -19,6 +20,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const {trail,send,error} = useTrail();
   const [finished,setFinished] = useState<Draft>();
   const [leaving,setLeaving] = useState(false);
+  const [extra,setExtra] = useState(false);
   const [big,setBig] = useState(false);
   const [tutor,setTutor] = useState(false);
   const {accent:teal,paper,tint,guest}=useAppearance();
@@ -42,6 +44,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
     if (title && Platform.OS!=='web') AccessibilityInfo.announceForAccessibility(title);
   },[page,title]);
   if(!d||!quest) return null;
+  if (extra) return <Practice initial={d.id} onClose={onClose}/>;
   const record=trail.records[d.id];
   const steps=review?['recall','compare']:['read','recall','compare','apply','explain'];
   const n=finished?steps.length:steps.indexOf(d.step)+1;
@@ -81,7 +84,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text style={u.label}>{review?'Recuerdo diferido':quest.skill}</Text>
                 <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[u.h1,desktop&&{fontSize:48,lineHeight:54},width<390&&{fontSize:30,lineHeight:35}]}>{title}</Text>
               </View>
-              {!leaving&&step!=='done'&&<Guide key={page} name={guide} size={desktop?86:57} still={step==='read'||reduced}/>}
+              {!leaving&&step!=='done'&&<Guide key={page} name={guide} size={desktop?86:57} still={reduced} interactive mood={step==='read'?'read':step==='explain'?(correct?'success':'retry'):step==='compare'?'idle':'think'}/>}
             </View>
             {desktop&&(step==='read'||step==='done')&&<View style={{borderRadius:18,overflow:'hidden'}}><Valley id={d.id} height={180}/></View>}
             {desktop&&step==='read'&&<Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>}
@@ -128,7 +131,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               </View>
               {review&&record&&<View style={{gap:4}}>
                 <Text style={u.label}>Tu primer intento</Text>
-                <Text style={u.note}>{record.skipped?'Elegiste «No lo recuerdo».':record.answer}</Text>
+                <Text style={u.note}>{record.skipped?'Elegiste «No lo recuerdo».':record.answer||'Respuesta guardada en otro dispositivo.'}</Text>
               </View>}
               <Text style={u.body}>{d.skipped?'Estas eran las dos ideas clave. Puedes intentarlo de nuevo más adelante.':'Marca solo las ideas que ya incluía tu respuesta, aunque usaras otras palabras.'}</Text>
               {quest.ideas.map((idea,index)=><Pressable key={index} disabled={d.skipped}
@@ -198,18 +201,19 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <Button label="Terminar misión" icon="checkmark" run={finish}/>
             </>:<>
               <View style={{alignItems:'center',gap:14}}>
-                <Guide name="joy" size={112} still={reduced}/>
+                <Guide name="joy" interactive mood="success" size={112} still={reduced}/>
                 <View style={u.row}><Ionicons name="star" color="#DB8D04" size={26}/>
                   <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+1 estrella'} · {report.stars} en total</Text>
                 </View>
               </View>
               <View style={u.card}>
-                <Text style={u.body}>{d.skipped?'Has visto las pistas tras pedir ayuda.':`Autoevaluación · ${d.checks.length} de ${quest.ideas.length} ideas recordadas.`}</Text>
+                <Text style={u.body}>{d.skipped?'Elegiste «No lo recuerdo» y revisaste las pistas.':`Autoevaluación · ${d.checks.length} de ${quest.ideas.length} ideas recordadas.`}</Text>
                 {!review&&<Text style={u.body}>{correct?'Resolviste el nuevo caso.':'Ya sabes qué pista revisar en el nuevo caso.'}</Text>}
                 {d.mode==='practice'&&<Text style={u.note}>Se conserva el resultado del primer intento.</Text>}
                 <Text style={u.note}>{Number.isFinite(when)?'Próximo repaso a partir del '+new Date(when).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.':'Has terminado los dos repasos de esta misión.'}</Text>
               </View>
               <Button label="Volver al valle" icon="map-outline" run={onClose}/>
+              <Button secondary label="Probar un reto extra" icon="grid-outline" run={()=>setExtra(true)}/>
             </>}
             </View>
           </Reveal>

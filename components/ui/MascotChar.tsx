@@ -16,8 +16,11 @@ interface MascotCharProps {
   motion?: MotionIntent;
 }
 
-export function MascotChar({which='focus',size=80,breathing=true,blinking=true,motion}:MascotCharProps){
-  return <Guide name={which} size={size} still={motion==='focus'||(!breathing&&!blinking)}/>;
+export function MascotChar({which='focus',size=80,breathing=true,blinking=true,motion,expression}:MascotCharProps){
+  const mood = motion==='celebrate' || expression==='happy' || expression==='wink' ? 'success' :
+    motion==='defeat' || expression==='defeated' ? 'retry' :
+    motion==='coach' || expression==='serious' ? 'think' : 'idle';
+  return <Guide mood={mood} name={which} size={size} still={motion==='focus'||(!breathing&&!blinking)}/>;
 }
 
 export const CharShape = MascotChar;

@@ -8,7 +8,7 @@ export type Draft = {
   order: number[]; selection?: number; choice?: number; sequence?: number[]; started: number; skipped?: boolean;
 };
 export type Recall = { at: number; answer: string; checks: number[]; skipped: boolean };
-export type Entry = Recall & { choice?: number; sequence?: number[]; started: number; reviews: Recall[] };
+export type Entry = Recall & { applied?: boolean; choice?: number; sequence?: number[]; started: number; reviews: Recall[] };
 export type Trail = { records: Record<string, Entry>; draft?: Draft; introduced?: boolean; practices?: number[] };
 export type Action =
   | { type: 'introDone' }
@@ -51,7 +51,8 @@ export function optionOrder(length: number, random = Math.random) {
   return values;
 }
 
-export function solved(q: typeof QUESTS[number], attempt: Pick<Draft, 'choice'|'sequence'>) {
+export function solved(q: typeof QUESTS[number], attempt: Pick<Draft, 'choice'|'sequence'> & {applied?:boolean}) {
+  if (attempt.applied !== undefined) return attempt.applied;
   const tiles = attempt.sequence;
   if (!tiles) return attempt.choice === q.correct;
   return !!q.sequence && tiles.length === q.sequence.tiles.length && tiles.every((item,i)=>item===i);

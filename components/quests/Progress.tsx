@@ -3,6 +3,7 @@ import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { SyncPanel } from './SyncPanel';
 import { QUESTS } from '../../constants/quests';
 import { dueAt, solved, summary } from '../../lib/trail';
 import { activityReport, asLocalDate, calendarWindow, type DayCounts } from '../../lib/activity';
@@ -197,9 +198,10 @@ export default function Progress({onBack}:{onBack?:()=>void}){
           </View>
           <View style={wide?{flex:1.12,gap:12}:{gap:12}}>
             <Calendar key={String(owner)+'-'+wide} report={report}/>
-            <Text style={u.note}>{guest?'Actividad guardada en este dispositivo.':'Misiones de este dispositivo y sesiones clásicas recientes de tu cuenta.'} Toca un día para consultar sus sesiones.</Text>
+            <Text style={u.note}>{guest?'Actividad guardada en este dispositivo.':'Misiones disponibles aquí y sesiones clásicas recientes de tu cuenta.'} Toca un día para consultar sus sesiones.</Text>
           </View>
         </View>
+        {!guest&&<SyncPanel key={owner}/> }
         <Sources guest={guest}/>
         {!!s.completed&&<Text accessibilityRole="header" style={u.h2}>Tus misiones</Text>}
         {QUESTS.filter(q=>trail.records[q.id]).map(q=>{

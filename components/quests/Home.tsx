@@ -13,6 +13,7 @@ import { Button, Link, Meter, Reveal, font, ink, sub, teal, u, useNow, useReduce
 import { Valley } from './Valley';
 import { Guide, Wordmark } from './Guide';
 import { Intro } from './Intro';
+import { Practice } from './Practice';
 import { Mission } from './Mission';
 import { Collection } from './Collection';
 import { useAppearance } from './useAppearance';
@@ -22,7 +23,7 @@ export function Home(){
   const stats=summary(trail);
   const scroll=useRef<ScrollView>(null);
   const [selected,setSelected]=useState<string>();
-  const [panel,setPanel]=useState<'play'|'tour'|'shop'>();
+  const [panel,setPanel]=useState<'play'|'tour'|'shop'|'practice'>();
   const {width,height}=useWindowDimensions();
   const desktop=width>=980;
   const reduced=useReduced();
@@ -84,6 +85,13 @@ export function Home(){
               </View>
             </Reveal>
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Practicar ejercicios" onPress={()=>setPanel('practice')}
+            style={({pressed})=>[u.row,{minHeight:54,paddingHorizontal:13,borderRadius:15,backgroundColor:pressed?tint:'#FFFEFA',borderWidth:1,borderColor:'#DEDFD5'}]}>
+            <Ionicons name="grid-outline" size={20} color={accent}/>
+            <Text style={{flex:1,fontFamily:font.bodyBold,color:accent,fontSize:16}}>Practicar ejercicios</Text>
+            <Text style={u.note}>16 retos</Text>
+            <Ionicons name="chevron-forward" size={17} color={accent}/>
+          </Pressable>
           {resume&&<Text style={u.note}>Termina o descarta esta misión para elegir otra.</Text>}
           {guest&&<Text style={u.note}>Modo invitado · El avance se guarda aquí, separado de tu cuenta.</Text>}
           {error&&<Text accessibilityRole="alert" style={u.note}>No se pudo guardar. Esta partida es temporal.</Text>}
@@ -137,6 +145,7 @@ export function Home(){
     {(panel==='tour'||panel==='shop')&&<Modal visible animationType={reduced?'none':'fade'} onRequestClose={()=>setPanel(undefined)}>
       {panel==='tour'?<Intro welcome={false} done={()=>setPanel(undefined)}/>:<Collection onBack={()=>setPanel(undefined)}/>}
     </Modal>}
+    {panel==='practice'&&<Practice key={owner} onClose={()=>setPanel(undefined)}/>}
     {panel==='play'&&<Mission key={owner} reduced={reduced} onClose={()=>{setPanel(undefined);setSelected(undefined);}}/>}
   </SafeAreaView>;
 }

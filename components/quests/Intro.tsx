@@ -44,7 +44,7 @@ export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
           </View>:<>
             <View style={u.row}><Meter value={(step+1)/tour.length}/><Text style={u.note}>{step+1} de 3</Text></View>
             <Reveal key={step} reduced={reduced} style={{gap:18}}>
-              <Guide name={page.name} size={86}/>
+              <Guide interactive mood={step===0?"read":step===1?"think":"success"} name={page.name} size={86}/>
               <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={u.h1}>{page.title}</Text>
               <Text style={u.body}>{page.text}</Text>
               <View style={[u.card,u.row,{backgroundColor:look.tint,minHeight:104}]}>

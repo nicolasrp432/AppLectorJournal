@@ -45,6 +45,7 @@ import { LociExercise } from '../../components/exercises/LociExercise';
 import { ComprehensionExercise } from '../../components/exercises/ComprehensionEx';
 import { BossExercise } from '../../components/exercises/BossExercise';
 import { FreeReadingExercise } from '../../components/exercises/FreeReading';
+import { ClassicWarmup } from '../../components/quests/ClassicWarmup';
 import { ExerciseDemo } from '../../components/quests/ExerciseDemo';
 import { ReadingSpeedTest } from '../../components/exercises/ReadingSpeedTest';
 import { FocusCircle } from '../../components/exercises/FocusCircle';
@@ -872,7 +873,7 @@ function ExerciseIntro({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={introStyles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={introStyles.scroll} showsVerticalScrollIndicator={false}>
         <View style={introStyles.titleBlock}>
           <Text style={[introStyles.category, { color: c }]}>{exercise.category}</Text>
           <Text style={introStyles.title}>{exercise.title}</Text>
@@ -882,6 +883,7 @@ function ExerciseIntro({
 
         <View style={introStyles.demoWrap}>
           <ExerciseDemo id={exercise.id} />
+          <ClassicWarmup id={exercise.id} />
         </View>
 
         <Text style={introStyles.stepsTitle}>Cómo funciona</Text>

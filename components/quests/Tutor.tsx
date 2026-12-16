@@ -27,6 +27,7 @@ const steps: Record<string, [string, string]> = {
   compare: ['Contraste', 'Lee tu explicación y busca en ella cada idea. Marca solo las que ya habías expresado, aunque usaras otras palabras.'],
   apply: ['Caso nuevo', 'Identifica qué tienes que decidir. Piensa qué dato respalda cada paso y qué ocurriría si lo quitaras.'],
   explain: ['Corrección', 'Compara tu razonamiento con la explicación. ¿Qué pista te ayudó o cuál se te había pasado?'],
+  lab: ['Laboratorio', 'Prueba primero una idea. Después revisa qué cambia si modificas una sola decisión y explica el motivo.'],
   done: ['Cierre', 'Intenta contar la idea a otra persona en una sola frase. Después piensa en una situación en la que podrías usarla.'],
 };
 
@@ -38,7 +39,7 @@ export function Tutor({ quest, step, onClose, guest }: TutorProps) {
       mode="modal"
       guest={guest}
       onClose={onClose}
-      mission={{ skill: quest.skill, stage, hint, example: examples[quest.id] }}
+      mission={{ id: quest.id, step, skill: quest.skill, stage, hint, example: examples[quest.id] }}
     />
   );
 }

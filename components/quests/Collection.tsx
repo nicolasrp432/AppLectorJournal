@@ -97,7 +97,7 @@ export function Collection({onBack}:{onBack:()=>void}){
           <Text style={s.title}>{guest?'A tu manera':'Tu colección'}</Text>
           <Text style={s.muted}>{guest?'Prueba los colores y las figuras. La selección de invitado se guarda en este dispositivo, separada de tu cuenta.':'Personaliza la app con tus XP de la ruta clásica. Las estrellas de las misiones se conservan.'}</Text>
           <View style={[s.preview,{backgroundColor:tint}]}>
-            <Guide name={avatar} size={62}/>
+            <Guide name={avatar} key={avatar} size={62} interactive/>
             <View style={{flex:1,gap:4}}>
               <Text style={[s.name,{color:accent}]}>{theme?.title} · {background?.title??'Papel'}</Text>
               <Text style={s.muted}>{badge?.title??'Así se verá tu selección'}</Text>

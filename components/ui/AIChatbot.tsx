@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { EXERCISES } from '../../constants/exercises';
+import { questionLimit, strategies, tutorError, tutorRequest, type TutorTurn } from '../../lib/tutor';
 import { invokeEdgeFunction } from '../../lib/supabase';
 import { useTrail } from '../../store/useTrail';
 import { Dictation } from './Dictation';
@@ -15,12 +16,7 @@ interface Props {
   exerciseId?: string;
   onClose?: () => void;
   guest?: boolean;
-  mission?: { skill: string; stage: string; hint: string; example?: string };
-}
-
-interface Turn {
-  question: string;
-  reply: string;
+  mission?: { id: string; step: string; skill: string; stage: string; hint: string; example?: string };
 }
 
 const examples: Record<string, string> = {
@@ -38,7 +34,7 @@ const examples: Record<string, string> = {
 export function AIChatbot(props: Props) {
   const owner = useTrail(s => s.owner);
   // Descartar la conversación al cambiar de cuenta o de ejercicio.
-  return <TutorPanel key={(owner ?? '') + ':' + (props.exerciseId ?? '')} {...props}
+  return <TutorPanel key={(owner ?? '') + ':' + (props.mission?.id ?? props.exerciseId ?? '') + ':' + (props.mission?.step ?? '')} {...props}
     guest={props.guest || !owner || owner === 'guest'} />;
 }
 
@@ -46,11 +42,13 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
   const exercise = exerciseId ? EXERCISES[exerciseId] : undefined;
   const skill = mission?.skill ?? exercise?.title ?? 'Lectura y memoria';
   const stage = mission?.stage ?? exercise?.category ?? 'Práctica';
-  const hint = mission?.hint ?? exercise?.whyEffective ?? 'Antes de releer una página, cierra el libro y cuenta lo que recuerdas. Después vuelve al texto y comprueba qué te faltó.';
+  const id = mission?.id ?? exercise?.id ?? 'general';
+  const [technique, check] = strategies[id] ?? strategies.general;
+  const hint = mission?.hint ?? technique;
   const example = mission?.example ?? examples[exerciseId ?? ''] ?? 'Imagina que preparas una charla sobre el tema. ¿Qué idea quieres que recuerden al salir y qué ejemplo podrías usar?';
-  const [expanded, setExpanded] = useState(false);
+  const [active, setActive] = useState<'example' | 'check' | 'technique'>();
   const [input, setInput] = useState('');
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<TutorTurn[]>([]);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const scroll = useRef<ScrollView>(null);
@@ -70,44 +68,30 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
     if (busy.current || guest || !question) return;
     busy.current = true;
     setError('');
+    setActive(undefined);
     setPending(question);
     setInput('');
     // Solo los mensajes redactados dentro del tutor y el contexto didáctico.
     // La función autenticada controla el cupo. Sin claves ni reintentos directos.
-    const messages = turns.slice(-3).flatMap(turn => [
-      { role: 'user', text: turn.question },
-      { role: 'assistant', text: turn.reply },
-    ]);
-    messages.push({ role: 'user', text: question });
-    // Compatibilidad con instalaciones anteriores de ai-chat.
-    messages[0].text = 'Usa una pregunta orientadora o un ejemplo diferente. No des la solución ni elijas opciones. ' +
-      'El relato y mis respuestas son privados. Mi consulta es la siguiente.\n' + messages[0].text;
+    const payload = tutorRequest(id, mission?.step ?? 'practice', skill, stage, turns, question);
     try {
       const { data, error: serviceError } = await Promise.race([
-        invokeEdgeFunction<{ text: string }>('ai-chat', {
-          messages,
-          context: {
-            exerciseId: mission ? 'mission' : exercise?.id ?? 'general',
-            exerciseTitle: skill,
-            exerciseCategory: stage,
-            exerciseImproves: exercise?.improves ?? skill,
-            exerciseDifficulty: exercise?.difficulty ?? 'Adaptable',
-          },
-        }),
+        invokeEdgeFunction<{ text: string }>('ai-chat', payload),
         new Promise<never>((_, reject) => {
           timeout.current = setTimeout(() => reject(new Error('timeout')), 30000);
         }),
       ]);
       if (!live.current) return;
       const reply = typeof data?.text === 'string' ? data.text.trim() : '';
-      if (serviceError || !reply || reply.startsWith('Tu sinapsis está cargando')) {
+      if (serviceError) throw serviceError;
+      if (!reply || reply.startsWith('Tu sinapsis está cargando')) {
         throw new Error('unavailable');
       }
-      setTurns(prev => [...prev, { question, reply }]);
-    } catch {
+      setTurns(prev => [...prev.slice(-19), { question, reply }]);
+    } catch (reason) {
       if (!live.current) return;
       setInput(question);
-      setError('El tutor no pudo responder. Tu pregunta sigue aquí. Puedes usar la guía local o intentarlo más tarde.');
+      setError(tutorError(reason) + ' Tu pregunta sigue aquí.');
     } finally {
       if (timeout.current) clearTimeout(timeout.current);
       busy.current = false;
@@ -132,18 +116,26 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
         <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => {
-            if (pending || turns.length || error) scroll.current?.scrollToEnd({ animated: false });
+            if (pending || (!active && turns.length) || error) scroll.current?.scrollToEnd({ animated: false });
           }}>
           <View style={[u.card, styles.tip]}>
             <Text style={u.label}>Guía local · {skill}</Text>
             <Text style={u.body}>{hint}</Text>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-              onPress={() => setExpanded(v => !v)} style={[u.row, styles.toggle]}>
-              <Ionicons name="bulb-outline" color={teal} size={19}/>
-              <Text style={[u.body, styles.action]}>{expanded ? 'Ocultar ejemplo' : 'Ver otro ejemplo'}</Text>
-              <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} color={teal} size={17}/>
-            </Pressable>
-            {expanded && <Text style={u.body}>{example}</Text>}
+            <View style={[u.row, {flexWrap:'wrap', gap:8}]}>
+              {(['technique', 'example', 'check'] as const).map(key => {
+                if (key === 'technique' && !mission) return null;
+                const label = key === 'technique' ? 'Una pista' : key === 'example' ? 'Ver otro ejemplo' : 'Cómo comprobarlo';
+                const selected = active === key;
+                return <Pressable key={key} accessibilityRole="button" accessibilityState={{expanded:selected}}
+                  onPress={()=>setActive(selected ? undefined : key)}
+                  style={[styles.toggle, selected && {backgroundColor:teal}]}>
+                  <Text style={[u.note, styles.action, selected && {color:'white'}]}>{label}</Text>
+                </Pressable>;
+              })}
+            </View>
+            {!!active && <Text accessibilityLiveRegion="polite" selectable style={u.body}>
+              {active === 'technique' ? technique : active === 'example' ? example : check}
+            </Text>}
           </View>
           {guest ? <View style={u.card}>
             <Text style={u.label}>Tutor con IA</Text>
@@ -167,18 +159,26 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
                 <Text accessibilityLiveRegion="polite" style={u.note}>Preparando una pista…</Text>
               </View>
             </View>}
-            {!!error && <Text accessibilityRole="alert" style={u.body}>{error}</Text>}
+            {!!error && <View style={u.card}>
+              <Text accessibilityRole="alert" style={u.body}>{error}</Text>
+              <Text style={u.label}>Pista sin conexión</Text>
+              <Text selectable style={u.body}>{check}</Text>
+            </View>}
+            {turns.length > 0 && !pending && <Pressable accessibilityRole="button" style={styles.toggle}
+              onPress={() => {setTurns([]);setError('');}}>
+              <Text style={[u.note,styles.action]}>Vaciar conversación local</Text>
+            </Pressable>}
           </>}
         </ScrollView>
 
         {!guest && <View style={styles.composer}>
           <Text style={u.note}>Al enviar, compartes con Gemini tu pregunta, hasta tres intercambios del chat y el tema del ejercicio. Evita datos privados.</Text>
-          <TextInput value={input} onChangeText={setInput} maxLength={600} multiline
+          <TextInput value={input} onChangeText={setInput} maxLength={questionLimit} multiline
             placeholder="¿Cómo puedo abordar este reto?" placeholderTextColor="#596b62"
             accessibilityLabel="Pregunta para el tutor" editable={!pending}
             style={[u.body, styles.input]} />
           <View style={[u.between, styles.actions]}>
-            <Dictation value={input} onChangeText={setInput} maxLength={600} disabled={!!pending}/>
+            <Dictation value={input} onChangeText={setInput} maxLength={questionLimit} disabled={!!pending}/>
             <Pressable onPress={send} disabled={!input.trim() || !!pending} accessibilityRole="button"
               accessibilityState={{ disabled: !input.trim() || !!pending }}
               style={[styles.send, (!input.trim() || !!pending) && styles.disabled]}>
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   close: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 18, gap: 18, paddingBottom: 26 },
   tip: { backgroundColor: '#e8efdf', gap: 10, borderColor: '#d1dfc7' },
-  toggle: { minHeight: 44 },
+  toggle: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '100%', justifyContent: 'center', backgroundColor:'#fffeF9', borderRadius:14 },
   action: { flexShrink: 1, fontWeight: '600', color: teal },
   turn: { gap: 10 },
   question: { maxWidth: '90%', alignSelf: 'flex-end', backgroundColor: '#eee8f5', padding: 15, borderRadius: 16 },
