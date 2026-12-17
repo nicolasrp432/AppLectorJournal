@@ -65,7 +65,7 @@ export function Collection({onBack}:{onBack:()=>void}){
       return;
     }
     const current=useProfileStore.getState().profile;
-    if(!current||current.id!==profile?.id||current.id!==owner||owner!==useTrail.getState().owner){setMessage('Espera a que termine de cargar tu cuenta.');return;}
+    if(!current||current.id!==profile?.id||current.id!==owner||useRewardsStore.getState().owner!==owner||owner!==useTrail.getState().owner){setMessage('Espera a que termine de cargar tu cuenta.');return;}
     const have=useRewardsStore.getState().isOwned(item.id);
     if(threshold&&!have){
       buy(item.id,0,item.type,item.value,item.mascot);
@@ -84,7 +84,7 @@ export function Collection({onBack}:{onBack:()=>void}){
         setMessage(spaced?'Espaciado habitual.':'Espaciado amplio en el lector.');
       }else if(!have){
         await useProfileStore.getState().addXP(-item.cost);
-        if(useProfileStore.getState().profile?.id!==current.id) return;
+        if(useProfileStore.getState().profile?.id!==current.id||useRewardsStore.getState().owner!==current.id) return;
         buy(item.id,item.cost,item.type,item.value,item.mascot);
         setMessage(item.title+(item.consumable?' en tu inventario.':' en uso.'));
       }else if(!item.consumable){

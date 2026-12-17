@@ -29,10 +29,11 @@ export const papers:Record<string,string>={
 const lookup=(id?:string)=>REWARDS.find(r=>r.id===id);
 
 export function useAppearance(){
-  const guest = useTrail(s=>!s.owner||s.owner==='guest');
+  const owner = useTrail(s=>s.owner);
+  const guest = !owner || owner==='guest';
   const account = useRewardsStore(s=>s.equipped);
   const local = useGuestLook(s=>s.look);
-  const profileAvatar = useProfileStore(s=>s.profile?.avatar);
+  const profileAvatar = useProfileStore(s=>s.profile?.id===owner ? s.profile?.avatar : undefined);
   const look = guest ? local : account;
   const accent = palette[look.theme] ?? palette['theme-green'];
   const avatar = (!guest && profileAvatar) || lookup(look.avatar)?.mascot || 'focus';

@@ -39,7 +39,7 @@ export const usePrefsStore = create<PrefsState>()(
         const updated = { ...get().prefs, ...patch, updated_at: new Date().toISOString() };
         set({ prefs: updated });
         const { data: session } = await supabase.auth.getSession();
-        if (session.session) {
+        if (session.session && updated.user_id === session.session.user.id) {
           await enqueueMutation({
             table: 'user_prefs',
             type: 'upsert',

@@ -38,11 +38,14 @@ function lookup(table: Record<string, string>, key: unknown) {
 export function parseTutorPayload(value: unknown) {
   if (!value || typeof value !== 'object') return null;
   const { messages, context } = value as { messages?: unknown; context?: { exerciseId?: unknown; step?: unknown } };
-  if (!Array.isArray(messages) || messages.length > 7 || messages.length % 2 !== 1) return null;
+  // La app clásica envía el chat entero y no incluye step. Limitar también
+  // ese cliente a tres turnos y la pregunta actual antes de llamar al modelo.
+  const legacy = context?.step === undefined;
+  if (!Array.isArray(messages) || messages.length % 2 !== 1 || (!legacy && messages.length > 7)) return null;
   const contents = [];
-  for (const [i, message] of messages.entries()) {
+  for (const [i, message] of messages.slice(-7).entries()) {
     const user = i % 2 === 0;
-    const maxLength = user ? (i === 0 && !context?.step ? 800 : 600) : 1200;
+    const maxLength = user ? (legacy ? 800 : 600) : 1200;
     if (message?.role !== (user ? 'user' : 'assistant') ||
         typeof message.text !== 'string' || !message.text.trim() || message.text.length > maxLength) return null;
     contents.push({ role: user ? 'user' : 'model', parts: [{ text: message.text.trim() }] });

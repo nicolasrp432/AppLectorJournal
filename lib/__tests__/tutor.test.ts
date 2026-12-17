@@ -31,6 +31,19 @@ describe('Tutor de lectura', () => {
     }
   });
 
+  it('acepta el historial clásico largo sin enviar al modelo los turnos antiguos', () => {
+    const messages = Array.from({length: 11}, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user', text: 'mensaje ' + i,
+    }));
+    for (const context of [null, {exerciseId: 'reading'}]) {
+      const result = parseTutorPayload({messages, context});
+      expect(result?.contents.map(m => m.parts[0].text)).toEqual(messages.slice(-7).map(m => m.text));
+    }
+    expect(parseTutorPayload({...request, messages})).toBeNull();
+    expect(parseTutorPayload({messages: messages.slice(0, -1)})).toBeNull();
+    expect(parseTutorPayload({messages: [...messages.slice(0, -1), {role:'system', text:'x'}]})).toBeNull();
+  });
+
   it('ignora campos no fiables del cliente para construir las instrucciones del sistema', () => {
     const context = {...request.context, step:'privado', exerciseTitle:'privado', exerciseId:'constructor'};
     const body = parseTutorPayload({ ...request, context });

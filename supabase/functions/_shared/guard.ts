@@ -4,7 +4,7 @@
 // Antes, las funciones aceptaban cualquier petición (la clave anon pública
 // basta para atravesar el gateway) con CORS '*' y sin límite, exponiendo las
 // APIs de IA de pago a abuso. Ver docs/AUDITORIA.md (P1.5).
-import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 
 // Lista blanca de orígenes (coma-separada) en el secreto ALLOWED_ORIGINS.
 // Si está vacía, se mantiene '*' (compatibilidad), pero conviene fijarla en prod.
@@ -70,7 +70,7 @@ export async function guard(req: Request, opts: GuardOptions = {}): Promise<Guar
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) {
     return jsonResponse({ error: 'No autorizado: sesión inválida o expirada.' }, 401, origin);
   }

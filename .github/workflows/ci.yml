@@ -31,3 +31,6 @@ jobs:
 
       - name: Test
         run: npm test -- --ci
+
+      - name: Supabase client and tutor contracts
+        run: node --test scripts/*.test.cjs

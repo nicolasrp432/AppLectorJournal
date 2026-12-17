@@ -14,11 +14,11 @@ serve(async (req) => {
 
     const limit = 32768;
     if (Number(req.headers.get('Content-Length')) > limit) return fail(413, 'Consulta demasiado larga.');
-    const raw = await req.text();
-    if (raw.length > limit) return fail(413, 'Consulta demasiado larga.');
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > limit) return fail(413, 'Consulta demasiado larga.');
     let body;
     try {
-      body = parseTutorPayload(JSON.parse(raw));
+      body = parseTutorPayload(JSON.parse(new TextDecoder().decode(bytes)));
     } catch {
       return fail(400, 'Formato inválido.');
     }

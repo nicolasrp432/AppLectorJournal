@@ -56,6 +56,46 @@ export default function RootLayout() {
   // Último usuario sincronizado: un cambio de cuenta fuerza re-sync completo.
   const lastSyncedUserId = useRef<string | null>(null);
 
+  const syncUser = React.useCallback((userId: string, opts: { force?: boolean } = {}) => {
+    // Si cambió el usuario respecto a la última sync, forzamos todo.
+    const force = opts.force || lastSyncedUserId.current !== userId;
+    lastSyncedUserId.current = userId;
+
+    // Diferimos el trabajo de red para no competir con el primer render ni con la
+    // animación de navegación. La UI ya está hidratada desde AsyncStorage.
+    runInBackground(async () => {
+      if (useTrail.getState().owner !== userId) return;
+      // Reintenta cualquier escritura que quedara pendiente (modo offline-first).
+      flushMutations();
+
+      // Vincula las compras a este usuario y relee el entitlement desde el
+      // servidor. Sin `identify()` RevenueCat usa un id anónimo por instalación,
+      // así que la suscripción no sobrevivía a un reinstall ni llegaba a un
+      // segundo dispositivo.
+      useSubscriptionStore.getState().initialize().catch(() => {});
+
+      // Cada dataset se revalida sólo si su TTL expiró. Las claves van namespaced
+      // por usuario para que un cambio de cuenta nunca sirva datos de otra.
+      await Promise.all([
+        swr(`profile:${userId}`,    TTL.USER_DATA, () => fetchProfile(),         { force }),
+        swr(`progress:${userId}`,   TTL.USER_DATA, () => fetchAll(userId),        { force }),
+        swr(`prefs:${userId}`,      TTL.USER_DATA, () => fetchPrefs(userId),      { force }),
+        swr(`nodes:${userId}`,      TTL.SLOW,      () => fetchCompleted(userId),  { force }),
+        swr(`achievements:${userId}`, TTL.SLOW,    () => fetchUnlocked(userId),   { force }),
+        swr(`library:${userId}`,    TTL.USER_DATA, () => fetchLibrary(userId),    { force }),
+        swr(`rewards:${userId}`,    TTL.SLOW,      () => fetchOwned(userId),      { force }),
+        swr(`sessions:${userId}`,   TTL.USER_DATA, () => fetchRecent(userId),     { force }),
+      ]);
+
+      if (useTrail.getState().owner !== userId) return;
+      // Schedule daily reminder using user's saved notification time
+      const prefs = usePrefsStore.getState().prefs;
+      if (prefs.notifications_enabled) {
+        scheduleDailyReminder(prefs.notifications_time).catch(() => {});
+      }
+    });
+  }, [fetchProfile, fetchAll, fetchPrefs, fetchCompleted, fetchUnlocked, fetchLibrary, fetchOwned, fetchRecent]);
+
   useEffect(() => {
     if (!fontsLoaded && Platform.OS !== 'web') return;
     SplashScreen.hideAsync().catch(() => {});
@@ -66,7 +106,10 @@ export default function RootLayout() {
     // sigue fresca (stale-while-revalidate), evitando re-leer Supabase cada vez.
     let live = true;
     let receivedAuthEvent = false;
-    const open = useTrail.getState().open;
+    const open = (id: string) => {
+      useRewardsStore.getState().setOwner(id === 'guest' ? null : id);
+      return useTrail.getState().open(id);
+    };
     supabase.auth.getSession().then(({ data }) => {
       if (!live || receivedAuthEvent) return;
       void open(data.session?.user.id ?? 'guest');
@@ -97,45 +140,7 @@ export default function RootLayout() {
     });
 
     return () => { live = false; subscription.unsubscribe(); };
-  }, [fontsLoaded]);
-
-  async function syncUser(userId: string, opts: { force?: boolean } = {}) {
-    // Si cambió el usuario respecto a la última sync, forzamos todo.
-    const force = opts.force || lastSyncedUserId.current !== userId;
-    lastSyncedUserId.current = userId;
-
-    // Diferimos el trabajo de red para no competir con el primer render ni con la
-    // animación de navegación. La UI ya está hidratada desde AsyncStorage.
-    runInBackground(async () => {
-      // Reintenta cualquier escritura que quedara pendiente (modo offline-first).
-      flushMutations();
-
-      // Vincula las compras a este usuario y relee el entitlement desde el
-      // servidor. Sin `identify()` RevenueCat usa un id anónimo por instalación,
-      // así que la suscripción no sobrevivía a un reinstall ni llegaba a un
-      // segundo dispositivo.
-      useSubscriptionStore.getState().initialize().catch(() => {});
-
-      // Cada dataset se revalida sólo si su TTL expiró. Las claves van namespaced
-      // por usuario para que un cambio de cuenta nunca sirva datos de otra.
-      await Promise.all([
-        swr(`profile:${userId}`,    TTL.USER_DATA, () => fetchProfile(),         { force }),
-        swr(`progress:${userId}`,   TTL.USER_DATA, () => fetchAll(userId),        { force }),
-        swr(`prefs:${userId}`,      TTL.USER_DATA, () => fetchPrefs(userId),      { force }),
-        swr(`nodes:${userId}`,      TTL.SLOW,      () => fetchCompleted(userId),  { force }),
-        swr(`achievements:${userId}`, TTL.SLOW,    () => fetchUnlocked(userId),   { force }),
-        swr(`library:${userId}`,    TTL.USER_DATA, () => fetchLibrary(userId),    { force }),
-        swr(`rewards:${userId}`,    TTL.SLOW,      () => fetchOwned(userId),      { force }),
-        swr(`sessions:${userId}`,   TTL.USER_DATA, () => fetchRecent(userId),     { force }),
-      ]);
-
-      // Schedule daily reminder using user's saved notification time
-      const prefs = usePrefsStore.getState().prefs;
-      if (prefs.notifications_enabled) {
-        scheduleDailyReminder(prefs.notifications_time).catch(() => {});
-      }
-    });
-  }
+  }, [fontsLoaded, syncUser]);
 
   // On web, @expo-google-fonts uses CSS @font-face which may never resolve
   // the JS promise — render immediately and let fonts swap in asynchronously.
