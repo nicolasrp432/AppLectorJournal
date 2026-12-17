@@ -1,3 +1,11 @@
+import { useTrail } from '../../store/useTrail';
+import { GuestProfile, ValleyProfile } from '../../components/quests/ReaderProfile';
+import { clearFreshness } from '../../lib/cache';
+import { useDailyMissionStore } from '../../store/useDailyMissionStore';
+import { useFlashcardStore } from '../../store/useFlashcardStore';
+import { useLociStore } from '../../store/useLociStore';
+import { useNotificationStore } from '../../store/useNotificationStore';
+import { useQuizCacheStore } from '../../store/useQuizCacheStore';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet, Switch,
@@ -60,6 +68,21 @@ function AchIcon({ icon, lib, size, color }: { icon: string; lib: IconLib; size:
 }
 
 export default function PerfilScreen() {
+  const owner=useTrail(s=>s.owner);
+  const ready=useTrail(s=>s.ready);
+  const profileId=useProfileStore(s=>s.profile?.id);
+  if (!ready || !owner) return <ActivityIndicator/>;
+  if (owner==='guest'||owner==='local') return <GuestProfile/>;
+  if (owner!==profileId) return <SafeAreaView style={{padding:24,gap:12}}>
+    <Text>Estamos preparando tu perfil.</Text>
+    <Pressable accessibilityRole="button" onPress={()=>void useProfileStore.getState().fetchProfile()}>
+      <Text style={{paddingVertical:16}}>Volver a cargar</Text>
+    </Pressable>
+  </SafeAreaView>;
+  return <AccountProfile key={owner}/>;
+}
+
+function AccountProfile() {
   const profile              = useProfileStore(s => s.profile);
   const updateProfile        = useProfileStore(s => s.updateProfile);
   const uploadAvatar         = useProfileStore(s => s.uploadAvatar);
@@ -239,43 +262,31 @@ export default function PerfilScreen() {
 
   const handleSignOut = () => {
     const performSignOut = async () => {
-      console.log('[Perfil] Starting signout sequence...');
       try {
-        // 1. Reset all Zustand stores to pristine defaults in memory instantly
-        console.log('[Perfil] Resetting Zustand stores...');
-        useProfileStore.getState().reset();
-        usePrefsStore.getState().reset();
-        useRewardsStore.getState().reset();
-        useAchievementsStore.getState().reset();
-        useLibraryStore.getState().reset();
-        useNodeStore.getState().reset();
-        useProgressStore.getState().reset();
-        useSessionStore.getState().reset();
-        useSubscriptionStore.getState().reset();
-        
-        // 2. Clear AsyncStorage to guarantee clean slate
-        console.log('[Perfil] Clearing local storage...');
-        try {
-          await AsyncStorage.clear();
-          console.log('[Perfil] AsyncStorage cleared successfully.');
-        } catch (e) {
-          console.warn('[Perfil] AsyncStorage clear failed:', e);
-        }
-        
-        // 3. Trigger supabase.auth.signOut() asynchronously
-        console.log('[Perfil] Triggering Supabase auth signout...');
-        supabase.auth.signOut().then(() => {
-          console.log('[Perfil] Supabase signout completed successfully.');
-        }).catch(e => {
-          console.warn('[Perfil] Background Supabase signout failed/ignored:', e);
-        });
-      } catch (err) {
-        console.error('[Perfil] Error during signout execution:', err);
-      } finally {
-        // 4. Redirect immediately to welcome screen (always run as fallback)
-        console.log('[Perfil] Redirecting to welcome onboarding screen.');
-        router.replace('/(auth)/welcome');
+        const {error}=await supabase.auth.signOut({scope:'local'});
+        if (error) throw error;
+      } catch {
+        const warning='No se pudo cerrar la sesión. Revisa tu conexión y vuelve a intentarlo.';
+        if (Platform.OS==='web') window.alert(warning);
+        else Alert.alert('Sesión activa',warning);
+        return;
       }
+      // Las partidas por usuario y los textos de invitado sobreviven al cierre.
+      useProfileStore.getState().reset();
+      usePrefsStore.getState().reset();
+      useRewardsStore.getState().reset();
+      useAchievementsStore.getState().reset();
+      useLibraryStore.getState().reset();
+      useNodeStore.getState().reset();
+      useProgressStore.getState().reset();
+      useSessionStore.getState().reset();
+      useFlashcardStore.getState().reset();
+      useLociStore.getState().reset();
+      useDailyMissionStore.getState().reset();
+      useNotificationStore.getState().reset();
+      useQuizCacheStore.getState().reset();
+      await clearFreshness();
+      router.replace('/(auth)/welcome');
     };
 
     if (Platform.OS === 'web') {
@@ -471,6 +482,8 @@ export default function PerfilScreen() {
             );
           })}
         </ScrollView>
+
+        <ValleyProfile/>
 
         {/* ── Liga Competitiva Semanal ────────────────────────────────────── */}
         {/* La maqueta anterior (rivales inventados, temporizador fijo "3d 12h" y
@@ -1140,16 +1153,16 @@ export default function PerfilScreen() {
               </View>
               <View style={{ gap: 12 }}>
                 <Text style={styles.aboutText}>
-                  LectorApp es una plataforma interactiva diseñada en base a rigurosas investigaciones sobre neurociencia cognitiva y técnicas avanzadas de lectura veloz.
+                  En LectorApp lees historias breves, recuperas ideas de memoria y las usas para resolver casos nuevos.
                 </Text>
                 <Text style={styles.aboutText}>
-                  Mediante ejercicios adaptativos y gamificados como Schulte, Loci y Word Span, entrenamos tu percepción visual y memoria de trabajo para aumentar exponencialmente tu velocidad de lectura y nivel de comprensión.
+                  En Progreso puedes distinguir qué recuerdas de qué acertaste. La velocidad se mide por separado.
                 </Text>
                 <Text style={[styles.aboutText, { fontFamily: FONTS.headingSemi }]}>
                   Versión: v1.0.0 (Beta)
                 </Text>
                 <Text style={styles.aboutText}>
-                  Desarrollado para optimizar el rendimiento humano. Sincronización en la nube mediante Supabase habilitada.
+                  Puedes activar la sincronización de misiones en tu perfil. Los borradores se conservan en este dispositivo.
                 </Text>
 
                 <Pressable

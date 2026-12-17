@@ -1,3 +1,4 @@
+import { reasons } from './expedition';
 import { QUESTS } from '../constants/quests';
 
 export const DAY = 86_400_000;
@@ -5,7 +6,7 @@ export type Step = 'read' | 'recall' | 'compare' | 'apply' | 'explain';
 export type Mode = 'new' | 'review' | 'practice';
 export type Draft = {
   id: string; step: Step; mode: Mode; answer: string; checks: number[];
-  order: number[]; selection?: number; choice?: number; sequence?: number[]; started: number; skipped?: boolean;
+  order: number[]; reason?: number; selection?: number; choice?: number; sequence?: number[]; started: number; skipped?: boolean;
 };
 export type Recall = { at: number; answer: string; checks: number[]; skipped: boolean };
 export type Entry = Recall & { applied?: boolean; choice?: number; sequence?: number[]; started: number; reviews: Recall[] };
@@ -21,6 +22,7 @@ export type Action =
   | { type: 'tile'; index: number }
   | { type: 'submitOrder' }
   | { type: 'select'; choice: number }
+  | { type: 'reason'; index:number }
   | { type: 'pick'; choice: number }
   | { type: 'finish'; now: number }
   | { type: 'discard' };
@@ -102,8 +104,14 @@ export function advance(state: Trail, action: Action): Trail {
         ? patch({step:'explain'}) : state;
     case 'select':
       return d.step === 'apply' && !d.sequence && d.order.includes(action.choice) ?
-        patch({selection:action.choice}) : state;
+        patch({selection:action.choice,reason:d.selection===action.choice?d.reason:undefined}) : state;
+    case 'reason': {
+      const reason=reasons[d.id];
+      return reason && d.step==='apply' && d.selection!==undefined &&
+        (action.index===-1 || reason.options[action.index]) ? patch({reason:action.index}) : state;
+    }
     case 'pick':
+      if (reasons[d.id] && (d.reason===undefined||action.choice!==d.selection)) return state;
       return d.step === 'apply' && !d.sequence && d.order.includes(action.choice) ?
         patch({step:'explain', choice:action.choice}) : state;
     case 'finish': {

@@ -1,3 +1,4 @@
+import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QUESTS } from '../../constants/quests';
 import { Dictation } from '../ui/Dictation';
 import { useAppearance } from './useAppearance';
-import { Button, Link, Reveal, font, serif, sub, u, useReduced } from './ui';
+import { Button, Link, Reveal, font, sub, u, useReduced } from './ui';
 import { art } from './Valley';
 
 const key = 'lectorapp:guest-library:v1';
@@ -95,7 +96,7 @@ export function GuestLibrary(){
           </View>
           <View style={{flex:1,gap:14}}>
             {active?<React.Fragment>
-              <Text selectable style={{fontFamily:serif,fontSize:large?24:20,lineHeight:large?37:32,color:'#122F29'}}>{active.story}</Text>
+              <StoryReader key={active.id} text={active.story} size={large?24:20}/>
               <Button label="Volver a Biblioteca" icon="arrow-back" run={back} disabled={busy}/>
               {mine&&(confirm?<View style={u.card}>
                 <Text style={u.body}>¿Eliminar este texto del dispositivo? Esta acción es permanente.</Text>

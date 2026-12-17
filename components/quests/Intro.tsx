@@ -9,7 +9,7 @@ import { Button, Link, Meter, Reveal, ink, serif, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 
 const tour=[
-  {name:'calm',title:'Lee a tu ritmo.',text:'En Hoy encontrarás una misión breve. Elige la sugerida o abre la ruta para cambiar de historia.',example:'«Llovía cuando Ana abrió el paraguas».',icon:'book-outline'},
+  {name:'calm',title:'Lee a tu ritmo.',text:'En Ruta encontrarás una misión breve. Elige la sugerida o abre la ruta para cambiar de historia.',example:'«Llovía cuando Ana abrió el paraguas».',icon:'book-outline'},
   {name:'memo',title:'Cuéntalo a tu manera.',text:'El relato se oculta. Puedes dictar o escribir lo que recuerdas. El tutor te orienta si te atascas.',example:'Ana se protegió de la lluvia.',icon:'mic-outline'},
   {name:'swift',title:'Prueba tu idea.',text:'Resuelve un caso nuevo y revisa las pistas. En Progreso verás tus días de práctica. Mañana podrás volver a recordar la historia.',example:'Empieza a llover. ¿Qué llevarías al salir?',icon:'layers-outline'},
 ] as const;
@@ -52,7 +52,7 @@ export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
                 <Text style={{fontFamily:serif,fontSize:21,color:ink,flex:1,lineHeight:28}}>{page.example}</Text>
               </View>
             </Reveal>
-            <Button label={step===2?'Ir a Hoy':'Siguiente'} run={()=>step===2?done():go(step+1)}/>
+            <Button label={step===2?'Ir a la ruta':'Siguiente'} run={()=>step===2?done():go(step+1)}/>
             {(step>0||welcome)&&<Link label="Atrás" icon="arrow-back" run={()=>go(step-1)}/>}
           </>}
         </View>

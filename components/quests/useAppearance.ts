@@ -18,6 +18,7 @@ export const useGuestLook = create<Guest>()(persist((set)=>({
 // Las muestras del catálogo se conservan. Los controles usan variantes oscuras
 // para mantener el texto blanco legible, incluso en los temas ámbar y menta.
 export const palette:Record<string,string>={
+  'theme-lagoon':'#14736B','theme-berry':'#9B3744','theme-indigo':'#434780',
   'theme-green':'#123E34', 'theme-blue':'#234E80', 'theme-amber':'#75480E',
   'theme-sunset':'#923F1F', 'theme-violet':'#543588', 'theme-rose':'#8F325B',
   'theme-mint':'#135F56', 'theme-night':'#111827',

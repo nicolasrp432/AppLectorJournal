@@ -2,6 +2,9 @@ import React, { useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useTrail } from '../../store/useTrail';
+import { summary } from '../../lib/trail';
+import { expeditionXP, milestones } from '../../lib/expedition';
 import { REWARDS } from '../../constants/rewards';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useRewardsStore } from '../../store/useRewardsStore';
@@ -39,7 +42,10 @@ export function Collection({onBack}:{onBack:()=>void}){
   const [busy,setBusy]=useState(false);
   const processing=useRef(false);
   const profile=useProfileStore(s=>s.profile);
-  const xp=profile?.xp??0;
+  const owner=useTrail(s=>s.owner);
+  const points=useTrail(s=>expeditionXP(summary(s.trail)));
+  const xp=profile?.id===owner?profile.xp:0;
+  const earned=(id:string)=>!guest&&profile?.id===owner&&owned.includes(id);
   const {owned,equip,buy}=useRewardsStore();
   const spaced=usePrefsStore(s=>s.prefs.dyslexia_font);
   const update=usePrefsStore(s=>s.update);
@@ -51,14 +57,21 @@ export function Collection({onBack}:{onBack:()=>void}){
   const apply=async(item:RewardItem,approved=false)=>{
     if(processing.current) return;
     setMessage('');
+    const threshold=milestones[item.id];
+    if(threshold && points<threshold && !earned(item.id)) return;
     if(guest){
       setLook(item);
       setMessage(item.title+' en uso en este dispositivo.');
       return;
     }
     const current=useProfileStore.getState().profile;
-    if(!current||current.id!==profile?.id){setMessage('Espera a que termine de cargar tu cuenta.');return;}
+    if(!current||current.id!==profile?.id||current.id!==owner||owner!==useTrail.getState().owner){setMessage('Espera a que termine de cargar tu cuenta.');return;}
     const have=useRewardsStore.getState().isOwned(item.id);
+    if(threshold&&!have){
+      buy(item.id,0,item.type,item.value,item.mascot);
+      setMessage(item.title+' en uso. Conservas tus XP del valle.');
+      return;
+    }
     if(!have){
       if(item.locked||item.type==='pack') return;
       if(current.xp<item.cost){setMessage('Te faltan '+(item.cost-current.xp)+' XP.');return;}
@@ -90,12 +103,13 @@ export function Collection({onBack}:{onBack:()=>void}){
         <Pressable accessibilityRole="button" onPress={onBack} style={s.back}>
           <Ionicons name="arrow-back" size={20} color={accent}/><Text style={[s.action,{color:accent}]}>Volver</Text>
         </Pressable>
-        <Text style={s.label}>{guest?'Invitado':xp+' XP'}</Text>
+        <Text style={s.label}>{points} XP del valle</Text>
       </View>
       <View style={{flexDirection:wide?'row':'column',gap:wide?44:18}}>
         <View style={{width:wide?'32%':'100%',gap:14}}>
           <Text style={s.title}>{guest?'A tu manera':'Tu colección'}</Text>
-          <Text style={s.muted}>{guest?'Prueba los colores y las figuras. La selección de invitado se guarda en este dispositivo, separada de tu cuenta.':'Personaliza la app con tus XP de la ruta clásica. Las estrellas de las misiones se conservan.'}</Text>
+          <Text style={s.muted}>Las misiones desbloquean Laguna, Cereza e Índigo. Tus XP del valle se conservan al aplicar un color.</Text>
+          <Text style={s.muted}>{guest?'Puedes probar los demás estilos en este dispositivo.':('Saldo para otras compras · '+xp+' XP de la ruta clásica.')}</Text>
           <View style={[s.preview,{backgroundColor:tint}]}>
             <Guide name={avatar} key={avatar} size={62} interactive/>
             <View style={{flex:1,gap:4}}>
@@ -119,11 +133,12 @@ export function Collection({onBack}:{onBack:()=>void}){
           {!!message&&<Text accessibilityLiveRegion="polite" style={[s.muted,{color:accent}]}>{message}</Text>}
           <View style={s.grid}>
             {options.map(r=>{
-              const have=guest||owned.includes(r.id);
+              const threshold=milestones[r.id];
+              const have=earned(r.id)||(threshold?points>=threshold:guest);
               const applied=active(r);
-              const unavailable=(r.locked&&!have)||(r.type==='pack'&&r.id!=='pkg-dyslexia');
+              const unavailable=(!!threshold&&!have)||(r.locked&&!have)||(r.type==='pack'&&r.id!=='pkg-dyslexia');
               const disabled=busy||unavailable||(have&&r.consumable)||(applied&&r.id!=='pkg-dyslexia');
-              const label=unavailable?(r.requires??(have?'En colección':'No disponible')):applied?
+              const label=threshold&&!have?(threshold-points)+' XP más':unavailable?(r.requires??(have?'En colección':'No disponible')):applied?
                 (r.id==='pkg-dyslexia'?'Desactivar':'En uso'):have?(r.consumable?'En inventario':'Aplicar'):r.cost+' XP';
               const selected=confirm?.id===r.id;
               return <View key={r.id} style={[s.card,{width:wide?'31%':width>=560?'31%':'48%'},applied&&{borderColor:accent,backgroundColor:tint}]}>

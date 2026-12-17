@@ -8,6 +8,7 @@ import { labs } from '../../lib/labs';
 import { games } from '../../lib/warmups';
 import { AIChatbot } from '../ui/AIChatbot';
 import { Guide } from './Guide';
+import { ExerciseDemo } from './ExerciseDemo';
 import { ClassicWarmup } from './ClassicWarmup';
 import { Lab } from './Lab';
 import { Tutor } from './Tutor';
@@ -38,7 +39,7 @@ export function Practice({initial,onClose}:{initial?:string;onClose:()=>void}){
     <SafeAreaView style={{flex:1,backgroundColor:paper}}>
       <KeyboardAvoidingView style={{flex:1,display:tutor?'none':'flex'}} behavior={Platform.OS==='ios'?'padding':undefined}>
         <View style={[u.between,{paddingHorizontal:16,paddingVertical:8,alignSelf:'center',maxWidth:1140,width:'100%'}]}>
-          <Link icon="arrow-back" label={initial?'Volver al valle':id?'Ejercicios':'Hoy'} run={goBack}/>
+          <Link icon="arrow-back" label={initial?'Volver al valle':id?'Ejercicios':'Ruta'} run={goBack}/>
           {id?<Link icon="chatbubble-ellipses-outline" label="Tutor" run={()=>chat(true)}/>:
             <Text style={u.note}>Sin puntuación</Text>}
         </View>
@@ -48,6 +49,7 @@ export function Practice({initial,onClose}:{initial?:string;onClose:()=>void}){
             <Text style={[u.h1,{flex:1}]}>{classics[id]}</Text>
             <Guide name={EXERCISES[id].mascot} size={65} interactive/>
           </View>
+          <ExerciseDemo id={id}/>
           <ClassicWarmup id={id} defaultOpen/>
           <Link label="Elegir otro ejercicio" run={goBack} icon="grid-outline"/>
         </ScrollView>:

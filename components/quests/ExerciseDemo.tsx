@@ -1,5 +1,7 @@
+import { HintDiagram } from './HintDiagram';
+import { videos, whyPractice } from '../../constants/explainers';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ink, paper, Reveal, serif, teal, useReduced, type Icon } from './ui';
 
@@ -123,13 +125,22 @@ function Example({id}:{id:string}) {
       style={({pressed})=>[s.action,pressed&&{opacity:.6}]}>
       <Ionicons name={glyph} color={teal} size={18}/><Text style={s.label}>{label}</Text>
     </Pressable>;
-  if (!shown) return action('play-circle-outline','Ver ejemplo',begin);
+  const video=videos[id];
+  const [failed,setFailed]=useState(false);
+  if (!shown) return <View style={s.row}>
+    {action('play-circle-outline','Ver ejemplo y por qué funciona',begin)}
+    {video&&video.url.startsWith('https://')&&action('videocam-outline','Ver vídeo',()=>{
+      Linking.openURL(video.url).catch(()=>setFailed(true));
+    })}
+    {video&&failed&&<Text style={s.caption}>{video.transcript}</Text>}
+  </View>;
   return <View style={s.panel}>
     <View style={s.row}>
       <Text style={s.label}>Ejemplo · {step+1} de 3</Text>
       {action('close-outline','Cerrar',()=>{play(false);show(false);})}
     </View>
     <View style={s.stage}>
+      <HintDiagram id={id} step={step} reduced={reduced}/>
       {id==='focus_circle' ? <Circle step={step} reduced={reduced}/> :
         id==='schulte' ? <View style={s.grid}>
           {[4,1,7,3,6,9,8,2,5].map(n=><View key={n} style={[s.cell,n<=step&&s.done,n===step+1&&s.active]}>
@@ -142,6 +153,11 @@ function Example({id}:{id:string}) {
         </Reveal>}
     </View>
     <Text accessibilityLiveRegion="polite" style={s.caption}>{caption}</Text>
+    {step===2&&<Reveal reduced={reduced} style={{gap:6,padding:12,borderRadius:12,backgroundColor:'#F7EBCF'}}>
+      <Text style={s.label}>¿Por qué practicarlo?</Text>
+      <Text accessibilityLiveRegion="polite" style={s.caption}>{whyPractice[id]}</Text>
+    </Reveal>}
+    {video&&<Text selectable style={s.caption}>{video.transcript}</Text>}
     <View style={s.row}>
       {step>0 && action('arrow-back','Atrás',()=>move(step-1))}
       {running && action('pause','Pausa',()=>play(false))}
@@ -154,8 +170,8 @@ const s=StyleSheet.create({
   panel:{backgroundColor:paper,borderRadius:18,paddingHorizontal:14,paddingVertical:4,gap:9,
     borderWidth:1,borderColor:'#DBE0D4',width:'100%'},
   row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:5},
-  action:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5},
-  label:{fontSize:14,color:teal,fontWeight:'600'},
+  action:{flexShrink:1,minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5},
+  label:{flexShrink:1,fontSize:14,color:teal,fontWeight:'600'},
   stage:{backgroundColor:'#E7EEE5',borderRadius:13,minHeight:92,padding:9,alignItems:'center',justifyContent:'center'},
   circle:{width:76,height:76,borderRadius:38,backgroundColor:teal,alignItems:'center',justifyContent:'center'},
   dot:{width:11,height:11,borderRadius:6,backgroundColor:'white'},

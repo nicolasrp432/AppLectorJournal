@@ -25,9 +25,31 @@ LectorApp tiene identidad propia. Siete figuras geométricas acompañan la prác
 
 Las fichas se pueden retirar y volver a colocar antes de confirmar. Las misiones con fichas ofrecen un caso de elección diferente en práctica libre. Los relatos y casos son originales. Las citas proceden de cada relato.
 
+## Continuidad con la aplicación original
+
+La barra conserva el orden e iconos de Ruta, Progreso, Libros, Tienda y Perfil. En móvil está abajo y en escritorio arriba. Desde Ruta, la cuenta mantiene acceso a los ejercicios clásicos con su dificultad adaptativa. El perfil de invitado solo muestra la partida local.
+
+Las misiones y la biblioteca de invitado permiten lectura libre, páginas, guía, bloques de tres y palabra fija. El usuario elige el ritmo. Abrir el tutor pausa la reproducción. El lector de libros de la cuenta conserva sus modos originales. Probar textos largos, cambios de orientación y regreso desde segundo plano con personas reales.
+
+| Tramo | Cambio en la tarea | Qué comprobar |
+| --- | --- | --- |
+| 1 y 2 | Una consigna antes de leer orienta la atención. | El lector puede decir qué buscaba. |
+| 3 y 4 | Desaparece la consigna inicial. | Decide qué comparar por sí mismo. |
+| 5 a 7 | Elige una respuesta y la regla que la justifica. Se admite «Aún no lo sé». | La corrección distingue decisión y argumento. Solo la decisión cuenta en la métrica histórica de aplicación. |
+
+### Premios
+
+El valle concede 50 XP por primera misión y 25 por cada repaso programado. Cuenta la participación, incluso si hubo errores. Una práctica libre o un intento duplicado no otorgan puntos adicionales. El cálculo usa los registros consolidados y no envía incrementos al perfil. Con 50, 200 y 400 XP se pueden aplicar Laguna, Cereza e Índigo en Tienda. El máximo de la expedición es 700 XP. El saldo canjeable de la ruta clásica sigue financiando los artículos originales. Estos umbrales son hipótesis para el piloto. Observar si aumentan los repasos y si la distinción entre progreso y saldo se entiende.
+
+### Vídeos de LectorLab
+
+Las 16 actividades ofrecen un ejemplo reproducible con una explicación final. Para añadir un vídeo, completar `videos` en `constants/explainers.ts` con el identificador de la actividad, la URL HTTPS publicada en `url` y la transcripción en `transcript`. El enlace abre el vídeo externo y la transcripción acompaña al ejemplo. No se muestra un botón vacío. Antes de publicar, añadir subtítulos y comprobar el retorno al ejercicio en iOS, Android y web.
+
+Grabar un ejemplo distinto del evaluado. Mostrar primero la decisión, después la pista y cerrar con una pregunta para que el lector pruebe la estrategia. Evitar promesas de velocidad o resultados sin validar.
+
 ## Cambios a partir de la revisión visual
 
-- **Primer día.** Ofrecer una visita breve que se pueda saltar y repetir. Mantener una acción principal en Hoy y dar acceso directo a Biblioteca y Progreso. Reservar la personalización para el avatar y la tienda.
+- **Primer día.** Ofrecer una visita breve que se pueda saltar y repetir. Mantener una acción principal en Ruta y dar acceso directo a Progreso, Libros, Tienda y Perfil. Reservar la personalización para el avatar y la tienda.
 - **Interacción.** Incluir ejemplos animados para las siete misiones y nueve ejercicios clásicos, con pausa y movimiento reducido. Revisar si la persona puede resolver un ejemplo distinto tras ver la explicación.
 - **Voz.** Permitir dictar respuestas, preguntas, textos y contenido para tarjetas de estudio. En navegadores compatibles, explicar la posible intervención del proveedor de voz y permitir corregir antes de insertar. Para iOS y Android nativos se usa el dictado del teclado. Probar permiso denegado, ruido, interrupción y corrección de nombres sin perder el borrador.
 - **Ayuda.** Ofrecer una estrategia local en el ejercicio y abrir el tutor de IA con sesión iniciada. Enviar solo la pregunta voluntaria y el contexto didáctico mínimo. Probar la función de Supabase en un entorno de ensayo con sesión real, límites de uso, desconexión y preguntas que intentan obtener la solución. El temporizador clásico sigue corriendo durante la consulta.
@@ -36,7 +58,7 @@ Las fichas se pueden retirar y volver a colocar antes de confirmar. Las misiones
 
 ## Práctica libre y personajes
 
-En Hoy, «Practicar ejercicios» abre 16 ensayos sin XP, estrellas ni racha. Repetir una misión del valle sí suma actividad al calendario. Cada figura reacciona al momento del ejercicio y admite un saludo en las pantallas donde tiene sentido. La preferencia de movimiento reducido desactiva esos gestos.
+En Ruta, «Practicar ejercicios» abre 16 ensayos sin XP, estrellas ni racha. Repetir una misión del valle sí suma actividad al calendario. Cada figura reacciona al momento del ejercicio y admite un saludo en las pantallas donde tiene sentido. La preferencia de movimiento reducido desactiva esos gestos.
 
 | Reto de transferencia | Decisión observable |
 | --- | --- |
@@ -64,7 +86,7 @@ Abrir [el piloto privado](https://app-lector-journal-git-codex-lect-4692a2-nicol
 La aplicación usa `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La segunda admite la clave publicable actual o la clave anon anterior. No usar secretos administrativos en la exportación de Expo. La vista previa se configura en Vercel para la rama correspondiente. Dar una configuración propia a la rama no crea una base nueva.
 
 - Ejecutar `node --test scripts/public-supabase.test.cjs` para comprobar los controles de exportación. La exportación web verifica que la configuración pública llegue al JavaScript y se detiene si encuentra una clave privada moderna en los archivos de texto.
-- Con Node 20.6 o posterior y un archivo local de variables públicas, ejecutar `node --env-file=.env scripts/check-supabase.cjs`. Comprueba Auth, JWKS, la denegación de lectura anónima en la tabla de misiones y la respuesta a OPTIONS del tutor. No lee filas ni invoca al modelo. Una migración pendiente devuelve un estado de salida distinto de cero. Estas señales no verifican la experiencia autenticada.
+- Con Node 20.6 o posterior y un archivo local de variables públicas, ejecutar `node --env-file=.env scripts/check-supabase.cjs`. Comprueba Auth, JWKS, la denegación de lectura anónima en la tabla de misiones y las respuestas del tutor a OPTIONS y a un POST vacío sin sesión (se espera 401). No lee filas ni invoca al modelo. Una migración pendiente devuelve un estado de salida distinto de cero. Estas señales no verifican la experiencia autenticada.
 
 ## Activación en un entorno de prueba
 

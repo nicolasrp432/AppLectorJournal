@@ -1,3 +1,5 @@
+import { challenge, reasons, xpFor, expeditionXP } from '../../lib/expedition';
+import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +9,7 @@ import { QUESTS } from '../../constants/quests';
 import { useTrail } from '../../store/useTrail';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import { dueAt, solved, summary, type Draft } from '../../lib/trail';
-import { Button, Link, Meter, Reveal, font, ink, serif, u } from './ui';
+import { Button, Link, Meter, Reveal, font, ink, u } from './ui';
 import { Guide } from './Guide';
 import { Practice } from './Practice';
 import { Tutor } from './Tutor';
@@ -45,6 +47,8 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   },[page,title]);
   if(!d||!quest) return null;
   if (extra) return <Practice initial={d.id} onClose={onClose}/>;
+  const stage=challenge(d.id);
+  const reason=reasons[d.id];
   const record=trail.records[d.id];
   const steps=review?['recall','compare']:['read','recall','compare','apply','explain'];
   const n=finished?steps.length:steps.indexOf(d.step)+1;
@@ -66,7 +70,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
     step==='explain'&&correct?'joy':step==='apply'&&d.id==='maleta'?'boss':'focus';
   return <Modal visible animationType={reduced?"none":"fade"} presentationStyle="fullScreen" onRequestClose={close}>
     <SafeAreaView style={{flex:1,backgroundColor:paper}}>
-      {tutor?<Tutor quest={quest} step={step??d.step} guest={guest} onClose={()=>setTutor(false)}/>:<KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+      {tutor&&<Tutor quest={quest} step={step??d.step} guest={guest} onClose={()=>setTutor(false)}/>}<KeyboardAvoidingView style={{flex:1,display:tutor?'none':'flex'}} behavior={Platform.OS==='ios'?'padding':undefined}>
         <View style={[u.row,{paddingHorizontal:16,width:'100%',maxWidth:960,alignSelf:'center',paddingTop:8,paddingBottom:6,gap:9}]}>
           <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={leaving?'Volver':'Salir'}
             style={{width:46,height:46,justifyContent:'center',alignItems:'center'}}>
@@ -100,9 +104,8 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <Button secondary icon="bookmark-outline" label={error?'Salir':'Guardar y salir'} run={onClose}/>
               <Link label="Descartar este intento" run={()=>{send({type:'discard'});onClose();}}/>
             </View>:step==='read'?<>
-              <View style={{gap:16}}>
-                {quest.story.split('\n\n').map((p,i)=><Text key={i} selectable style={[u.body,{fontFamily:serif,fontSize:textSize+(desktop?4:1),letterSpacing:spaced?1.2:0,lineHeight:Math.round((textSize+(desktop?4:1))*(spaced?1.86:1.55))}]}>{p}</Text>)}
-              </View>
+              {stage.goal&&<Text style={[u.note,{color:teal}]}>{stage.goal}</Text>}
+              <StoryReader text={quest.story} size={textSize+(desktop?4:1)} spaced={spaced} paused={tutor}/>
               {!desktop&&<Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>}
               <Button label="Ya lo leí" run={()=>send({type:'recall'})}/>
               {!desktop&&<ExerciseDemo id={d.id}/>}
@@ -174,7 +177,17 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text style={[u.body,{flex:1}]}>{quest.options[option].label}</Text>
                 {selection===option&&<Ionicons name="radio-button-on" size={20} color={teal}/>}
               </Pressable>)}
-              <Button label="Comprobar respuesta" disabled={selection===undefined} run={()=>{if(selection!==undefined)send({type:'pick',choice:selection});}}/>
+              {reason&&selection!==undefined&&<Reveal reduced={reduced} style={u.card}>
+                <Text style={u.label}>Justifica tu decisión</Text>
+                <Text style={u.body}>¿En qué regla te apoyas?</Text>
+                {[...d.order,-1].map(index=><Pressable key={index} accessibilityRole="radio"
+                  aria-checked={d.reason===index} accessibilityState={{checked:d.reason===index}} onPress={()=>send({type:'reason',index})}
+                  style={[u.row,{padding:10,minHeight:48,borderRadius:12,backgroundColor:d.reason===index?tint:'transparent'}]}>
+                  <Ionicons name={d.reason===index?'radio-button-on':'radio-button-off'} size={19} color={teal}/>
+                  <Text style={[u.body,{flex:1}]}>{index===-1?'Aún no lo sé':reason.options[index]}</Text>
+                </Pressable>)}
+              </Reveal>}
+              <Button label="Comprobar respuesta" disabled={selection===undefined||!!reason&&d.reason===undefined} run={()=>{if(selection!==undefined)send({type:'pick',choice:selection});}}/>
               {!desktop&&<ExerciseDemo id={d.id}/>}
             </>:step==='explain'&&sequence&&puzzle?<>
               <View style={[u.card,{backgroundColor:correct?'#E2F8EE':'#FFF3D6'}]}>
@@ -195,6 +208,10 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text style={[u.body,{fontFamily:font.bodyBold}]}>{quest.options[choice].label}</Text>
                 <Text style={u.body}>{quest.options[choice].feedback}</Text>
               </View>
+              {reason&&d.reason!==undefined&&<View style={[u.card,{backgroundColor:tint}]}>
+                <Text style={u.label}>{reason.correct===d.reason?'Regla identificada':'La regla que ayuda'}</Text>
+                <Text style={u.body}>{reason.why}</Text>
+              </View>}
               {!correct&&<View style={u.card}><Text style={u.label}>Mejor opción</Text>
                 <Text style={[u.body,{fontFamily:font.bodyBold}]}>{quest.options[quest.correct].label}</Text>
                 <Text style={u.body}>{quest.options[quest.correct].feedback}</Text></View>}
@@ -203,13 +220,14 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <View style={{alignItems:'center',gap:14}}>
                 <Guide name="joy" interactive mood="success" size={112} still={reduced}/>
                 <View style={u.row}><Ionicons name="star" color="#DB8D04" size={26}/>
-                  <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+1 estrella'} · {report.stars} en total</Text>
+                  <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+'+xpFor(d.mode)+' XP · '+expeditionXP(report)+' en el valle'}</Text>
                 </View>
               </View>
               <View style={u.card}>
                 <Text style={u.body}>{d.skipped?'Elegiste «No lo recuerdo» y revisaste las pistas.':`Autoevaluación · ${d.checks.length} de ${quest.ideas.length} ideas recordadas.`}</Text>
                 {!review&&<Text style={u.body}>{correct?'Resolviste el nuevo caso.':'Ya sabes qué pista revisar en el nuevo caso.'}</Text>}
                 {d.mode==='practice'&&<Text style={u.note}>Se conserva el resultado del primer intento.</Text>}
+                {d.mode!=='practice'&&<Text style={u.note}>Los XP del valle desbloquean colores en Tienda. Puedes usarlos sin perder XP.</Text>}
                 <Text style={u.note}>{Number.isFinite(when)?'Próximo repaso a partir del '+new Date(when).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.':'Has terminado los dos repasos de esta misión.'}</Text>
               </View>
               <Button label="Volver al valle" icon="map-outline" run={onClose}/>
@@ -218,7 +236,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
             </View>
           </Reveal>
         </ScrollView>
-      </KeyboardAvoidingView>}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   </Modal>;
 }

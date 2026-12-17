@@ -1,6 +1,10 @@
 import type { RewardItem } from '../types/rewards';
 
 export const REWARDS: RewardItem[] = [
+  // Los umbrales de estas tres recompensas no se descuentan del saldo clásico.
+  { id:'theme-lagoon',cat:'themes',type:'theme',title:'Laguna',desc:'El verde de la orilla',cost:0,value:'#14736B' },
+  { id:'theme-berry',cat:'themes',type:'theme',title:'Cereza',desc:'Un toque de fruta madura',cost:0,value:'#9B3744' },
+  { id:'theme-indigo',cat:'themes',type:'theme',title:'Índigo',desc:'El valle al anochecer',cost:0,value:'#434780' },
   // THEMES
   { id: 'theme-green',  cat: 'themes', type: 'theme', title: 'Esmeralda',   desc: 'El clásico de Focus',          cost: 0,    value: '#22C55E', owned: true, equipped: true },
   { id: 'theme-blue',   cat: 'themes', type: 'theme', title: 'Océano',      desc: 'Calma azul profunda',          cost: 400,  value: '#3B82F6' },

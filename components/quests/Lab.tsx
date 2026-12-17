@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { QUESTS } from '../../constants/quests';
 import { labs, capacities, checkLab } from '../../lib/labs';
+import { ExerciseDemo } from './ExerciseDemo';
 import { Guide } from './Guide';
 import { useAppearance } from './useAppearance';
 import { Button, Link, Meter, Reveal, font, ink, u, useReduced } from './ui';
@@ -46,6 +47,7 @@ export function Lab({id,done,doneLabel}:{id:string;done:()=>void;doneLabel:strin
           <Guide name={mascot} size={wide?94:60} interactive mood={finished&&!solution?'success':checked?'retry':diff?'think':'idle'}/>
         </View>
         <Text style={u.body}>{data.context}</Text>
+        <ExerciseDemo id={id}/>
         <View style={[u.card,{backgroundColor:tint,borderWidth:0,gap:10}]}>
           <Text style={[u.body,{fontFamily:font.bodyBold}]}>{data.task}</Text>
           {id==='panaderia'&&<>

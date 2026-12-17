@@ -3,6 +3,7 @@ import { View, Text, Modal, ScrollView, Pressable, useWindowDimensions, Activity
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { challenge, expeditionXP } from '../../lib/expedition';
 import { QUESTS } from '../../constants/quests';
 import { dueAt, optionOrder, recommendation, summary } from '../../lib/trail';
 import { activityReport } from '../../lib/activity';
@@ -77,7 +78,7 @@ export function Home(){
               <View style={{padding:desktop?26:17,gap:desktop?15:10}}>
                 <View style={u.between}>
                   <Text style={u.label}>{review?'Repaso de memoria':entry?'Práctica libre':'Misión 0'+(idx+1)+' / 07'}</Text>
-                  <Text style={u.note}>{review?'1 min':'3 min'}</Text>
+                  <Text style={u.note}>{review?'1 min':'Nivel '+challenge(id).level+' · 3 min'}</Text>
                 </View>
                 <Text accessibilityRole="header" style={[u.h2,desktop&&{fontSize:36,lineHeight:41}]}>{quest.title}</Text>
                 <Text style={u.body}>{resume?(error?'La sesión es temporal.': 'Puedes continuar donde lo dejaste.'):review?'¿Qué recuerdas de esta historia sin volver a leerla?':quest.hook}</Text>
@@ -129,7 +130,7 @@ export function Home(){
                 {active&&<Ionicons name="play" size={17} color={accent}/>}
               </Pressable>;
             })}
-            <Text style={u.note}>Cada misión y cada repaso programado suman una estrella por practicar.</Text>
+            <Text style={u.note}>{expeditionXP(stats)} XP del valle · Cada misión suma 50 XP y cada repaso programado, 25. Descubre tus colores en Tienda.</Text>
           </View>
           <View style={[u.row,{flexWrap:'wrap',justifyContent:'space-between'}]}>
             <Link label={guest?'Personalizar':'Tienda'} icon="color-palette-outline" run={()=>guest?setPanel('shop'):router.navigate('/(tabs)/tienda')}/>
