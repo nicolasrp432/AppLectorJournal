@@ -1,5 +1,5 @@
 import { useTrail } from '../../store/useTrail';
-import { GuestProfile, ValleyProfile } from '../../components/quests/ReaderProfile';
+import { ReaderProfile, ValleyProfile } from '../../components/quests/ReaderProfile';
 import { clearFreshness } from '../../lib/cache';
 import { useDailyMissionStore } from '../../store/useDailyMissionStore';
 import { useFlashcardStore } from '../../store/useFlashcardStore';
@@ -72,7 +72,7 @@ export default function PerfilScreen() {
   const ready=useTrail(s=>s.ready);
   const profileId=useProfileStore(s=>s.profile?.id);
   if (!ready || !owner) return <ActivityIndicator/>;
-  if (owner==='guest'||owner==='local') return <GuestProfile/>;
+  if (owner==='guest'||owner==='local') return <ReaderProfile key={owner}/>;
   if (owner!==profileId) return <SafeAreaView style={{padding:24,gap:12}}>
     <Text>Estamos preparando tu perfil.</Text>
     <Pressable accessibilityRole="button" onPress={()=>void useProfileStore.getState().fetchProfile()}>
@@ -83,6 +83,7 @@ export default function PerfilScreen() {
 }
 
 function AccountProfile() {
+  const [classic,setClassic]=useState(false);
   const profile              = useProfileStore(s => s.profile);
   const updateProfile        = useProfileStore(s => s.updateProfile);
   const uploadAvatar         = useProfileStore(s => s.uploadAvatar);
@@ -92,6 +93,7 @@ function AccountProfile() {
   const themeColor = prefs?.theme_color || COLORS.focus;
   
   // Equip badges integration
+  const ownedRewards=useRewardsStore(s=>s.owned);
   const equippedBadge = useRewardsStore(s => s.equipped.badge);
   const activeBadgeItem = REWARDS.find(r => r.id === equippedBadge);
 
@@ -111,6 +113,7 @@ function AccountProfile() {
   const [editing, setEditing]     = useState(false);
   const [editName, setEditName]   = useState('');
   const [editBio,  setEditBio]    = useState('');
+  const [photoStatus,photoMessage]=useState('');
   const [uploading, setUploading] = useState(false);
 
   const [avatarMenuVisible, setAvatarMenuVisible] = useState(false);
@@ -216,32 +219,43 @@ function AccountProfile() {
   if (!profile) return null;
 
   const handlePickAvatar = async () => {
+    if(uploading) return;
     setAvatarMenuVisible(false);
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso requerido', 'Necesitamos acceso a tu galería para cambiar el avatar.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-      base64: true,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    setUploading(true);
-    const mime = asset.mimeType ?? 'image/jpeg';
-    const url = await uploadAvatar(asset.uri, mime, asset.base64 ?? undefined);
-    setUploading(false);
-    if (!url && profile.id !== 'local') {
-      Alert.alert('Error', 'No se pudo subir la foto. Verifica tu conexión.');
-    }
+    photoMessage('');
+    try {
+      if(Platform.OS!=='web' && !(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted){
+        photoMessage('Activa el permiso para acceder a la galería.');return;
+      }
+      const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.8,base64:Platform.OS!=='web'});
+      if(result.canceled || !result.assets[0]) return;
+      const asset=result.assets[0];
+      setUploading(true);
+      let uri=asset.uri;
+      let mime=asset.mimeType??'image/jpeg';
+      if(Platform.OS==='web'){
+        const source=new window.Image();
+        source.src=uri;
+        await source.decode();
+        const edge=Math.min(source.naturalWidth,source.naturalHeight);
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=Math.min(512,edge);
+        const ctx=canvas.getContext('2d');
+        if(!ctx||!edge) throw Error();
+        ctx.fillStyle='#F9F8F2';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(source,(source.naturalWidth-edge)/2,(source.naturalHeight-edge)/2,edge,edge,0,0,canvas.width,canvas.height);
+        mime='image/jpeg';
+        uri=canvas.toDataURL(mime,0.87);
+      }
+      const url=await uploadAvatar(uri,mime,Platform.OS==='web'?uri.split(',')[1]:asset.base64??undefined);
+      if(!url) throw Error();
+      photoMessage('Foto de perfil guardada.');
+    } catch {photoMessage('No se pudo guardar la foto. Prueba con un JPEG o PNG y comprueba la conexión.');}
+    finally {setUploading(false);}
   };
 
   const handleSelectMascot = async (key: MascotKey) => {
-    await updateProfile({ avatar: key, avatar_url: undefined });
+    await updateProfile({ avatar: key, avatar_url: null });
     setMascotModalVisible(false);
     setAvatarMenuVisible(false);
   };
@@ -314,9 +328,17 @@ function AccountProfile() {
   // sin haber competido con nadie.
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.safe} edges={classic?['top','left','right']:[]}>
+      {!classic?<ReaderProfile account={{
+        photoStatus:uploading?'Guardando foto…':photoStatus,classic:()=>setClassic(true), logout:handleSignOut, avatar:()=>{if(!uploading){photoMessage('');setAvatarMenuVisible(true)}},
+        goals:()=>setGoalsModalVisible(true), reminders:()=>setPrefsModalVisible(true),
+        access:()=>setAccessModalVisible(true), plan:()=>setProModalVisible(true),
+        about:()=>setAboutModalVisible(true),premium:isPremium
+      }}/>:<ScrollView contentContainerStyle={[styles.scroll,{width:'100%',maxWidth:760,alignSelf:'center'}]} showsVerticalScrollIndicator={false}>
 
+        <Pressable accessibilityRole="button" onPress={()=>setClassic(false)} style={{paddingVertical:16}}>
+          <Text style={{color:'#123E34',fontFamily:FONTS.bodyBold}}>← Volver a mi perfil</Text>
+        </Pressable>
         {/* ── Hero ─────────────────────────────────────────────────────────── */}
         <View style={[styles.hero, { borderColor: themeColor + '40' }]}>
           <Pressable onPress={() => setAvatarMenuVisible(true)} style={[styles.avatarWrap, { backgroundColor: themeColor + '20' }]} disabled={uploading}>
@@ -590,13 +612,13 @@ function AccountProfile() {
         </Pressable>
 
         <View style={{ height: 110 }} />
-      </ScrollView>
+      </ScrollView>}
 
       {/* ── Modal: Avatar Menu ────────────────────────────────────────────── */}
       <Modal
         visible={avatarMenuVisible}
         transparent
-        animationType="slide"
+        animationType={prefs.reduce_motion?'none':'slide'}
         onRequestClose={() => setAvatarMenuVisible(false)}
       >
         <Pressable style={styles.modalOverlay} onPress={() => setAvatarMenuVisible(false)}>
@@ -639,8 +661,8 @@ function AccountProfile() {
                   <Ionicons name="image" size={20} color={COLORS.swift} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.bottomSheetOptionText}>Subir Foto de Galería</Text>
-                  <Text style={styles.bottomSheetOptionSubtext}>Elige una foto de perfil personalizada</Text>
+                  <Text style={styles.bottomSheetOptionText}>Subir foto de la galería</Text>
+                  <Text style={styles.bottomSheetOptionSubtext}>Se recorta al centro. Quien tenga el enlace podrá ver la foto.</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={COLORS.subtle} />
               </Pressable>
@@ -663,7 +685,7 @@ function AccountProfile() {
       <Modal
         visible={mascotModalVisible}
         transparent
-        animationType="fade"
+        animationType={prefs.reduce_motion?'none':'fade'}
         onRequestClose={() => setMascotModalVisible(false)}
       >
         <View style={styles.fullscreenModalOverlay}>
@@ -682,7 +704,7 @@ function AccountProfile() {
               snapToInterval={240}
               decelerationRate="fast"
             >
-              {MASCOTS.map((m) => {
+              {MASCOTS.filter(m=>m.key==='focus'||m.key===profile.avatar||ownedRewards.includes('avatar-'+m.key)).map((m) => {
                 const isSelected = profile.avatar === m.key && !profile.avatar_url;
                 return (
                   <Pressable
@@ -719,7 +741,7 @@ function AccountProfile() {
       <Modal
         visible={diagnosticVisible}
         transparent
-        animationType="slide"
+        animationType={prefs.reduce_motion?'none':'slide'}
         onRequestClose={() => setDiagnosticVisible(false)}
       >
         <View style={styles.fullscreenModalOverlay}>
@@ -815,7 +837,7 @@ function AccountProfile() {
       <Modal
         visible={goalsModalVisible}
         transparent
-        animationType="slide"
+        animationType={prefs.reduce_motion?'none':'slide'}
         onRequestClose={() => setGoalsModalVisible(false)}
       >
         <Pressable style={styles.modalOverlay} onPress={() => setGoalsModalVisible(false)}>
@@ -914,7 +936,7 @@ function AccountProfile() {
       <Modal
         visible={prefsModalVisible}
         transparent
-        animationType="slide"
+        animationType={prefs.reduce_motion?'none':'slide'}
         onRequestClose={() => setPrefsModalVisible(false)}
       >
         <Pressable style={styles.modalOverlay} onPress={() => setPrefsModalVisible(false)}>
@@ -1049,7 +1071,7 @@ function AccountProfile() {
       <Modal
         visible={accessModalVisible}
         transparent
-        animationType="slide"
+        animationType={prefs.reduce_motion?'none':'slide'}
         onRequestClose={() => setAccessModalVisible(false)}
       >
         <Pressable style={styles.modalOverlay} onPress={() => setAccessModalVisible(false)}>
@@ -1136,7 +1158,7 @@ function AccountProfile() {
       <Modal
         visible={aboutModalVisible}
         transparent
-        animationType="slide"
+        animationType={prefs.reduce_motion?'none':'slide'}
         onRequestClose={() => setAboutModalVisible(false)}
       >
         <Pressable style={styles.modalOverlay} onPress={() => setAboutModalVisible(false)}>

@@ -1,4 +1,5 @@
-import { challenge, reasons, xpFor, expeditionXP } from '../../lib/expedition';
+import { challenge, reasons, xpFor } from '../../lib/expedition';
+import { useReader } from '../../store/useReaderSettings';
 import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -8,14 +9,15 @@ import * as Haptics from 'expo-haptics';
 import { QUESTS } from '../../constants/quests';
 import { useTrail } from '../../store/useTrail';
 import { usePrefsStore } from '../../store/usePrefsStore';
-import { dueAt, solved, summary, type Draft } from '../../lib/trail';
+import { dueAt, solved, type Draft } from '../../lib/trail';
 import { Button, Link, Meter, Reveal, font, ink, u } from './ui';
+import { Coach } from './Coach';
 import { Guide } from './Guide';
 import { Practice } from './Practice';
 import { Tutor } from './Tutor';
 import { Dictation } from '../ui/Dictation';
 import { Valley } from './Valley';
-import { useAppearance } from './useAppearance';
+import { useAdventure, useAppearance } from './useAppearance';
 import { ExerciseDemo } from './ExerciseDemo';
 
 export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
@@ -26,9 +28,11 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const [big,setBig] = useState(false);
   const [tutor,setTutor] = useState(false);
   const {accent:teal,paper,tint,guest}=useAppearance();
-  const spaced=usePrefsStore(s=>s.prefs.dyslexia_font);
+  const reader=useReader();
+  const {points}=useAdventure();
+  const spaced=usePrefsStore(s=>guest?reader.spaced:s.prefs.dyslexia_font);
   const {width} = useWindowDimensions();
-  const size=usePrefsStore(s=>s.prefs.font_size);
+  const size=usePrefsStore(s=>guest?reader.size:s.prefs.font_size);
   const textSize=Math.max(18,Math.min(30,size||18))+(big?4:0);
   const d=finished??trail.draft;
   const quest=QUESTS.find(q=>q.id===d?.id);
@@ -60,7 +64,6 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
     setFinished(d); send({type:'finish',now:Date.now()});
     if(!reduced && Platform.OS!=='web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>{});
   };
-  const report=summary(trail);
   const choice=d.choice??0;
   const selection=d.selection;
   const sequence=d.sequence;
@@ -88,10 +91,15 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 <Text style={u.label}>{review?'Recuerdo diferido':quest.skill}</Text>
                 <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[u.h1,desktop&&{fontSize:48,lineHeight:54},width<390&&{fontSize:30,lineHeight:35}]}>{title}</Text>
               </View>
-              {!leaving&&step!=='done'&&<Guide key={page} name={guide} size={desktop?86:57} still={reduced} interactive mood={step==='read'?'read':step==='explain'?(correct?'success':'retry'):step==='compare'?'idle':'think'}/>}
+
             </View>
+            {!leaving&&step!=='done'&&<Coach key={page} name={guide} mood={step==='read'?'read':step==='explain'?(correct?'success':'retry'):'think'}
+              message={step==='read'?'Lee a tu ritmo. Con Guía puedes seguir el texto palabra a palabra. Después lo ocultaré.':
+                step==='recall'?'Cuéntamelo como si habláramos. Puedes usar el micrófono o escribir.':
+                step==='compare'?'Marca solo las ideas que ya estaban en tu respuesta. Las palabras pueden ser distintas.':
+                step==='apply'?(sequence?'Ordena las pistas. Toca otra vez una ficha si quieres cambiarla.':'Busca qué tiene en común este caso con la historia.'):
+                correct?'Encontraste la pista clave. Prueba a explicarla en una frase.':'Vamos a revisar la pista que cambia la respuesta.'}/>}
             {desktop&&(step==='read'||step==='done')&&<View style={{borderRadius:18,overflow:'hidden'}}><Valley id={d.id} height={180}/></View>}
-            {desktop&&step==='read'&&<Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>}
             {desktop&&step==='recall'&&<Text style={u.body}>{review?quest.review:quest.prompt}</Text>}
             {desktop&&step==='apply'&&<Text style={[u.body,{fontSize:19,lineHeight:29}]}>{sequence&&puzzle?puzzle.task:quest.question}</Text>}
             {desktop&&(step==='apply'||step==='read')&&<ExerciseDemo id={d.id}/>}
@@ -106,7 +114,6 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
             </View>:step==='read'?<>
               {stage.goal&&<Text style={[u.note,{color:teal}]}>{stage.goal}</Text>}
               <StoryReader text={quest.story} size={textSize+(desktop?4:1)} spaced={spaced} paused={tutor}/>
-              {!desktop&&<Text style={u.note}>Lee a tu ritmo. En el siguiente paso se ocultará la historia.</Text>}
               <Button label="Ya lo leí" run={()=>send({type:'recall'})}/>
               {!desktop&&<ExerciseDemo id={d.id}/>}
               <Link icon="text" label={big?'Tamaño normal':'Aumentar texto'} run={()=>setBig(!big)}/>
@@ -220,14 +227,14 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <View style={{alignItems:'center',gap:14}}>
                 <Guide name="joy" interactive mood="success" size={112} still={reduced}/>
                 <View style={u.row}><Ionicons name="star" color="#DB8D04" size={26}/>
-                  <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+'+xpFor(d.mode)+' XP · '+expeditionXP(report)+' en el valle'}</Text>
+                  <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+'+xpFor(d.mode)+' XP · '+points+' en la aventura'}</Text>
                 </View>
               </View>
               <View style={u.card}>
                 <Text style={u.body}>{d.skipped?'Elegiste «No lo recuerdo» y revisaste las pistas.':`Autoevaluación · ${d.checks.length} de ${quest.ideas.length} ideas recordadas.`}</Text>
                 {!review&&<Text style={u.body}>{correct?'Resolviste el nuevo caso.':'Ya sabes qué pista revisar en el nuevo caso.'}</Text>}
                 {d.mode==='practice'&&<Text style={u.note}>Se conserva el resultado del primer intento.</Text>}
-                {d.mode!=='practice'&&<Text style={u.note}>Los XP del valle desbloquean colores en Tienda. Puedes usarlos sin perder XP.</Text>}
+                {d.mode!=='practice'&&<Text style={u.note}>Los XP de aventura desbloquean colores en la tienda. Al aplicarlos conservas tus puntos.</Text>}
                 <Text style={u.note}>{Number.isFinite(when)?'Próximo repaso a partir del '+new Date(when).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.':'Has terminado los dos repasos de esta misión.'}</Text>
               </View>
               <Button label="Volver al valle" icon="map-outline" run={onClose}/>

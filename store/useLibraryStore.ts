@@ -64,21 +64,12 @@ export const useLibraryStore = create<LibraryState>()(
       get: (id: string) => get().items.find(b => b.id === id),
 
       insert: async (item) => {
-        const row: LibraryItem = {
-          id: `l_${Date.now()}`,
-          user_id: 'local',
-          created_at: new Date().toISOString(),
-          ...item,
-        };
-        set(s => ({ items: [row, ...s.items] }));
-        const { data: session } = await supabase.auth.getSession();
-        if (session.session) {
-          await enqueueMutation({
-            table: 'library_items',
-            type: 'insert',
-            payload: { ...row, user_id: session.session.user.id },
-          });
-        }
+        const user=(await supabase.auth.getSession()).data.session?.user;
+        if(!user) throw Error('Inicia sesión para guardar el texto.');
+        const row:LibraryItem={...item,id:'l_'+Date.now()+'_'+Math.random().toString(36).slice(2),user_id:user.id,created_at:new Date().toISOString()};
+        const {error}=await supabase.from('library_items').insert(row).select('id').single();
+        if(error || (await supabase.auth.getSession()).data.session?.user.id!==user.id) throw Error('No se pudo guardar el texto.');
+        set(s=>({items:[row,...s.items.filter(x=>x.id!==row.id)]}));
         return row;
       },
 

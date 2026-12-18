@@ -23,6 +23,7 @@ export function activityReport(
   owner: string | null,
   sessions: readonly SessionRow[],
   now: number,
+  localPractice: readonly number[] = [],
 ) {
   const days = new Map<number, DayCounts>();
   const today = calendarDay(now);
@@ -41,6 +42,8 @@ export function activityReport(
     for (const review of entry.reviews) add(review.at, 'review');
   }
   for (const at of trail.practices ?? []) add(at, 'practice');
+
+  for (const at of localPractice) add(at, 'practice');
 
   // The legacy cache may contain optimistic 'local' rows or rows belonging
   // to the previous account. Only use confirmed, attributable sessions.

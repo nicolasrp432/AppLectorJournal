@@ -52,7 +52,7 @@ function Session({storage}:{storage:string}){
     }catch{warn(true);}
     finally{lock.current=false;block(false);}
   }
-  const leave=()=>router.replace('/(auth)/welcome');
+  const leave=()=>router.canGoBack()?router.back():router.replace('/(auth)/welcome');
   if(!s||step===undefined) return <SafeAreaView style={{flex:1,padding:28}}>
     {error?<><Text style={u.body}>No se pudo abrir la prueba en este dispositivo.</Text><Link label="Salir" run={leave}/></>:<ActivityIndicator/>}
   </SafeAreaView>;

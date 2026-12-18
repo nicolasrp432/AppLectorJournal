@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
 import type { MascotKey } from '../ui/MascotChar';
 import { ink, u, useReduced } from './ui';
@@ -113,7 +114,8 @@ function animate(rig: Rig, actor: Gesture, mood: GuideMood | 'hello', direction 
 
 export function Guide({name='focus',size=56,still=false,mood='idle',interactive=false}:GuideProps) {
   const reduced = useReduced();
-  const stopped = reduced || still;
+  const visible=useIsFocused();
+  const stopped = reduced || still || !visible;
   const shape = cast[name] ?? cast.focus;
   const actor = gestures[name] ?? gestures.focus;
   const unit = size/112;
@@ -135,6 +137,16 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
     return () => {running.current?.stop();running.current=null;};
   }, [rig,play,mood,stopped]);
 
+  // Una respiración breve al entrar. La mirada se mueve por separado y
+  // puede interrumpirse al saludar o cambiar de estado.
+  const breath=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    if(stopped||!interactive){breath.setValue(0);return;}
+    const ease=(toValue:number,duration:number)=>Animated.timing(breath,{toValue,duration,easing:Easing.inOut(Easing.sin),useNativeDriver:Platform.OS!=='web',isInteraction:false});
+    const rest=Animated.sequence([Animated.delay(950),ease(1,1280),ease(0,1490),ease(1,1210),ease(0,1560)]);
+    rest.start();
+    return ()=>{rest.stop();breath.setValue(0);};
+  },[breath,stopped,interactive]);
   const motion = useMemo(() => {
     const {x,lift,tilt,stretch,eyeX,eyeY,lid} = rig;
     const px = (value:Animated.Value) => Animated.multiply(value,unit);
@@ -143,6 +155,8 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
         transform:[{translateX:px(x)},{scaleX:lift.interpolate({inputRange:[0,12],outputRange:[1,.7]})}]},
       body: {transform:[
         {translateX:px(x)},
+        {translateY:Animated.multiply(breath,-.009*size)},
+        {scaleY:Animated.add(1,Animated.multiply(breath,.018))},
         {translateY:Animated.multiply(Animated.add(lift,Animated.multiply(stretch,46)),-unit)},
         {rotate:tilt.interpolate({inputRange:[-10,10],outputRange:['-10deg','10deg']})},
         {scaleX:Animated.add(1,Animated.multiply(stretch,-.7))},
@@ -150,7 +164,7 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
       ]},
       eyes: {transform:[{translateX:px(eyeX)},{translateY:px(eyeY)},{scaleY:lid}]},
     };
-  },[rig,unit]);
+  },[rig,unit,breath,size]);
 
   const art = <View style={{width:size,height:size}} accessible={false} pointerEvents="none">
     <Animated.View style={motion.shadow}>
@@ -172,6 +186,7 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
   return <Pressable accessibilityRole="button" accessibilityLabel={'Saludar a '+actor.label}
     accessibilityHint="El personaje responde con un gesto breve."
     style={{width:size,height:size}} hitSlop={Math.max(0,(48-size)/2)}
+    onHoverIn={()=>{if(mood==='idle')play('think');}}
     onPress={event=>play('hello',event.nativeEvent.locationX<size/2?-1:1)}>
     {art}
   </Pressable>;

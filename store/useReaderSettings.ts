@@ -1,0 +1,111 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { useTrail } from './useTrail';
+
+import { latestWorld } from '../lib/worlds';
+import { initialSchulte } from '../lib/practice';
+import { type Attempt, type Result, mergeAttempts, keyFor } from '../lib/training';
+
+type Settings = {
+  mapWorld?: import('../lib/worlds').ExtraWorld | 1;
+  span?: number;
+  legacyFirst?: Record<number, boolean>;
+  attempts?: Attempt[];
+  trainingSync?: boolean;
+
+  name: string;
+  bio: string;
+  goal: number;
+  reduce: boolean;
+  spaced: boolean;
+  size: number;
+  practiceTimes?: number[];
+  readingFirst?: Record<number, boolean>;
+  pace?: number;
+  schulte?: import('../lib/practice').SchulteHistory;
+  levels?: Record<string, number>;
+};
+const defaults: Settings = { name: '', bio: '', goal: 3, reduce: false, spaced: false, size: 20 };
+type DeviceSettings = {
+  readers: Record<string, Settings>;
+  save: (owner: string, patch: Partial<Settings>) => void;
+  failed: boolean;
+};
+export const useReaderSettings = create<DeviceSettings>()(
+  persist(
+    (set) => ({
+      readers: {},
+      failed: false,
+      save: (owner, patch) =>
+        set((state) => ({
+          readers: {
+            ...state.readers,
+            [owner]: { ...defaults, ...state.readers[owner], ...patch },
+          },
+        })),
+    }),
+    {
+      name: 'lectorapp:reading-settings:v1',
+      partialize: (state) => ({ readers: state.readers }),
+      storage: createJSONStorage(() => ({
+        getItem: (key) => AsyncStorage.getItem(key),
+        setItem: (key, value): Promise<void> =>
+          AsyncStorage.setItem(key, value).catch(() => {
+            if (!useReaderSettings.getState().failed) useReaderSettings.setState({ failed: true });
+          }),
+        removeItem: (key) => AsyncStorage.removeItem(key),
+      })),
+    },
+  ),
+);
+
+export function useReader() {
+  const owner = useTrail((s) => s.owner) ?? 'guest';
+  return useReaderSettings((s) => s.readers[owner] ?? defaults);
+}
+
+export function addAttempts(owner: string, incoming: Attempt[]) {
+  if (useTrail.getState().owner !== owner) return;
+  const { readers, save } = useReaderSettings.getState();
+  const local = readers[owner] ?? defaults;
+  const old = local.attempts ?? [];
+  const attempts = mergeAttempts(old, incoming);
+  if (attempts.length === old.length) return;
+  const known = new Set(old.map((a) => a.at));
+  const history = local.schulte ?? initialSchulte;
+  const best = { ...history.best };
+  let rounds = history.rounds;
+  const readingFirst = { ...local.readingFirst };
+  // Retain results from earlier versions, which didn't store individual attempts.
+  const legacy = local.legacyFirst ?? local.readingFirst ?? {};
+  for (const a of [...attempts].reverse()) {
+    if (a.kind === 'rhythm' && legacy[a.index] === undefined) readingFirst[a.index] = a.right;
+    if (a.kind === 'schulte' && !known.has(a.at)) {
+      rounds++;
+      const key = keyFor(a.size, a.direction);
+      if (!a.errors) best[key] = Math.min(best[key] ?? Infinity, a.seconds);
+    }
+  }
+  save(owner, {
+    ...(local.mapWorld === undefined && !old.length ? { mapWorld: latestWorld(attempts) } : {}),
+    attempts,
+    readingFirst,
+    legacyFirst: legacy,
+    schulte: rounds ? { ...history, best, rounds } : undefined,
+    practiceTimes: [
+      ...new Set([...(local.practiceTimes ?? []), ...attempts.map((a) => a.at)]),
+    ].sort((a, b) => a - b),
+  });
+}
+
+export function usePracticeLog() {
+  const owner = useTrail((s) => s.owner);
+  return (result: Result) => {
+    if (!owner) return;
+    const at = Date.now();
+    const dates = useReaderSettings.getState().readers[owner]?.practiceTimes ?? [];
+    if (dates.length && Math.abs(at - dates[dates.length - 1]) < 350) return;
+    addAttempts(owner, [{ ...result, at }]);
+  };
+}

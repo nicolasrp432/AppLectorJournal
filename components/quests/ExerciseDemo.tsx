@@ -1,3 +1,4 @@
+import {sequence,type Direction} from '../../lib/training';
 import { HintDiagram } from './HintDiagram';
 import { videos, whyPractice } from '../../constants/explainers';
 import React, { useEffect, useRef, useState } from 'react';
@@ -102,17 +103,21 @@ function Circle({step,reduced}:{step:number;reduced:boolean}) {
   return <Animated.View style={[s.circle,{transform:[{scale}]}]}><View style={s.dot}/></Animated.View>;
 }
 
-type DemoProps={id:string;onOpen?:()=>void};
-export function ExerciseDemo({id,onOpen}:DemoProps) {
-  return examples[id] ? <Example key={id} id={id} onOpen={onOpen} /> : null;
+type DemoProps={id:string;direction?:Direction;onOpen?:()=>void};
+export function ExerciseDemo({id,onOpen,direction=0}:DemoProps) {
+  return examples[id] ? <Example key={id+direction} id={id} direction={direction} onOpen={onOpen} /> : null;
 }
 
-function Example({id,onOpen}:DemoProps) {
+function Example({id,onOpen,direction=0}:DemoProps) {
   const reduced=useReduced();
   const [shown,show]=useState(false);
   const [running,play]=useState(false);
   const [step,go]=useState(0);
-  const [icon,word,caption]=examples[id][step];
+  const [icon,word,base]=examples[id][step];
+  const order=sequence(3,direction);
+  const caption=id!=='schulte'?base:direction===2?
+    ['En una tabla de 3 × 3, empieza por el menor, el 1.','Salta al mayor, el 9.','Vuelve al menor que queda, el 2. Continúa con 8, 3, 7…'][step]:
+    direction===1?['En una tabla de 3 × 3, empieza por el 9.','Resta uno y localiza el 8.','Sigue con el 7 hasta llegar al 1.'][step]:base;
   useEffect(()=>{
     if (!running) return;
     if (reduced || step===2) { play(false); return; }
@@ -144,8 +149,8 @@ function Example({id,onOpen}:DemoProps) {
       <HintDiagram id={id} step={step} reduced={reduced}/>
       {id==='focus_circle' ? <Circle step={step} reduced={reduced}/> :
         id==='schulte' ? <View style={s.grid}>
-          {[4,1,7,3,6,9,8,2,5].map(n=><View key={n} style={[s.cell,n<=step&&s.done,n===step+1&&s.active]}>
-            <Text style={[s.label,n===step+1&&{color:'white'}]}>{n}</Text>
+          {[4,1,7,3,6,9,8,2,5].map(n=><View key={n} style={[s.cell,order.indexOf(n)<step&&s.done,n===order[step]&&s.active]}>
+            <Text style={[s.label,n===order[step]&&{color:'white'}]}>{n}</Text>
           </View>)}
         </View> :
         <Reveal key={step} reduced={reduced} style={{alignItems:'center',gap:6}}>

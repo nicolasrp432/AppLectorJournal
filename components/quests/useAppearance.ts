@@ -1,4 +1,10 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
+import { coastState } from '../../lib/coast';
+import { extraWorlds, worldStates } from '../../lib/worlds';
+import { expeditionXP } from '../../lib/expedition';
+import { summary } from '../../lib/trail';
+import { useReader } from '../../store/useReaderSettings';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { REWARDS } from '../../constants/rewards';
@@ -24,7 +30,7 @@ export const palette:Record<string,string>={
   'theme-mint':'#135F56', 'theme-night':'#111827',
 };
 export const papers:Record<string,string>={
-  'bg-cafe':'#FAEFE5','bg-library':'#F5EDD9','bg-forest':'#EFF4E7','bg-space':'#E9EDF9',
+  'bg-default':'#F9F8F2','bg-dawn':'#FFF0E1','bg-cafe':'#FAEFE5','bg-library':'#F5EDD9','bg-forest':'#EFF4E7','bg-space':'#E9EDF9',
 };
 const lookup=(id?:string)=>REWARDS.find(r=>r.id===id);
 
@@ -39,6 +45,19 @@ export function useAppearance(){
   const avatar = (!guest && profileAvatar) || lookup(look.avatar)?.mascot || 'focus';
   return {
     guest, accent, tint:accent+'14', paper:papers[look.background??'']??'#F9F8F2',
-    avatar, theme:lookup(look.theme), badge:lookup(look.badge), background:lookup(look.background),
+    avatar, theme:lookup(look.theme), badge:look.badge==='badge-none'?undefined:lookup(look.badge), background:lookup(look.background),
   };
+}
+
+// Adventure rewards are derived from this reader's results. Never credit them to the
+// classic purchase balance, and never write them again after a sync or a replay.
+export function useAdventure() {
+  const attempts = useReader().attempts;
+  const trail = useTrail((s) => s.trail);
+  const coast = useMemo(() => coastState(attempts ?? []), [attempts]);
+  const valley = useMemo(() => summary(trail), [trail]);
+  const valleyXP = expeditionXP(valley);
+  const worlds = useMemo(() => worldStates(attempts ?? []), [attempts]);
+  const extraXP = extraWorlds.reduce((sum, id) => sum + worlds[id].xp, 0);
+  return { coast, valley, valleyXP, worlds, extraXP, points: coast.xp + valleyXP + extraXP };
 }

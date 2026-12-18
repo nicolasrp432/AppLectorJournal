@@ -25,7 +25,7 @@ export default function RegisterScreen() {
     setError('');
     try {
       const { data, error: err } = await supabase.auth.signUp({
-        email,
+        email:email.trim(),
         password,
         options: {
           data: { name },
@@ -122,7 +122,7 @@ export default function RegisterScreen() {
         }
       }
     } catch (err: any) {
-      console.warn('Error en Google Sign-in:', err);
+      setLoading(false);
       setError(err.message || 'Error al iniciar sesión con Google.');
     } finally {
       if (Platform.OS !== 'web') {

@@ -63,3 +63,9 @@ describe('Calendario de práctica', () => {
     expect(asLocalDate(prior.last).getDay()).toBe(0);
   });
 });
+
+it('suma días de práctica local sin inflar la racha ni las misiones',()=>{
+ const report=activityReport(freshTrail(),'guest',[],time(12),[time(11),time(12,9),time(12,11)]);
+ expect(report.streak).toBe(2);
+ expect(report.days.get(report.today)).toMatchObject({practice:2,mission:0,total:2});
+});

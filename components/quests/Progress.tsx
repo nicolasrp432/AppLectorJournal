@@ -1,16 +1,22 @@
+import {directions,diagnostics} from '../../lib/training';
+import {useReader} from '../../store/useReaderSettings';
 import React, { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAdventure, useAppearance } from './useAppearance';
 import { SyncPanel } from './SyncPanel';
+import { extraWorlds } from '../../lib/worlds';
+import { worldThemes } from './worldKit';
 import { QUESTS } from '../../constants/quests';
-import { dueAt, solved, summary } from '../../lib/trail';
-import { activityReport, asLocalDate, calendarWindow, type DayCounts } from '../../lib/activity';
+import { dueAt, solved } from '../../lib/trail';
+import { activityReport, calendarDay, asLocalDate, calendarWindow, type DayCounts } from '../../lib/activity';
 import { useSessionStore } from '../../store/useSessionStore';
 import { useTrail } from '../../store/useTrail';
-import { Button, Link, Meter, font, ink, paper, teal, u, useNow, type Icon } from './ui';
+import { Reveal,useReduced,Button, Link, Meter, font, ink, teal, u, useNow, type Icon } from './ui';
 
+const worldOrder = ([1, ...extraWorlds, 5] as const).slice().sort((a,b)=>a-b);
 const levels = ['#E6EAE2', '#ACD8AD', '#69B487', '#338462', '#14523F'];
 const labels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const dateLabel = (day: number, full = false) => asLocalDate(day).toLocaleDateString('es-ES',
@@ -31,6 +37,7 @@ function detail(counts?: DayCounts) {
 type Report = ReturnType<typeof activityReport>;
 
 function Calendar({ report }: { report: Report }) {
+  const reduced=useReduced();
   const { days, today, earliest } = report;
   const [size, setSize] = useState(280);
   const [picked, setPicked] = useState<number>();
@@ -68,7 +75,8 @@ function Calendar({ report }: { report: Report }) {
       <View style={u.row}>{browse(true)}{browse(false)}</View>
     </View>
     <Text style={[u.note,{color:ink}]}>{plural(active,'día activo','días activos')} · {plural(sessions,'sesión','sesiones')}</Text>
-    <View onLayout={e=>setSize(e.nativeEvent.layout.width)} style={{flexDirection:'row'}}>
+    <View onLayout={e=>setSize(e.nativeEvent.layout.width)}>
+    <Reveal key={first} reduced={reduced} style={{flexDirection:'row'}}>
       <View style={{width:25}}>
         {labels.map(label=><View key={label} style={{height:rowHeight,justifyContent:'center'}}>
           <Text accessible={false} style={[u.note,{fontSize:12}]}>{label}</Text>
@@ -95,7 +103,7 @@ function Calendar({ report }: { report: Report }) {
           </Pressable>;
         })}
       </View>)}
-    </View>
+    </Reveal></View>
     <View style={[u.between,{flexWrap:'wrap'}]}>
       <Text style={u.note}>Sesiones al día</Text>
       <View style={[u.row,{gap:5}]}>
@@ -141,12 +149,14 @@ function Sources({ guest }: { guest: boolean }) {
       <Text style={u.note}>Estudios en inglés en PubMed</Text>
       <Link label="Recuerdo activo · Roediger y Karpicke" icon="open-outline" run={()=>source('16507066')}/>
       <Link label="Práctica espaciada · Cepeda y otros" icon="open-outline" run={()=>source('16719566')}/>
+      <Link label="Ritmo y comprensión · Rayner y otros" icon="open-outline" run={()=>source('26769745')}/>
       {urlError&&<Text style={u.note}>No se pudo abrir la fuente en el navegador.</Text>}
     </View>}
   </View>;
 }
 
 export default function Progress({onBack}:{onBack?:()=>void}){
+  const {paper}=useAppearance();
   const {trail,ready,owner}=useTrail();
   const sessions=useSessionStore(store=>store.sessions);
   const {width,fontScale}=useWindowDimensions();
@@ -155,9 +165,15 @@ export default function Progress({onBack}:{onBack?:()=>void}){
   const wide=available>=820;
   const pairs={flexDirection:available<315||fontScale>1.3?'column' as const:'row' as const,gap:12};
   // A mission may finish while this tab is mounted and the clock is between ticks.
-  const report=React.useMemo(()=>activityReport(trail,owner,sessions,Math.max(tick,Date.now())),
-    [trail,owner,sessions,tick]);
-  const s=summary(trail);
+  const reader=useReader();
+  const attempts=[...(reader.attempts??[])].reverse();
+  const tests=attempts.filter(a=>a.kind==='baseline').slice(0,2);
+  const table=attempts.find(a=>a.kind==='schulte');
+  const attention=attempts.find(a=>a.kind==='attention');
+  const answers=Object.values(reader.readingFirst??{});
+  const report=React.useMemo(()=>activityReport(trail,owner,sessions,Math.max(tick,Date.now()),reader.practiceTimes),
+    [trail,owner,sessions,tick,reader.practiceTimes]);
+  const {coast,worlds,points,valley:s,valleyXP}=useAdventure();
   if(!ready) return null;
   const guest=!!onBack||owner==='guest';
   return <SafeAreaView style={{flex:1,backgroundColor:paper}} edges={guest?['top','left','right','bottom']:['top','left','right']}>
@@ -187,21 +203,76 @@ export default function Progress({onBack}:{onBack?:()=>void}){
                 value={s.possible?s.remembered+' de '+s.possible:'—'}
                 caption={s.possible?'Ideas que marcaste al repasar. Autoevaluación.':'Aparecerá tras el primer repaso.'}/>
             </View>
-            <View style={u.card}>
+            <View style={[u.card,{gap:10}]}>
               <View style={u.between}>
-                <Text style={[u.h2,{flex:1}]}>El valle de las pistas</Text>
-                <View style={u.row}><Ionicons name="star" color="#B36315" size={20}/><Text accessibilityLabel={plural(s.stars,'estrella')} style={u.body}>{s.stars}</Text></View>
+                <Text style={[u.h2,{flex:1}]}>Mi aventura</Text>
+                <View style={u.row}>
+                  <Ionicons name="flash" color="#915411" size={19}/>
+                  <Text style={[u.body,{fontFamily:font.bodyBold}]}>{points} XP</Text>
+                </View>
               </View>
-              <View style={u.row}><Meter value={s.completed/QUESTS.length}/><Text style={u.body}>{s.completed} de {QUESTS.length}</Text></View>
-              <Text style={u.note}>Misiones completadas · {s.completed}     Repasos · {s.reviewed}</Text>
+              <Text style={u.note}>Ganas XP al avanzar. Tu comprensión se mide con las preguntas de lectura.</Text>
+              {worldOrder.map(world=>{
+                const valley=world===5;
+                const route=world===1?coast:world===5?null:worlds[world];
+                const theme=world===5?null:worldThemes[world];
+                const total=valley?QUESTS.length:12;
+                const completed=route?.completed??s.completed;
+                return <View key={world} style={{gap:6,paddingTop:10,borderTopWidth:1,borderColor:'#DBDFD5'}}>
+                  <View style={u.between}>
+                    <Ionicons name={theme?.icon??'map-outline'} color={theme?.color??teal} size={19}/>
+                    <Text style={[u.body,{flex:1,fontFamily:font.bodyBold}]}>{theme?.title??'El valle de las pistas'}</Text>
+                    <Text style={u.note}>{route?.xp??valleyXP} XP</Text>
+                  </View>
+                  <View style={u.row}>
+                    <Meter value={completed/total}/>
+                    <Text style={u.note}>{completed} de {total} {valley?'misiones':'pasos'}</Text>
+                  </View>
+                  {route?.chest&&theme&&<View style={u.row}>
+                    <Ionicons name="ribbon" color={theme.color} size={18}/>
+                    <Text style={u.note}>{theme.badge}</Text>
+                  </View>}
+                  {world===1&&coast.completed===10&&coast.due!==null&&<Text style={u.note}>
+                    {coast.due<=Math.max(tick,Date.now())?'Ya puedes recordar la historia del faro.':'Repaso del faro · '+new Date(coast.due).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}
+                  </Text>}
+                  {valley&&<View style={u.row}>
+                    <Ionicons name="star" color="#B36315" size={18}/>
+                    <Text style={u.note}>{plural(s.stars,'estrella')} · {plural(s.reviewed,'repaso')}</Text>
+                  </View>}
+                </View>;
+              })}
             </View>
           </View>
           <View style={wide?{flex:1.12,gap:12}:{gap:12}}>
+            {tests.length>0&&<View style={[u.card,{gap:8}]}>
+              <Text style={u.label}>Punto de partida</Text>
+              {tests.map(r=><View key={r.at}>
+                <Text style={u.note}>{dateLabel(calendarDay(r.at))} · {diagnostics[r.index].title}</Text>
+                <Text style={u.h2}>{r.ppm} palabras/min · {r.hits}/3</Text>
+              </View>)}
+              <Text style={u.note}>Tiempo de lectura y aciertos. La dificultad de cada texto y haberlo leído antes pueden influir.</Text>
+            </View>}
+            {(attention||table)&&<View style={[u.card,{gap:7}]}>
+              <Text style={u.label}>Atención · Últimas rondas</Text>
+              {table&&<Text style={u.body}>Schulte {table.size} × {table.size} · {directions[table.direction]} · {table.seconds.toFixed(2).replace('.',',')} s · {plural(table.errors,'fallo')}</Text>}
+              {attention&&<Text style={u.body}>{attention.mode==='center'?'Punto central':'Buscar figuras'} · Nivel {attention.level+1} · {attention.hits}/{attention.total} aciertos</Text>}
+            </View>}
+            {answers.length>0&&<View style={[u.card,{gap:6}]}>
+              <Text style={u.label}>Ritmo de lectura</Text>
+              <Text style={u.h2}>{answers.filter(Boolean).length} de {answers.length} a la primera</Text>
+              <Text style={u.note}>Una pregunta por texto. Repetirlo no cambia el primer resultado. El ritmo elegido indica cómo se muestra el texto.</Text>
+            </View>}
             <Calendar key={String(owner)+'-'+wide} report={report}/>
-            <Text style={u.note}>{guest?'Actividad guardada en este dispositivo.':'Misiones disponibles aquí y sesiones clásicas recientes de tu cuenta.'} Toca un día para consultar sus sesiones.</Text>
+            <Text style={u.note}>{guest?'Actividad guardada en este dispositivo.':'Configura la sincronización de tus ejercicios y misiones más abajo.'} Toca un día para consultar sus sesiones.</Text>
           </View>
         </View>
         {!guest&&<SyncPanel key={owner}/> }
+        <View style={[u.card,{gap:6}]}>
+          <Text style={u.label}>Prueba voluntaria · 7 días</Text>
+          <Text style={u.h2}>¿Qué recordarás en una semana?</Text>
+          <Text style={u.note}>Lee dos historias y vuelve en siete días para comprobar qué recuerdas. Usa el mismo dispositivo y perfil. Esta prueba se guarda aquí y queda fuera de la sincronización.</Text>
+          <Link icon="calendar-outline" label="Conocer la prueba" run={()=>router.push('/piloto')}/>
+        </View>
         <Sources guest={guest}/>
         {!!s.completed&&<Text accessibilityRole="header" style={u.h2}>Tus misiones</Text>}
         {QUESTS.filter(q=>trail.records[q.id]).map(q=>{

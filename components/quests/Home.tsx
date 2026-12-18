@@ -11,19 +11,30 @@ import { useTrail } from '../../store/useTrail';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Button, Link, Meter, Reveal, font, ink, sub, teal, u, useNow, useReduced } from './ui';
+import { useReader } from '../../store/useReaderSettings';
+import { Week } from './Week';
 import { Valley } from './Valley';
-import { Guide, Wordmark } from './Guide';
+import { Guide } from './Guide';
 import { Intro } from './Intro';
-import { Practice } from './Practice';
+import { Practice, Shortcuts } from './Practice';
 import { Mission } from './Mission';
 import { Collection } from './Collection';
 import { useAppearance } from './useAppearance';
 
+import {CoastHome} from './CoastHome';
 export function Home(){
+ const {owner,ready,trail,send}=useTrail();
+ if(!ready||!owner)return <ActivityIndicator color={teal}/>;
+ if(owner!=='guest'&&!trail.introduced&&!trail.draft&&!Object.keys(trail.records).length)return <Intro welcome={false} done={()=>send({type:'introDone'})}/>;
+ return <CoastHome key={owner} valley={(close)=><ValleyHome onBack={close}/>}/>;
+}
+
+function ValleyHome({onBack}:{onBack:()=>void}){
   const {trail,ready,send,error,owner}=useTrail();
   const stats=summary(trail);
   const scroll=useRef<ScrollView>(null);
   const [selected,setSelected]=useState<string>();
+  const [quick,pick]=useState('schulte');
   const [panel,setPanel]=useState<'play'|'tour'|'shop'|'practice'>();
   const {width,height}=useWindowDimensions();
   const desktop=width>=980;
@@ -33,8 +44,9 @@ export function Home(){
   const {accent,tint,paper,guest}=look;
   const profile=useProfileStore(s=>s.profile);
   const sessions=useSessionStore(s=>s.sessions);
-  const report=activityReport(trail,owner,sessions,Math.max(now,Date.now()));
-  const name=!guest&&profile?.id===owner?profile?.name?.trim().split(' ')[0]:'';
+  const reader=useReader();
+  const report=activityReport(trail,owner,sessions,Math.max(now,Date.now()),reader.practiceTimes);
+  const name=(guest?reader.name:profile?.id===owner?profile.name:'')?.trim().split(' ')[0];
   const recommended=recommendation(trail,now);
   const id=trail.draft?.id??selected??recommended??QUESTS[0].id;
   const idx=QUESTS.findIndex(q=>q.id===id);
@@ -55,27 +67,28 @@ export function Home(){
     scroll.current?.scrollTo({y:0,animated:!reduced});
   };
   return <SafeAreaView style={{flex:1,backgroundColor:paper}} edges={['top','left','right']}>
-    <ScrollView ref={scroll} contentContainerStyle={{width:'100%',maxWidth:desktop?1230:650,alignSelf:'center',paddingHorizontal:desktop?48:19,paddingVertical:desktop?25:10,paddingBottom:36,gap:desktop?28:14}}>
+    <ScrollView ref={scroll} contentContainerStyle={{width:'100%',maxWidth:desktop?1230:650,alignSelf:'center',paddingHorizontal:desktop?48:19,paddingTop:desktop?8:10,paddingBottom:36,gap:desktop?13:14}}>
       <View style={u.between}>
-        <Wordmark/>
+        <Link icon="arrow-back" label="Mi ruta" run={onBack}/>
         <View style={u.row}>
-          {guest?<Link label="Entrar" run={()=>router.push('/(auth)/login')}/>:look.badge?<Text style={u.note}>{look.badge.title}</Text>:null}
-          <Pressable onPress={()=>guest?setPanel('shop'):router.navigate('/(tabs)/perfil')} accessibilityRole="button"
-            accessibilityLabel={guest?'Personalizar':'Mi perfil'} style={{backgroundColor:tint,borderRadius:25,padding:5}}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Tienda" style={({pressed})=>({width:44,height:44,justifyContent:'center',alignItems:'center',opacity:pressed?.5:1})} onPress={()=>setPanel('shop')}><Ionicons name="bag-handle-outline" size={23} color={accent}/></Pressable>
+          {guest?<Link label="Entrar"  run={()=>router.push('/(auth)/login')}/>:look.badge&&width>510?<Text style={u.note}>{look.badge.title}</Text>:null}
+          {(width>=390||!guest)&&<Pressable onPress={()=>router.navigate('/(tabs)/perfil')} accessibilityRole="button"
+            accessibilityLabel="Mi perfil" style={{backgroundColor:tint,borderRadius:25,padding:5}}>
             <Guide name={look.avatar} size={36}/>
-          </Pressable>
+          </Pressable>}
         </View>
       </View>
       <View style={{flexDirection:desktop?'row':'column',alignItems:desktop?'flex-start':'stretch',gap:desktop?46:17}}>
         <View style={[desktop?{flex:1.55}:{width:'100%'},{gap:desktop?20:14}]}>
           <View style={{gap:6}}>
             <Text style={u.label}>{new Date(now).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</Text>
-            <Text accessibilityRole="header" style={[u.h1,desktop&&{fontSize:52,lineHeight:58}]}>{resume?'¿Seguimos?':name?'Hola, '+name+'.':review?'Hora de repasar':stats.completed?'Tu siguiente reto':'Tu primera misión'}</Text>
+            <Text accessibilityRole="header" style={[u.h1,desktop&&{fontSize:52,lineHeight:58}]}>{resume?'¿Seguimos?':name?<>Hola, <Text style={{fontStyle:'italic'}}>{name}.</Text></>:review?'Hora de repasar':stats.completed?'Tu siguiente reto':'Tu primera misión'}</Text>
           </View>
           <View style={[u.card,{padding:0,overflow:'hidden',gap:0}]}>
             <Reveal key={id} reduced={reduced}>
-              <Valley id={id} height={desktop?243:Math.min(210,Math.max(121,height*.18))}/>
-              <View style={{padding:desktop?26:17,gap:desktop?15:10}}>
+              <Valley id={id} height={desktop?Math.min(260,Math.max(156,height-545)):Math.min(210,Math.max(121,height*.18))}/>
+              <View style={{padding:desktop?22:17,gap:desktop?12:10}}>
                 <View style={u.between}>
                   <Text style={u.label}>{review?'Repaso de memoria':entry?'Práctica libre':'Misión 0'+(idx+1)+' / 07'}</Text>
                   <Text style={u.note}>{review?'1 min':'Nivel '+challenge(id).level+' · 3 min'}</Text>
@@ -86,21 +99,15 @@ export function Home(){
               </View>
             </Reveal>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Practicar ejercicios" onPress={()=>setPanel('practice')}
-            style={({pressed})=>[u.row,{minHeight:66,paddingHorizontal:13,borderRadius:15,backgroundColor:pressed?tint:'#FFFEFA',borderWidth:1,borderColor:'#DEDFD5'}]}>
-            <Ionicons name="grid-outline" size={20} color={accent}/>
-            <View style={{flex:1}}>
-              <Text style={{fontFamily:font.bodyBold,color:accent,fontSize:16}}>Practicar ejercicios</Text>
-              <Text style={u.note}>7 casos de prensa y 16 ejercicios</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={17} color={accent}/>
-          </Pressable>
+          <Shortcuts choose={id=>{pick(id);setPanel('practice');}} all={()=>router.navigate('/(tabs)/ejercicios')}/>
           {resume&&<Text style={u.note}>Termina o descarta esta misión para elegir otra.</Text>}
-          {guest&&<Text style={u.note}>Modo invitado · El avance se guarda aquí, separado de tu cuenta.</Text>}
+          {guest&&<Link label="Mis tarjetas" icon="albums-outline" run={()=>router.push('/flashcards')}/>}
           {error&&<Text accessibilityRole="alert" style={u.note}>No se pudo guardar. Esta partida es temporal.</Text>}
         </View>
         <View style={[desktop?{flex:1}:{width:'100%'},{gap:14}]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Ver mi progreso" onPress={()=>router.navigate('/(tabs)/progreso')}
+          <View style={u.card}>
+            <Week report={report}/>
+            <Pressable accessibilityRole="button" accessibilityLabel="Ver mi progreso" onPress={()=>router.navigate('/(tabs)/progreso')}
             style={[u.between,{backgroundColor:tint,padding:15,borderRadius:18}]}>
             <Guide name={report.streak?'joy':'calm'} size={49}/>
             <View style={{flex:1,gap:4}}>
@@ -109,9 +116,10 @@ export function Home(){
             </View>
             <Ionicons name="stats-chart-outline" size={22} color={accent}/>
           </Pressable>
+          </View>
           <View style={[u.card,{padding:desktop?20:15,gap:12}]}>
             <View style={u.between}>
-              <Text style={u.label}>Expedición 01</Text>
+              <Text style={u.label}>Mundo 05</Text>
               <View style={u.row}><Ionicons name="star" color="#B57108" size={18}/><Text style={u.body}>{stats.stars}</Text></View>
             </View>
             <Text style={u.h2}>{stats.completed===QUESTS.length?'¡Valle explorado!':'El valle de las pistas'}</Text>
@@ -135,7 +143,7 @@ export function Home(){
             <Text style={u.note}>{expeditionXP(stats)} XP del valle · Cada misión suma 50 XP y cada repaso programado, 25. Descubre tus colores en Tienda.</Text>
           </View>
           <View style={[u.row,{flexWrap:'wrap',justifyContent:'space-between'}]}>
-            <Link label={guest?'Personalizar':'Tienda'} icon="color-palette-outline" run={()=>guest?setPanel('shop'):router.navigate('/(tabs)/tienda')}/>
+            <Link label="Tienda" icon="color-palette-outline" run={()=>guest?setPanel('shop'):router.navigate('/(tabs)/tienda')}/>
             <Link label="Ver tour" icon="play-circle-outline" run={()=>setPanel('tour')}/>
             {guest?<Link label="Crear cuenta" icon="person-add-outline" run={()=>router.push('/(auth)/register')}/>:<>
               <Link label="Ruta clásica" icon="map-outline" run={()=>router.navigate('/(tabs)/clasica')}/>
@@ -148,7 +156,7 @@ export function Home(){
     {(panel==='tour'||panel==='shop')&&<Modal visible animationType={reduced?'none':'fade'} onRequestClose={()=>setPanel(undefined)}>
       {panel==='tour'?<Intro welcome={false} done={()=>setPanel(undefined)}/>:<Collection onBack={()=>setPanel(undefined)}/>}
     </Modal>}
-    {panel==='practice'&&<Practice key={owner} onClose={()=>setPanel(undefined)}/>}
+    {panel==='practice'&&<Practice initial={quick} origin="Inicio" key={owner} onClose={()=>setPanel(undefined)}/>}
     {panel==='play'&&<Mission key={owner} reduced={reduced} onClose={()=>{setPanel(undefined);setSelected(undefined);}}/>}
   </SafeAreaView>;
 }

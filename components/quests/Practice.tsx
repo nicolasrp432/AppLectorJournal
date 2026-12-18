@@ -1,112 +1,540 @@
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState, useRef } from 'react';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { coastState } from '../../lib/coast';
+import { worldState } from '../../lib/worlds';
+import { worldThemes } from './worldKit';
 import { Ionicons } from '@expo/vector-icons';
 import { editions } from '../../constants/editions';
 import { EditionCard, Newsroom } from './Newsroom';
 import { useEdition } from './useEdition';
 import { QUESTS } from '../../constants/quests';
-import { EXERCISES } from '../../constants/exercises';
 import { labs } from '../../lib/labs';
-import { games } from '../../lib/warmups';
 import { AIChatbot } from '../ui/AIChatbot';
-import { Guide } from './Guide';
 import { ExerciseDemo } from './ExerciseDemo';
 import { ClassicWarmup } from './ClassicWarmup';
 import { Lab } from './Lab';
 import { Tutor } from './Tutor';
+import { Attention } from './Attention';
+import { Baseline } from './Baseline';
+import { ladder, todayPlan } from '../../lib/training';
+import { Schulte } from './Schulte';
+import { blocks } from '../../constants/lessons';
+import { VideoLesson } from './VideoLesson';
+import { Rhythm } from './StoryReader';
+import { Coach } from './Coach';
 import { useAppearance } from './useAppearance';
-import { Link, Reveal, font, ink, u, useReduced } from './ui';
+import { Link, font, ink, u, useNow, useReduced, type Icon, Reveal } from './ui';
+import { useTrail } from '../../store/useTrail';
+import { useReader, useReaderSettings } from '../../store/useReaderSettings';
+import type { MascotKey } from '../ui/MascotChar';
 
-const classics:Record<string,string>={
-  reading_test:'Ritmo y detalle',focus_circle:'Pausa de enfoque',schulte:'Tabla de Schulte',
-  reading:'Lectura por bloques',wordspan:'Cadena de palabras',loci:'Palacio de la memoria',
-  comprehension:'Comprensión',freereading:'Lectura libre',boss:'Reto combinado',
+const classics: Record<string, [string, Icon, MascotKey, string]> = {
+  schulte: ['Tabla de Schulte', 'grid-outline', 'focus', 'Localiza números en orden.'],
+  rhythm: [
+    'Ritmo de lectura',
+    'speedometer-outline',
+    'swift',
+    'Ajusta el ritmo y comprueba qué entendiste.',
+  ],
+  shapes: [
+    'Buscar figuras',
+    'shapes-outline',
+    'focus',
+    'Encuentra la única figura igual al modelo.',
+  ],
+  center: ['Punto central', 'locate-outline', 'calm', 'Observa el centro y recuerda una posición.'],
+  baseline: [
+    'Punto de partida',
+    'timer-outline',
+    'swift',
+    'Mide tu ritmo y responde tres preguntas.',
+  ],
+  reading_test: [
+    'Ritmo y detalle',
+    'stopwatch-outline',
+    'swift',
+    'Lee una vez y recuerda un dato preciso.',
+  ],
+  reading: [
+    'Lectura por bloques',
+    'reorder-three-outline',
+    'swift',
+    'Une fragmentos para reconstruir una frase.',
+  ],
+  focus_circle: [
+    'Pausa de enfoque',
+    'scan-circle-outline',
+    'calm',
+    'Observa el centro y responde al cambio.',
+  ],
+  wordspan: [
+    'Cadena de palabras',
+    'link-outline',
+    'memo',
+    'Crea una escena para recordar el orden.',
+  ],
+  loci: ['Palacio de la memoria', 'business-outline', 'loci', 'Asocia cada objeto a un lugar.'],
+  comprehension: [
+    'Comprensión',
+    'search-outline',
+    'joy',
+    'Encuentra dos pistas que apoyen la misma idea.',
+  ],
+  freereading: ['Lectura libre', 'mic-outline', 'memo', 'Lee y cuéntame la idea sin mirar.'],
+  boss: [
+    'Reto combinado',
+    'layers-outline',
+    'boss',
+    'Recuerda la serie y después explica la decisión.',
+  ],
 };
+const groups: [string, string[], string][] = [
+  [
+    'Ritmo y atención',
+    [
+      'schulte',
+      'rhythm',
+      'shapes',
+      'center',
+      'baseline',
+      'reading',
+      'reading_test',
+      'focus_circle',
+    ],
+    '#E4EED6',
+  ],
+  [
+    'Memoria y comprensión',
+    ['wordspan', 'loci', 'comprehension', 'freereading', 'boss'],
+    '#F6E6D6',
+  ],
+  ['Retos de lógica', QUESTS.map((q) => q.id), '#E3EDF6'],
+];
 
-export function Practice({initial,onClose}:{initial?:string;onClose:()=>void}){
-  const [id,choose]=useState(initial);
-  const {data,send,temporary}=useEdition();
-  const [news,enter]=useState(false);
-  const edition=news?data?.current:undefined;
-  const [classic,change]=useState(false);
-  const [tutor,chat]=useState(false);
-  const reduced=useReduced();
-  const wide=useWindowDimensions().width>=980;
-  const {accent,paper,tint,guest}=useAppearance();
-  const quest=QUESTS.find(item=>item.id===(edition?editions[edition.index].id:id));
-  const items=classic?Object.keys(games):QUESTS.map(q=>q.id);
-  const goBack=()=>{
-    if(tutor) chat(false);
-    else if(edition){
-      if(edition.stage===2&&edition.results.length===3)send({type:'next'});
-      enter(false);
-    }
-    else if(id&&!initial)choose(undefined);
-    else onClose();
+export function Shortcuts({ choose, all }: { choose: (id: string) => void; all: () => void }) {
+  const { accent, tint } = useAppearance();
+  const { width } = useWindowDimensions();
+  return (
+    <View style={{ gap: 3 }}>
+      <View style={u.between}>
+        <Text style={u.h2}>Ejercicios</Text>
+        <Link label="Ver todos" icon="grid-outline" run={all} />
+      </View>
+      <View style={u.row}>
+        {['schulte', 'rhythm'].map((id, i) => (
+          <Pressable
+            key={id}
+            accessibilityRole="button"
+            accessibilityLabel={classics[id][0]}
+            onPress={() => choose(id)}
+            style={({ pressed }) => [
+              u.row,
+              {
+                flex: 1,
+                paddingHorizontal: width < 385 ? 9 : 14,
+                gap: 8,
+                minHeight: 65,
+                borderRadius: 17,
+                backgroundColor: pressed ? tint : i ? '#F6E6D6' : '#E4EED6',
+              },
+            ]}
+          >
+            <Ionicons name={classics[id][1]} size={23} color={accent} />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 15,
+                lineHeight: 19,
+                fontFamily: font.bodyBold,
+                color: ink,
+              }}
+            >
+              {classics[id][0]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function ExerciseStudio() {
+  const owner = useTrail((s) => s.owner);
+  return <Studio key={owner} />;
+}
+function Studio() {
+  const [id, choose] = useState<string>();
+  const { data, send, temporary } = useEdition();
+  const wide = useWindowDimensions().width >= 980;
+  const { accent, paper, tint } = useAppearance();
+  const reader = useReader();
+  const tick = useNow();
+  const owner = useTrail((s) => s.owner);
+  const plan = todayPlan(reader.attempts ?? [], Math.max(tick, Date.now()));
+  const path = ladder(reader.attempts ?? []);
+  const world = reader.mapWorld ?? 1;
+  const route =
+    world === 1 ? coastState(reader.attempts ?? []) : worldState(world, reader.attempts ?? []);
+  const [fromClass, setFromClass] = useState(false);
+  const [filter, select] = useState(0);
+  const reduced = useReduced();
+  const edition = id === 'news' ? data?.current : undefined;
+  const close = () => {
+    if (edition?.stage === 2 && edition.results.length === 3) send({ type: 'next' });
+    setFromClass(false);
+    choose(undefined);
   };
-  return <Modal visible animationType={reduced?'none':'fade'} onRequestClose={goBack}>
-    <SafeAreaView style={{flex:1,backgroundColor:paper}}>
-      <KeyboardAvoidingView style={{flex:1,display:tutor?'none':'flex'}} behavior={Platform.OS==='ios'?'padding':undefined}>
-        <View style={[u.between,{paddingHorizontal:16,paddingVertical:8,alignSelf:'center',maxWidth:1140,width:'100%'}]}>
-          <Link icon="arrow-back" label={initial?'Volver al valle':id||edition?'Ejercicios':'Ruta'} run={goBack}/>
-          {(id||edition)?<Link icon="chatbubble-ellipses-outline" label="Tutor" run={()=>{if(edition)send({type:"assist"});chat(true);}}/>:
-            <Text style={u.note}>Sin puntuación</Text>}
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }} edges={['top', 'left', 'right']}>
+      <ScrollView
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: wide ? 1170 : 680,
+          alignSelf: 'center',
+          paddingHorizontal: wide ? 24 : 18,
+          paddingTop: wide ? 22 : 14,
+          paddingBottom: 36,
+          gap: 17,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: wide ? 'row' : 'column',
+            gap: wide ? 32 : 12,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ gap: 12, width: wide ? '48%' : '100%' }}>
+            <Text
+              style={[u.h1, wide && { fontSize: 47, lineHeight: 52 }]}
+              accessibilityRole="header"
+            >
+              Ejercicios
+            </Text>
+            <Link
+              icon="map-outline"
+              label={
+                worldThemes[world].title +
+                (route.finished ? ' · Completado' : ' · Paso ' + (route.completed + 1) + ' de 12')
+              }
+              run={() => router.navigate('/(tabs)/ruta')}
+            />
+          </View>
+          {filter <= 1 ? (
+            <VideoLesson
+              featured
+              lesson={blocks}
+              run={() => {
+                setFromClass(true);
+                choose('rhythm');
+              }}
+            />
+          ) : (
+            <Image
+              source={require('../../assets/quests/practice.jpg')}
+              resizeMode="cover"
+              style={{ width: wide ? '49%' : '100%', height: wide ? 168 : 98, borderRadius: 19 }}
+            />
+          )}
         </View>
-        {edition?<Newsroom key={edition.index+'-'+edition.stage} r={edition} send={send} temporary={temporary}
-          close={goBack} practice={key=>{goBack();change(!!games[key]);choose(key);}} another={()=>{send({type:'next'});send({type:'start'});}}/>:
-        quest?<Lab key={quest.id} id={quest.id} done={goBack} doneLabel={initial?'Volver al valle':'Ver ejercicios'}/>:
-        id?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{width:'100%',maxWidth:650,alignSelf:'center',paddingHorizontal:16,paddingBottom:50,gap:16}}>
-          <View style={u.between}>
-            <Text style={[u.h1,{flex:1}]}>{classics[id]}</Text>
-            <Guide name={EXERCISES[id].mascot} size={65} interactive/>
-          </View>
-          <ExerciseDemo id={id}/>
-          <ClassicWarmup id={id} defaultOpen/>
-          <Link label="Elegir otro ejercicio" run={goBack} icon="grid-outline"/>
-        </ScrollView>:
-        <ScrollView contentContainerStyle={{width:'100%',maxWidth:wide?1110:660,alignSelf:'center',paddingHorizontal:18,paddingBottom:46,gap:18}}>
-          <View style={[u.between,{marginTop:wide?18:0}]}>
-            <View style={{flex:1,gap:6}}>
-              <Text style={u.label}>Práctica libre</Text>
-              <Text style={[u.h1,wide&&{fontSize:47,lineHeight:52}]} accessibilityRole="header">Elige un ejercicio</Text>
+        <View style={{ flexDirection: 'row', alignSelf: wide ? 'flex-start' : 'stretch', gap: 4 }}>
+          {['Todos', 'Ritmo', 'Memoria', 'Lógica', 'Prensa'].map((label, i) => (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === i }}
+              onPress={() => select(i)}
+              style={({ pressed }) => ({
+                flex: wide ? undefined : i === 2 ? 1.32 : 1,
+                minHeight: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: wide ? 22 : 0,
+                borderRadius: 22,
+                backgroundColor: filter === i ? accent : pressed ? tint : '#FFFEFA',
+              })}
+            >
+              <Text
+                style={{
+                  fontFamily: font.bodyBold,
+                  color: filter === i ? 'white' : ink,
+                  fontSize: wide ? 16 : 13,
+                }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <Reveal reduced={reduced} key={filter} style={{ gap: 22 }}>
+          {groups.map(([name, keys, bg], n) =>
+            filter && filter !== n + 1 ? null : (
+              <View key={name} style={{ gap: 10 }}>
+                <Text style={u.h2}>{name}</Text>
+                <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: 10 }}>
+                  {keys.map((key) => {
+                    const item = classics[key];
+                    const label = item?.[0] ?? labs[key].title;
+                    const skill =
+                      key === 'schulte' && reader.schulte
+                        ? 'Reto ' +
+                          Math.min(15, path.stage + 1) +
+                          ' · ' +
+                          reader.schulte.rounds +
+                          (reader.schulte.rounds === 1
+                            ? ' tabla completada'
+                            : ' tablas completadas')
+                        : key === 'rhythm' && reader.pace
+                          ? 'Último ritmo elegido · ' + reader.pace + ' ppm'
+                          : (item?.[3] ?? QUESTS.find((q) => q.id === key)?.skill);
+                    return (
+                      <Pressable
+                        key={key}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        onPress={() => choose(key)}
+                        style={({ pressed }) => [
+                          u.card,
+                          u.row,
+                          {
+                            width: wide ? '49%' : '100%',
+                            padding: 13,
+                            gap: 12,
+                            backgroundColor: pressed ? tint : '#FFFEFA',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={{
+                            width: 46,
+                            height: 46,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            borderRadius: 15,
+                            backgroundColor: bg,
+                          }}
+                        >
+                          <Ionicons
+                            name={item?.[1] ?? 'git-branch-outline'}
+                            size={23}
+                            color={ink}
+                          />
+                        </View>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={[u.body, { fontFamily: font.bodyBold, fontSize: 17 }]}>
+                            {label}
+                          </Text>
+                          <Text style={u.note}>{skill}</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={17} color={accent} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ),
+          )}
+          {(!filter || filter === 4) && data && (
+            <View style={{ gap: 10 }}>
+              <Text style={u.h2}>Casos de prensa</Text>
+              <EditionCard
+                archive={data}
+                open={() => {
+                  send({ type: 'start' });
+                  choose('news');
+                }}
+              />
             </View>
-            <Guide name={classic?'memo':'swift'} size={wide?80:60} interactive/>
-          </View>
-          {data&&<EditionCard archive={data} open={()=>{send({type:'start'});enter(true);}}/>}
-          <Text style={u.note}>Practica a tu ritmo. Los casos se guardan en este dispositivo y no cambian tus XP ni tu racha.</Text>
-          <View style={[u.row,{padding:4,borderRadius:16,backgroundColor:tint,alignSelf:wide?'flex-start':'stretch'}]}>
-            {['Retos · 7','Clásicos · 9'].map((label,i)=>{
-              const active=classic===(i===1);
-              return <Pressable key={label} accessibilityRole="button" accessibilityState={{selected:active}}
-                onPress={()=>change(i===1)} style={[wide?{width:180}:{flex:1},{minHeight:46,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:active?accent:'transparent'}]}>
-                <Text style={{fontFamily:font.bodyBold,color:active?'white':ink,fontSize:15}}>{label}</Text>
-              </Pressable>;
-            })}
-          </View>
-          <Reveal key={String(classic)} reduced={reduced} style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
-            {items.map((key,i)=>{
-              const label=classic?classics[key]:labs[key].title;
-              const skill=classic?games[key](false).title:QUESTS[i].skill;
-              const bg=['#E2EDD6','#FAE6D1','#E3EDF6','#F8EFCF','#F0E7F7'][i%5];
-              return <Pressable key={key} accessibilityRole="button" accessibilityLabel={label}
-                onPress={()=>choose(key)} style={({pressed})=>[u.card,u.row,wide&&{width:'49%',minHeight:102},
-                  {padding:15,gap:13,backgroundColor:pressed?tint:'#FFFEFA'}]}>
-                <View style={{width:45,height:45,alignItems:'center',justifyContent:'center',borderRadius:15,backgroundColor:bg}}>
-                  <Text style={{color:ink,fontFamily:font.headingBold,fontSize:18}}>0{i+1}</Text>
-                </View>
-                <View style={{flex:1,gap:3}}>
-                  <Text style={[u.body,{fontFamily:font.bodyBold,fontSize:17}]}>{label}</Text>
-                  <Text style={u.note}>{skill}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={accent}/>
-              </Pressable>;
-            })}
-          </Reveal>
-        </ScrollView>}
-      </KeyboardAvoidingView>
-      {tutor&&(quest?<Tutor quest={quest} step="lab" guest={guest} onClose={goBack}/>:
-        <AIChatbot exerciseId={id} mode="modal" guest={guest} onClose={goBack}/>)}
+          )}
+          {!filter && (
+            <View style={{ gap: 8 }}>
+              <Text style={u.label}>Práctica libre · Sugerencia</Text>
+              <Coach name={classics[plan.id][2]} message={plan.message} />
+              <Link
+                icon="arrow-forward-circle-outline"
+                label={plan.action}
+                run={() => {
+                  if (owner && plan.span)
+                    useReaderSettings.getState().save(owner, { span: plan.span });
+                  choose(plan.id);
+                }}
+              />
+            </View>
+          )}
+          <Text style={u.note}>
+            Completa un ejercicio para sumar un día de práctica. Si cumples el objetivo del paso
+            actual, también avanzas en tu ruta.
+          </Text>
+        </Reveal>
+      </ScrollView>
+      {id && (id !== 'news' || edition) && (
+        <Practice
+          initial={id}
+          lessonSpan={fromClass ? 2 : undefined}
+          origin="Ejercicios"
+          onClose={close}
+          news={edition ? { edition, send, temporary, choose } : undefined}
+        />
+      )}
     </SafeAreaView>
-  </Modal>;
+  );
+}
+
+type News = {
+  edition: NonNullable<NonNullable<ReturnType<typeof useEdition>['data']>['current']>;
+  send: ReturnType<typeof useEdition>['send'];
+  temporary: boolean;
+  choose: (id: string) => void;
+};
+export function Practice({
+  initial: id,
+  lessonSpan,
+  coastStep,
+  returnToMap,
+  origin = coastStep ? 'Mi ruta' : 'Volver al valle',
+  onClose,
+  news,
+}: {
+  initial: string;
+  lessonSpan?: number;
+  coastStep?: number;
+  returnToMap?: () => void;
+  origin?: string;
+  onClose: () => void;
+  news?: News;
+}) {
+  const [tutor, chat] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const reduced = useReduced();
+  const { paper, guest } = useAppearance();
+  const quest = QUESTS.find((item) => item.id === (news ? editions[news.edition.index].id : id));
+  const completeStep = coastStep ? (returnToMap ?? onClose) : undefined;
+  const goBack = () => (tutor ? chat(false) : onClose());
+  const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
+  return (
+    <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={goBack}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, display: tutor ? 'none' : 'flex' }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View
+            style={[
+              u.between,
+              {
+                paddingHorizontal: 16,
+                paddingVertical: 6,
+                alignSelf: 'center',
+                maxWidth: quest ? 1140 : 660,
+                width: '100%',
+              },
+            ]}
+          >
+            <Link icon="arrow-back" label={origin} run={goBack} />
+            <Link
+              icon="chatbubble-ellipses-outline"
+              label="Tutor"
+              run={() => {
+                news?.send({ type: 'assist' });
+                chat(true);
+              }}
+            />
+          </View>
+          {news ? (
+            <Newsroom
+              key={news.edition.index + '-' + news.edition.stage}
+              r={news.edition}
+              send={news.send}
+              temporary={news.temporary}
+              close={goBack}
+              practice={(key) => {
+                onClose();
+                news.choose(key);
+              }}
+              another={() => {
+                news.send({ type: 'next' });
+                news.send({ type: 'start' });
+              }}
+            />
+          ) : quest ? (
+            <Lab
+              key={quest.id}
+              id={quest.id}
+              done={goBack}
+              doneLabel={origin === 'Ejercicios' ? 'Ver ejercicios' : origin}
+            />
+          ) : (
+            <ScrollView
+              ref={scroll}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                width: '100%',
+                maxWidth: 640,
+                alignSelf: 'center',
+                paddingHorizontal: 17,
+                paddingBottom: 36,
+                gap: 14,
+              }}
+            >
+              {id === 'schulte' ? (
+                <Schulte onTop={top} coastStep={coastStep} returnToMap={completeStep} />
+              ) : id === 'center' || id === 'shapes' ? (
+                <Attention mode={id} paused={tutor} onTop={top} returnToMap={completeStep} />
+              ) : id === 'baseline' ? (
+                <Baseline paused={tutor} onTop={top} close={goBack} returnToMap={completeStep} />
+              ) : id === 'rhythm' ? (
+                <Rhythm
+                  lessonSpan={lessonSpan}
+                  paused={tutor}
+                  onTop={top}
+                  coastStep={coastStep}
+                  returnToMap={completeStep}
+                />
+              ) : (
+                <>
+                  <Text style={u.h1} accessibilityRole="header">
+                    {classics[id][0]}
+                  </Text>
+                  <Coach name={classics[id][2]} message={classics[id][3]} />
+                  <ClassicWarmup id={id} defaultOpen />
+                  <ExerciseDemo id={id} />
+                </>
+              )}
+            </ScrollView>
+          )}
+        </KeyboardAvoidingView>
+        {tutor &&
+          (quest ? (
+            <Tutor quest={quest} step="lab" guest={guest} onClose={goBack} />
+          ) : (
+            <AIChatbot
+              exerciseId={
+                id === 'center' || id === 'shapes'
+                  ? 'focus_circle'
+                  : id === 'baseline'
+                    ? 'reading_test'
+                    : id === 'rhythm'
+                      ? 'reading'
+                      : id
+              }
+              mode="modal"
+              guest={guest}
+              onClose={goBack}
+            />
+          ))}
+      </SafeAreaView>
+    </Modal>
+  );
 }

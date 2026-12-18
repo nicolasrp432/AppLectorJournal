@@ -13,6 +13,49 @@ const src = path.join(dist, 'index.html');
 const dst = path.join(dist, '404.html');
 
 if (fs.existsSync(src)) {
+  // Some static hosts exclude node_modules paths even inside Expo's exported assets.
+  // Emit the fonts at first-class URLs and preload the icons before hydration.
+  const crypto = require('node:crypto');
+  const folder = path.join(dist, 'fonts');
+  fs.mkdirSync(folder, { recursive: true });
+  const preload = new Set();
+  let html = fs.readFileSync(src, 'utf8').replace('lang="en"', 'lang="es"');
+  const entry = html.match(/src="(\/_expo\/static\/js\/web\/entry-[\w-]+\.js)"/)?.[1];
+  if (!entry) throw Error('Expo entry missing');
+  const script = path.join(dist, entry);
+  const bundle = fs
+    .readFileSync(script, 'utf8')
+    .replace(/\/assets\/node_modules\/[\w@./-]+\.ttf/g, (url) => {
+      const file = path.basename(url);
+      fs.copyFileSync(path.join(dist, url), path.join(folder, file));
+      if (/^(Ionicons|MaterialCommunityIcons|Lexend_700Bold)\./.test(file)) preload.add(file);
+      return '/fonts/' + file;
+    });
+  if (![...preload].some((file) => file.startsWith('Ionicons.'))) throw Error('Missing Ionicons');
+  const hashed =
+    '/_expo/static/js/web/entry-' +
+    crypto.createHash('sha256').update(bundle).digest('hex').slice(0, 32) +
+    '.js';
+  fs.writeFileSync(path.join(dist, hashed), bundle);
+  if (entry !== hashed) fs.unlinkSync(script);
+  fs.copyFileSync(path.join(__dirname, 'assets/favicon.png'), path.join(dist, 'lector.png'));
+  html = html
+    .replace(entry, hashed)
+    .replace(
+      '<link rel="icon" href="/favicon.ico" />',
+      [
+        '<link rel="icon" type="image/png" href="/lector.png" />',
+        '<link rel="apple-touch-icon" href="/lector.png" />',
+        '<meta name="theme-color" content="#123E34" />',
+        ...[...preload].map(
+          (file) =>
+            '<link rel="preload" as="font" type="font/ttf" crossorigin href="/fonts/' +
+            file +
+            '" />',
+        ),
+      ].join('\n'),
+    );
+  fs.writeFileSync(src, html);
   require('./scripts/public-supabase.cjs').verifyBundle(dist, process.env);
   fs.copyFileSync(src, dst);
   console.log('✅ Copied index.html → 404.html (SPA fallback)');

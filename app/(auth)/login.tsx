@@ -20,7 +20,7 @@ export default function LoginScreen() {
     if (loading) return;
     setLoading(true);
     setError('');
-    const { error: err } = await supabase.auth.signInWithPassword({ email:email.trim(), password });
+    const { error: err } = await supabase.auth.signInWithPassword({ email:email.trim(), password }).catch(()=>({error:{message:'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.'}}));
     setLoading(false);
     if (err) {
       const msg = err.message.toLowerCase();
@@ -85,7 +85,7 @@ export default function LoginScreen() {
         }
       }
     } catch (err: any) {
-      console.warn('Error en Google Sign-in:', err);
+      setLoading(false);
       setError(err.message || 'Error al iniciar sesión con Google.');
     } finally {
       // Nota: En web, redireccionamos fuera, por lo que loading puede quedar en true hasta salir

@@ -1,49 +1,159 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { QUESTS } from '../../constants/quests';
+import { useReader, useReaderSettings } from '../../store/useReaderSettings';
+import { useTrainingStatus, refreshTraining } from '../../store/useTrainingSync';
 import { useTrail } from '../../store/useTrail';
-import { Button, Link, u } from './ui';
+import type { SyncStatus } from '../../lib/missionCloud';
+import { Button, Link, u, font, ink } from './ui';
 
 export function SyncPanel() {
-  const owner = useTrail(s=>s.owner);
-  return owner && owner !== 'guest' && owner !== 'local' ? <Panel key={owner}/> : null;
+  const owner = useTrail((s) => s.owner);
+  return owner && owner !== 'guest' && owner !== 'local' ? (
+    <Panel key={owner} owner={owner} />
+  ) : null;
 }
 
-function Panel() {
-  const {ready,error,syncEnabled,syncStatus,syncedAt,sync,setSync,trail} = useTrail();
-  const [expanded,show]=useState(false);
-  const [copies,view]=useState(false);
+function statusText(status: SyncStatus, at?: number) {
+  switch (status) {
+    case 'busy':
+      return 'Sincronizando…';
+    case 'ok':
+      return at
+        ? 'Al día · ' +
+            new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+        : 'Al día';
+    case 'paused':
+      return 'Termina o descarta la misión en curso para combinar el progreso.';
+    case 'pending':
+      return 'Pendiente. Se reintentará al recuperar la conexión.';
+    case 'unavailable':
+      return 'Servicio no disponible. El avance sigue aquí.';
+    case 'storage':
+      return 'No se pudo guardar en el dispositivo.';
+    default:
+      return 'Solo en este dispositivo';
+  }
+}
+function Panel({ owner }: { owner: string }) {
+  const { ready, error, syncEnabled, syncStatus, syncedAt, sync, setSync, trail } = useTrail();
+  const training = !!useReader().trainingSync;
+  const failed = useReaderSettings((s) => s.failed);
+  const save = useReaderSettings((s) => s.save);
+  const cloud = useTrainingStatus();
+  const [expanded, show] = useState(false);
+  const [copies, view] = useState(false);
   if (!ready) return null;
-  const messages = {
-    off:'Solo en este dispositivo',
-    busy:'Sincronizando…',
-    paused:'La sincronización continuará al terminar o descartar la misión pendiente.',
-    pending:'Sin confirmar. El progreso queda aquí. Volveremos a intentarlo con conexión.',
-    unavailable:'Tu cuenta aún no tiene acceso a la sincronización. Tus misiones siguen guardadas aquí.',
-    storage:'No se pudo guardar tu preferencia. Compruébala al volver a abrir la app.',
-    ok:'Última sincronización · '+(syncedAt ? new Date(syncedAt).toLocaleString('es-ES') : ''),
+  const canTrain = !failed && training;
+  const trainingStatus = failed
+    ? 'storage'
+    : !training
+      ? 'off'
+      : cloud.owner !== owner
+        ? 'busy'
+        : cloud.status;
+  const valleyStatus = error ? 'storage' : syncStatus;
+  const complete = trainingStatus === 'ok' && valleyStatus === 'ok';
+  const busy = trainingStatus === 'busy' || valleyStatus === 'busy';
+  const both = training && syncEnabled;
+  const run = () => {
+    if (useTrail.getState().owner !== owner) return;
+    if (!failed) {
+      if (canTrain) refreshTraining();
+      else save(owner, { trainingSync: true });
+    }
+    if (!error) void (syncEnabled ? sync() : setSync(true));
   };
-  return <View style={u.card}>
-    <Text style={u.label}>Progreso entre dispositivos</Text>
-    <Text accessibilityLiveRegion="polite" style={u.body}>
-      {error?'El almacenamiento local no responde. Se ha pausado la sincronización.':messages[syncStatus]}
-    </Text>
-    <Link icon={expanded?'chevron-up':'cloud-outline'}
-      label={expanded?'Cerrar opciones':syncEnabled?'Gestionar sincronización':'Cómo sincronizar'}
-      run={()=>show(!expanded)}/>
-    {expanded&&<>
-      <Text style={u.note}>Al activar, se combinan las misiones terminadas, los repasos y las prácticas de tu cuenta. Se guardan en Supabase sus fechas, las ideas que marcaste, las omisiones y el acierto. Los textos, el audio, las opciones elegidas y los borradores quedan fuera.</Text>
-      <Text style={u.note}>Actívalo en cada dispositivo. Si coinciden dos intentos, cuenta el primero válido. El otro suma práctica. Pausar detiene los próximos envíos desde aquí y conserva los datos ya guardados.</Text>
-      {!error&&syncStatus!=='busy'&&syncStatus!=='paused'&&<Button secondary icon="sync-outline"
-        label={syncEnabled?'Sincronizar ahora':'Activar y combinar'} run={()=>syncEnabled?void sync():void setSync(true)}/>}
-      {(syncEnabled||syncStatus==='storage')&&<Link label="Pausar en este dispositivo" icon="pause-circle-outline" run={()=>void setSync(false)}/>}
-    </>}
-    {!!trail.localCopies?.length&&<>
-      <Link label={copies?'Ocultar respuestas adicionales':'Ver respuestas de intentos duplicados'} run={()=>view(!copies)}/>
-      {copies&&trail.localCopies.map(c=><View key={c.id+'-'+c.at}>
-        <Text style={u.note}>{QUESTS.find(q=>q.id===c.id)?.title} · {new Date(c.at).toLocaleString('es-ES')}</Text>
-        <Text style={u.body}>{c.answer}</Text>
-      </View>)}
-    </>}
-  </View>;
+  return (
+    <View style={u.card}>
+      <View style={u.row}>
+        <Ionicons name={complete ? 'cloud-done-outline' : 'cloud-outline'} size={25} color={ink} />
+        <Text style={[u.h2, { flex: 1, fontSize: 21 }]}>Progreso en la nube</Text>
+      </View>
+      <Text style={u.note}>
+        Entra con esta cuenta y activa la sincronización en cada dispositivo. Se combinan pasos,
+        ejercicios, misiones y repasos. Tus XP de aventura e insignias se calculan a partir de esos
+        resultados.
+      </Text>
+      <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
+        <Text style={u.note}>
+          <Text style={{ fontFamily: font.bodyBold, color: ink }}>Mundos y ejercicios · </Text>
+          {statusText(trainingStatus, cloud.syncedAt)}
+        </Text>
+        <Text style={u.note}>
+          <Text style={{ fontFamily: font.bodyBold, color: ink }}>Misiones del valle · </Text>
+          {statusText(valleyStatus, syncedAt)}
+        </Text>
+      </View>
+      {!both && (
+        <Text style={u.note}>
+          Supabase guarda fechas, niveles, tiempos, aciertos e ideas marcadas. El audio, las
+          respuestas escritas y los borradores se quedan aquí. La partida de invitado se mantiene
+          separada.
+        </Text>
+      )}
+      {!failed && !error && (
+        <Button
+          icon={complete ? 'checkmark-circle-outline' : 'sync-outline'}
+          disabled={busy}
+          label={busy ? 'Sincronizando…' : both ? 'Sincronizar ahora' : 'Activar los seis mundos'}
+          run={run}
+        />
+      )}
+      <Link
+        icon={expanded ? 'chevron-up' : 'options-outline'}
+        label={expanded ? 'Cerrar opciones' : 'Elegir qué sincronizar'}
+        run={() => show(!expanded)}
+      />
+      {expanded && (
+        <>
+          <Text style={u.note}>
+            Pausar detiene el intercambio en este dispositivo y conserva los datos ya guardados. Las
+            preferencias de lectura y el mundo que estás viendo se eligen en cada dispositivo.
+          </Text>
+          {(!failed || training) && (
+            <Link
+              label={training ? 'Pausar mundos y ejercicios' : 'Activar mundos y ejercicios'}
+              icon={training ? 'pause-circle-outline' : 'cloud-outline'}
+              run={() => save(owner, { trainingSync: !training })}
+            />
+          )}
+          {canTrain && trainingStatus !== 'busy' && (
+            <Link label="Actualizar ejercicios" icon="sync-outline" run={refreshTraining} />
+          )}
+          {(!error || syncEnabled) && (
+            <Link
+              label={syncEnabled ? 'Pausar el valle' : 'Activar el valle'}
+              icon={syncEnabled ? 'pause-circle-outline' : 'cloud-outline'}
+              run={() => void setSync(!syncEnabled)}
+            />
+          )}
+          {syncEnabled && !error && valleyStatus !== 'busy' && (
+            <Link label="Actualizar misiones" icon="sync-outline" run={() => void sync()} />
+          )}
+        </>
+      )}
+      {!!trail.localCopies?.length && (
+        <>
+          <Link
+            label={
+              copies ? 'Ocultar respuestas adicionales' : 'Ver respuestas de intentos duplicados'
+            }
+            run={() => view(!copies)}
+          />
+          {copies &&
+            trail.localCopies.map((c) => (
+              <View key={c.id + '-' + c.at}>
+                <Text style={u.note}>
+                  {QUESTS.find((q) => q.id === c.id)?.title} ·{' '}
+                  {new Date(c.at).toLocaleString('es-ES')}
+                </Text>
+                <Text style={u.body}>{c.answer}</Text>
+              </View>
+            ))}
+        </>
+      )}
+    </View>
+  );
 }

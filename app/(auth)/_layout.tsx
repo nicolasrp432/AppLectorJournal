@@ -1,11 +1,13 @@
+import { useReduced,paper } from '../../components/quests/ui';
 import { Stack } from 'expo-router';
 
 export default function AuthLayout() {
+  const reduced=useReduced();
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        animation: 'slide_from_right',
+        contentStyle:{backgroundColor:paper},animation:reduced?'none':'fade_from_bottom',
       }}
     />
   );

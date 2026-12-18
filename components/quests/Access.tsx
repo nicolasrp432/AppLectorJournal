@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Guide, Wordmark } from './Guide';
-import { Button, Link, ink, paper, sub, u } from './ui';
+import { Reveal,useReduced,Button, Link, ink, paper, sub, u } from './ui';
 import { art } from './Valley';
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
   submit:()=>void; google:()=>void; confirmed?:boolean;
 };
 export function Access(props:Props){
+  const reduced=useReduced();
+  const [focus,mark]=useState('');
   const [show,setShow]=useState(false);
   const {width,height}=useWindowDimensions();
   const wide=width>=920;
@@ -20,8 +22,8 @@ export function Access(props:Props){
   const field=(title:string,value:string,set:(s:string)=>void,type:'name'|'email'|'password')=>
     <View style={{gap:6}}>
       <Text style={u.note}>{title}</Text>
-      <View style={[u.card,u.row,{paddingHorizontal:14,paddingVertical:2,borderRadius:14}]}>
-        <TextInput value={value} onChangeText={set} accessibilityLabel={title}
+      <View style={[u.card,u.row,{paddingHorizontal:14,paddingVertical:2,borderRadius:14},focus===type&&{borderColor:ink,backgroundColor:'#F3F7EF'}]}>
+        <TextInput onFocus={()=>mark(type)} onBlur={()=>mark('')} value={value} onChangeText={set} accessibilityLabel={title}
           editable={!props.busy} keyboardType={type==='email'?'email-address':'default'} autoCorrect={false}
           secureTextEntry={type==='password'&&!show} autoCapitalize={type==='name'?'words':'none'}
           autoComplete={type==='password'?(register?'new-password':'current-password'):type}
@@ -40,13 +42,13 @@ export function Access(props:Props){
         </View>
         <View style={{flex:1,flexDirection:wide?'row':'column',alignItems:'center',justifyContent:'center',gap:wide?72:0}}>
           {wide&&<Image source={art.study} style={{flex:1,maxWidth:520,height:Math.max(500,Math.min(700,height-142)),borderRadius:24,borderTopLeftRadius:230,borderTopRightRadius:230}}/>}
-          <View style={{width:'100%',maxWidth:wide?430:520,flexShrink:1,gap:16,paddingVertical:18}}>
+          <Reveal reduced={reduced} key={String(props.confirmed)} style={{width:'100%',maxWidth:wide?430:520,flexShrink:1,gap:16,paddingVertical:18}}>
             <View style={u.between}>
               <View style={{flex:1,gap:10}}>
                 <Text style={u.label}>Tu cuenta</Text>
                 <Text accessibilityRole="header" style={[u.h1,wide&&{fontSize:47,lineHeight:52}]}>{props.confirmed?'Revisa tu correo':register?'Crea tu cuenta':'Qué bueno verte de nuevo.'}</Text>
               </View>
-              <Guide name={register?'joy':'focus'} size={64}/>
+              <Guide name={register?'joy':'focus'} interactive mood={props.error?'retry':focus?'read':'idle'} size={64}/>
             </View>
             {props.confirmed?<><Text style={u.body}>Abre el enlace enviado a {props.email} para confirmar tu cuenta y vuelve para entrar.</Text>
               <Button label="Ir al inicio de sesión" run={()=>router.replace('/(auth)/login')}/></>:<>
@@ -65,7 +67,7 @@ export function Access(props:Props){
                 </Pressable>
               </View>
             </>}
-          </View>
+          </Reveal>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

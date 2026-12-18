@@ -5,7 +5,7 @@ import type { Mode } from './trail';
 export const xpFor = (mode:Mode) => mode==='new'?50:mode==='review'?25:0;
 export const expeditionXP = ({completed,reviewed}:{completed:number;reviewed:number}) =>
   completed*xpFor('new') + reviewed*xpFor('review');
-export const milestones:Record<string,number> = {'theme-lagoon':50,'theme-berry':200,'theme-indigo':400};
+export const milestones:Record<string,number> = {'badge-compass':10,'bg-dawn':30,'theme-lagoon':50,'avatar-swift':100,'theme-berry':200,'theme-indigo':400};
 
 export function challenge(id:string) {
   if(id==='panaderia'||id==='audio') return {level:1,label:'Con guía',goal:id==='audio'?

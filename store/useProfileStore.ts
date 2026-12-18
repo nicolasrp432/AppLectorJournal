@@ -118,12 +118,12 @@ export const useProfileStore = create<ProfileState>()(
 
       fetchProfile: async () => {
         set({ isLoading: true });
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .single();
-        if (!error && data) set({ profile: data as Profile });
-        set({ isLoading: false });
+        try {
+          const id=(await supabase.auth.getSession()).data.session?.user.id;
+          if (!id) return;
+          const { data, error } = await supabase.from('profiles').select('*').eq('id',id).single();
+          if (!error && data && (await supabase.auth.getSession()).data.session?.user.id===id) set({profile:data as Profile});
+        } finally {set({ isLoading: false });}
       },
 
       addXP: async (amount: number) => {
@@ -181,34 +181,20 @@ export const useProfileStore = create<ProfileState>()(
         const { data: authData } = await supabase.auth.getSession();
         if (!authData.session) return null;
         const userId = authData.session.user.id;
-        const ext = mimeType.split('/')[1] ?? 'jpg';
-        const path = `${userId}/avatar.${ext}`;
+        if(userId!==current.id || !['image/png','image/jpeg','image/webp'].includes(mimeType)) return null;
+        const path = userId+'/avatar.'+mimeType.split('/')[1];
         try {
-          let body: any;
-          if (base64) {
-            body = decodeBase64ToArrayBuffer(base64);
-          } else {
-            const res = await fetch(uri);
-            body = await res.blob();
-          }
-
-          const { error } = await supabase.storage
-            .from('avatars')
-            .upload(path, body, { upsert: true, contentType: mimeType });
-          if (error) {
-            console.warn('Supabase storage upload failed, falling back to local path:', error);
-            await get().updateProfile({ avatar_url: uri });
-            return uri;
-          }
-          const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);
-          const urlWithBust = `${publicUrl}?t=${Date.now()}`;
-          await get().updateProfile({ avatar_url: urlWithBust });
-          return urlWithBust;
-        } catch (e) {
-          console.warn('Catch error in uploadAvatar, falling back to local path:', e);
-          await get().updateProfile({ avatar_url: uri });
-          return uri;
-        }
+          const body=base64?decodeBase64ToArrayBuffer(base64):await (await fetch(uri)).arrayBuffer();
+          if(!body.byteLength || body.byteLength>5242880) return null;
+          const bucket=supabase.storage.from('avatars');
+          const {error}=await bucket.upload(path,body,{upsert:true,contentType:mimeType,cacheControl:'60'});
+          if(error || get().profile?.id!==userId) return null;
+          const url=bucket.getPublicUrl(path).data.publicUrl+'?t='+Date.now();
+          const saved=await supabase.from('profiles').update({avatar_url:url}).eq('id',userId).select('avatar_url').single();
+          if(saved.error || saved.data?.avatar_url!==url || get().profile?.id!==userId) return null;
+          set(state=>({profile:{...state.profile!,avatar_url:url}}));
+          return url;
+        } catch {return null;}
       },
 
       setProfileLocal: (profile: Profile) => set({ profile }),

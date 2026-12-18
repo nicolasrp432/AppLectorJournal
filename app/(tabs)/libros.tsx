@@ -49,7 +49,8 @@ function AccountLibrary() {
   const isLoadingMore = useLibraryStore(s => s.isLoadingMore);
   const fetchMore     = useLibraryStore(s => s.fetchMore);
   const userId        = useProfileStore(s => s.profile?.id);
-  const books         = list();
+  const owner=useTrail(s=>s.owner);
+  const books = list().filter(book=>book.user_id===owner);
   const {accent,paper}=useAppearance();
   const [query,setQuery]=useState('');
   const wide=useWindowDimensions().width>=980;
@@ -235,7 +236,11 @@ function AccountLibrary() {
           editItem={editItem}
           userId={userId}
           onClose={() => { setShowForm(false); setEditItem(null); }}
-          onAdd={insert}
+          onAdd={async item=>{
+            const added=await insert(item);
+            router.push({pathname:'/reader/[id]',params:{id:added.id,mode:'studio'}});
+            return added;
+          }}
           onUpdate={update}
         />
       )}
@@ -462,7 +467,8 @@ function BookFormModal({
         if (!resData.text) throw new Error('El PDF no contiene texto legible.');
         setContent(resData.text);
       } else {
-        const text = await (await fetch(asset.uri)).text();
+        const text = asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text();
+        if(!text.trim()||text.includes('\0'))throw Error('Selecciona un archivo TXT con texto legible.');
         setContent(text);
       }
     } catch (err: any) {
@@ -508,7 +514,9 @@ function BookFormModal({
   };
 
   const handleSubmit = async () => {
-    if (!title.trim()) return;
+    if (!title.trim()||!content.trim()||isLoading) return;
+    setIsLoading(true); setErrorMsg('');
+    try {
     if (isEdit && editItem) {
       await onUpdate(editItem.id, {
         title, author: author || null, content,
@@ -522,6 +530,8 @@ function BookFormModal({
       });
     }
     onClose();
+    }catch{setErrorMsg('No se pudo guardar el texto. Comprueba tu conexión e inténtalo de nuevo.')}
+    finally{setIsLoading(false);}
   };
 
   return (
@@ -571,6 +581,21 @@ function BookFormModal({
               placeholderTextColor={COLORS.subtle}
             />
             <View style={{ height: 12 }} />
+            {/* Sección colapsable: Subir archivo */}
+            <Collapsible title="Subir archivo (PDF o TXT)" icon="document-attach-outline" open={uploadOpen} onToggle={() => setUploadOpen(o => !o)}>
+              <Text style={styles.emptyHint}>Los PDF se envían al servicio de extracción de texto. También puedes pegar el contenido directamente.</Text>
+              <Pressable onPress={handlePickFile} disabled={isLoading} style={[styles.uploadBtn, isLoading && { opacity: 0.7 }]}>
+                <Ionicons name="document-attach-outline" size={20} color="#123E34" />
+                <Text style={styles.uploadBtnText}>Elegir archivo</Text>
+              </Pressable>
+              {isLoading && (
+                <View style={styles.uploadingContainer}>
+                  <ActivityIndicator color="#123E34" size="small" />
+                  <Text style={styles.uploadingText}>Procesando archivo…</Text>
+                </View>
+              )}
+            </Collapsible>
+
             <View style={styles.header}>
               <Text style={styles.fieldLabel}>Texto o contenido</Text>
               <Dictation value={content} onChangeText={setContent} disabled={isLoading}/>
@@ -624,26 +649,11 @@ function BookFormModal({
               />
             </Collapsible>
 
-            {/* Sección colapsable: Subir archivo */}
-            <Collapsible title="Subir archivo (PDF o TXT)" icon="document-attach-outline" open={uploadOpen} onToggle={() => setUploadOpen(o => !o)}>
-              <Text style={styles.emptyHint}>Los PDF se envían al servicio de extracción de texto. También puedes pegar el contenido directamente.</Text>
-              <Pressable onPress={handlePickFile} disabled={isLoading} style={[styles.uploadBtn, isLoading && { opacity: 0.7 }]}>
-                <Ionicons name="document-attach-outline" size={20} color="#123E34" />
-                <Text style={styles.uploadBtnText}>Elegir archivo</Text>
-              </Pressable>
-              {isLoading && (
-                <View style={styles.uploadingContainer}>
-                  <ActivityIndicator color="#123E34" size="small" />
-                  <Text style={styles.uploadingText}>Procesando con Inteligencia Artificial...</Text>
-                </View>
-              )}
-            </Collapsible>
-
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
             <View style={{ height: 8 }} />
-            <PushButton color={accent} onPress={handleSubmit} disabled={isLoading || !title.trim()}>
-              {isEdit ? 'Guardar cambios' : 'Guardar en Biblioteca'}
+            <PushButton color={accent} onPress={handleSubmit} disabled={isLoading || !title.trim() || !content.trim()}>
+              {isEdit ? 'Guardar cambios' : 'Guardar y leer'}
             </PushButton>
             <View style={{ height: 8 }} />
             <Pressable onPress={handleClose} style={{ alignItems: 'center', paddingVertical: 8 }}>

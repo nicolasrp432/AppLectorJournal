@@ -1,3 +1,6 @@
+import { useReader } from '../../store/useReaderSettings';
+import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
 import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
@@ -23,6 +26,7 @@ const valid = (r:unknown):r is Reading => {
 
 // The guest shelf never reads or mutates a signed-in library.
 export function GuestLibrary(){
+  const reader=useReader();
   const {accent,paper,tint}=useAppearance();
   const wide=useWindowDimensions().width>=980;
   const reduced=useReduced();
@@ -54,6 +58,21 @@ export function GuestLibrary(){
     if(lock.current) return;
     open(undefined);compose(false);ask(false);setError('');
   };
+  async function importText(){
+    if(lock.current) return;
+    lock.current=true; setBusy(true);setError('');
+    try{
+      const picked=await DocumentPicker.getDocumentAsync({type:'text/plain',copyToCacheDirectory:true});
+      if(picked.canceled) return;
+      const file=picked.assets[0];
+      if((file.size??0)>1500000) throw Error();
+      const contents=(await (file.file?.text()??fetch(file.uri).then(res=>res.text()))).trim();
+      if(!contents||contents.includes('\0')||contents.length>1500000) throw Error();
+      setText(contents);
+      if(!title.trim()) setTitle(file.name.replace(/\.txt$/i,'').slice(0,100));
+    }catch{setError('Elige un archivo TXT con texto de hasta 1,5 MB.')}
+    finally{lock.current=false;setBusy(false)}
+  }
   async function commit(remove:boolean){
     if(lock.current||status!=='ready'||(remove?!active:!text.trim())) return;
     lock.current=true;
@@ -92,11 +111,12 @@ export function GuestLibrary(){
               <Link icon="text" label={large?'Tamaño normal':'Ampliar letra'} run={()=>enlarge(!large)}/>
             </View>:<Text style={u.note}>Los textos de invitado se guardan en este dispositivo y quedan separados de tu cuenta.</Text>}
             {!editor&&status==='ready'&&<Button label={text||title?'Continuar borrador':'Añadir texto'} icon="add" run={()=>compose(true)}/>}
-            {status==='error'&&<Text accessibilityRole="alert" style={u.note}>No se pudo abrir la biblioteca local. Los relatos siguen disponibles.</Text>}
+            {!editor&&<Button secondary icon="albums-outline" label="Mis tarjetas" run={()=>router.push('/flashcards')}/>}
+            {status==='error' &&<Text accessibilityRole="alert" style={u.note}>No se pudo abrir la biblioteca local. Los relatos siguen disponibles.</Text>}
           </View>
           <View style={{flex:1,gap:14}}>
             {active?<React.Fragment>
-              <StoryReader key={active.id} text={active.story} size={large?24:20}/>
+              <StoryReader key={active.id} text={active.story} size={reader.size+(large?4:0)} spaced={reader.spaced}/>
               <Button label="Volver a Biblioteca" icon="arrow-back" run={back} disabled={busy}/>
               {mine&&(confirm?<View style={u.card}>
                 <Text style={u.body}>¿Eliminar este texto del dispositivo? Esta acción es permanente.</Text>
@@ -104,6 +124,7 @@ export function GuestLibrary(){
                 <Button secondary label="Eliminar definitivamente" icon="trash-outline" run={()=>commit(true)} disabled={busy}/>
               </View>:<Link icon="trash-outline" label="Eliminar texto" run={()=>ask(true)}/>)}
             </React.Fragment>:writing?<React.Fragment>
+              {!text&&<Link icon="document-attach-outline" label="Importar archivo TXT" run={importText}/>}
               <Text style={u.note}>Título opcional. Si lo dejas vacío, usaremos las primeras palabras.</Text>
               <TextInput accessibilityLabel="Título" value={title} editable={!busy} maxLength={100}
                 style={[u.card,u.body,{padding:14}]} placeholder="Título" placeholderTextColor={sub} onChangeText={setTitle}/>

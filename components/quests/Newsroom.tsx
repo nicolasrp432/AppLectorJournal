@@ -1,3 +1,4 @@
+import { usePracticeLog } from '../../store/useReaderSettings';
 import React, { useRef, useState, useEffect } from 'react';
 import {
   Animated,
@@ -189,7 +190,9 @@ export function Newsroom({ r, send, temporary, practice, close, another }: Props
   function choose(value: number, pos = 0) {
     send({ type: 'pick', value, pos });
   }
+  const log = usePracticeLog();
   function check(type: 'check' | 'show' | 'hint') {
+    if (last && type === 'check' && correct(r)) log({kind:'practice',exercise:'news',level:r.index});
     send({ type });
     if (!(last && (type === 'show' || (type === 'check' && correct(r)))))
       requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: !reduced }));

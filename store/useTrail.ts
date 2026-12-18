@@ -28,6 +28,7 @@ const consentKey = (owner:string) => 'lectorapp:missions:sync:v1:' + owner;
 const account = (owner:string) => owner !== 'guest' && owner !== 'local';
 let request: AbortController | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
+const reconnected = () => { void useTrail.getState().sync(); };
 let listener: ReturnType<typeof AppState.addEventListener> | undefined;
 
 function cancel() {
@@ -36,6 +37,7 @@ function cancel() {
   request = undefined;
   listener?.remove();
   listener = undefined;
+  if(typeof window!=='undefined') window.removeEventListener?.('online',reconnected);
 }
 
 // Mantener la partida como cola local. Si se interrumpe una subida, el próximo
@@ -53,6 +55,7 @@ export const useTrail = create<State>((set,get) => {
   }
   function listen() {
     listener?.remove();
+    if(typeof window!=='undefined') window.addEventListener?.('online',reconnected);
     listener = AppState.addEventListener('change',state=>{
       if (state === 'active') void get().sync();
     });

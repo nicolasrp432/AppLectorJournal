@@ -9,9 +9,9 @@ import { Button, Link, Meter, Reveal, ink, serif, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 
 const tour=[
-  {name:'calm',title:'Lee a tu ritmo.',text:'En Ruta encontrarás una misión breve. Elige la sugerida o abre la ruta para cambiar de historia.',example:'«Llovía cuando Ana abrió el paraguas».',icon:'book-outline'},
-  {name:'memo',title:'Cuéntalo a tu manera.',text:'El relato se oculta. Puedes dictar o escribir lo que recuerdas. El tutor te orienta si te atascas.',example:'Ana se protegió de la lluvia.',icon:'mic-outline'},
-  {name:'swift',title:'Prueba tu idea.',text:'Resuelve un caso nuevo y revisa las pistas. En Progreso verás tus días de práctica. Mañana podrás volver a recordar la historia.',example:'Empieza a llover. ¿Qué llevarías al salir?',icon:'layers-outline'},
+  {name:'focus',title:'El faro te espera.',text:'Soy Focus. Sigue el camino de Inicio. El círculo dorado señala tu siguiente reto. Tócalo para ver cómo se juega.',example:'En Mundos puedes cambiar de historia. Guardaré tu posición en cada una.',icon:'map-outline'},
+  {name:'memo',title:'Cuéntalo a tu manera.',text:'Soy Memo. Te pediré recordar una historia del faro. Al día siguiente volveremos a ella para descubrir qué se quedó contigo.',example:'Un detalle de la historia puede ser la pista que necesitas mañana.',icon:'mic-outline'},
+  {name:'swift',title:'Encuentra tu ritmo.',text:'Soy Swift. En Ejercicios puedes practicar con la tabla de Schulte o probar otro ritmo de lectura. Usa − y + para ajustarlo.',example:'Sube el ritmo solo si puedes contar lo que leíste.',icon:'layers-outline'},
 ] as const;
 
 export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
@@ -36,9 +36,9 @@ export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
         <View style={{width:'100%',maxWidth:wide?458:540,flexShrink:1,gap:22}}>
           {step<0?<View style={{gap:17}}>
             <Text style={u.label}>LectorApp  /  por LectorLab</Text>
-            <Text accessibilityRole="header" style={[u.h1,{fontSize:wide?62:width<360?36:43,lineHeight:wide?67:48,letterSpacing:-1.9}]}>Lee con calma.{'\n'}<Text style={{fontStyle:'italic'}}>Recuerda más.</Text></Text>
-            <Text style={[u.body,{fontSize:wide?19:17,lineHeight:wide?29:26}]}>Una historia breve, una pregunta y una nueva situación donde poner a prueba lo que entendiste.</Text>
-            <View style={u.row}><Guide size={44}/><Text style={[u.note,{flex:1}]}>Tu primera misión dura unos 3 minutos.</Text></View>
+            <Text accessibilityRole="header" style={[u.h1,{fontSize:wide?62:width<360?36:43,lineHeight:wide?67:48,letterSpacing:-1.9}]}>Lee a tu ritmo.{'\n'}<Text style={{fontStyle:'italic'}}>Recuerda más.</Text></Text>
+            <Text style={[u.body,{fontSize:wide?19:17,lineHeight:wide?29:26}]}>Explora la costa con ejercicios breves de lectura, atención y memoria.</Text>
+            <View style={u.row}><Guide size={44}/><Text style={[u.note,{flex:1}]}>Tu primer paso dura unos 3 minutos.</Text></View>
             <Button label="Probar sin cuenta" run={()=>go(0)}/>
             <Link label="Crear una cuenta" icon="person-add-outline" run={()=>router.push('/(auth)/register')}/>
           </View>:<>
@@ -52,7 +52,7 @@ export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
                 <Text style={{fontFamily:serif,fontSize:21,color:ink,flex:1,lineHeight:28}}>{page.example}</Text>
               </View>
             </Reveal>
-            <Button label={step===2?'Ir a la ruta':'Siguiente'} run={()=>step===2?done():go(step+1)}/>
+            <Button label={step===2?'Ir al inicio':'Siguiente'} run={()=>step===2?done():go(step+1)}/>
             {(step>0||welcome)&&<Link label="Atrás" icon="arrow-back" run={()=>go(step-1)}/>}
           </>}
         </View>

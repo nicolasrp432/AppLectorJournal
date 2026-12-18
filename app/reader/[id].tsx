@@ -14,6 +14,10 @@ import { useProfileStore } from '../../store/useProfileStore';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import type { QuizQuestion } from '../../store/useQuizCacheStore';
 import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
+import { StoryReader } from '../../components/quests/StoryReader';
+import { Link,Button,u } from '../../components/quests/ui';
+import { useReader } from '../../store/useReaderSettings';
+import { useTrail } from '../../store/useTrail';
 import { Guide } from '../../components/quests/Guide';
 import { useAppearance } from '../../components/quests/useAppearance';
 import { PushButton } from '../../components/ui/PushButton';
@@ -73,7 +77,13 @@ export default function ReaderScreen() {
     }
   }
 
-  const book = get(id ?? '');
+  const reader=useReader();
+  const owner=useTrail(s=>s.owner);
+  const item=get(id??'');
+  const book=item?.user_id===owner ? item : undefined;
+  const [studio,openStudio]=useState(entryMode==='studio');
+  const position=useRef<number|null>(null);
+  const remember=React.useCallback((i:number)=>{position.current=i},[]);
 
   const [phase, setPhase] = useState<ReaderPhase>('setup');
   const [mode, setMode] = useState<ReadMode>('scroll');
@@ -312,6 +322,27 @@ export default function ReaderScreen() {
     );
   }
 
+  if(studio && book.content && words.length>0){
+    const savePosition=(complete=false)=>{
+      const progress=complete?1:Math.min(1,(position.current??0)/words.length);
+      if(complete||progress>0)void update(book.id,{progress,last_read_at:new Date().toISOString()});
+      position.current=null;
+    };
+    return <SafeAreaView style={{flex:1,backgroundColor:paper}}>
+      <ScrollView contentContainerStyle={{width:'100%',maxWidth:680,alignSelf:'center',paddingHorizontal:16,paddingBottom:36,gap:16}}>
+        <View style={u.between}>
+          <Link icon="arrow-back" label="Biblioteca" run={()=>{savePosition();handleBack()}}/>
+          <Link icon="options-outline" label="Sesión clásica" run={()=>{savePosition();openStudio(false)}}/>
+        </View>
+        <Text style={u.h2} numberOfLines={2}>{book.title}</Text>
+        <StoryReader key={book.id} text={book.content} size={reader.size} spaced={reader.spaced||isDyslexia}
+          initial="guide" initialWord={book.progress>=1?0:Math.round(book.progress*words.length)}
+          onPosition={remember}/>
+        <Button label="Marcar como leído" icon="checkmark" run={()=>{savePosition(true);handleBack()}}/>
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
   // ── Setup phase ──────────────────────────────────────────────────────────────
   if (phase === 'setup') {
     const hasContent = !!book.content && words.length > 0;
@@ -340,6 +371,10 @@ export default function ReaderScreen() {
                   : ''}
               </Text>
 
+              <View style={{gap:8,marginBottom:20}}>
+                <Button label="Abrir lector inmersivo" icon="book-outline" run={()=>openStudio(true)}/>
+                <Text style={u.note}>Libre, páginas, guía, bloques o palabra fija. Puedes cambiar de modo sin salir del texto.</Text>
+              </View>
               {/* Mode selector */}
               <Text style={styles.sectionLabel}>Modo de lectura</Text>
               <View style={styles.modeRow}>

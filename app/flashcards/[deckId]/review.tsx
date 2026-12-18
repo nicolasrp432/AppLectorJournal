@@ -6,17 +6,18 @@ import {
   TouchableOpacity,
   Dimensions,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn, ZoomIn, SlideInDown } from 'react-native-reanimated';
+import Animated, { ZoomIn, SlideInDown } from 'react-native-reanimated';
 import { useFlashcardStore } from '../../../store/useFlashcardStore';
 import FlashCard from '../../../components/flashcards/FlashCard';
 import QualityButtons from '../../../components/flashcards/QualityButtons';
 import { FONTS, FONT_SIZE } from '../../../constants/typography';
-import { COLORS, darken } from '../../../constants/colors';
+import { COLORS } from '../../../constants/colors';
 import { MascotChar } from '../../../components/ui/MascotChar';
 
 const { width } = Dimensions.get('window');
@@ -47,13 +48,13 @@ export default function DeckReview() {
     if (decks.length === 0) {
       fetchDecks();
     }
-  }, [decks.length]);
+  }, [decks.length, fetchDecks]);
 
   useEffect(() => {
     if (deckId) {
       fetchCards(deckId);
     }
-  }, [deckId]);
+  }, [deckId, fetchCards]);
 
   useEffect(() => {
     if (allCards.length > 0) {
@@ -176,28 +177,26 @@ export default function DeckReview() {
   const progress = cardsToStudy.length > 0 ? (currentIndex / cardsToStudy.length) * 100 : 0;
 
   const handleFlip = () => {
+    if(isSubmitting)return;
     setIsFlipped(!isFlipped);
   };
 
   const handleSelectQuality = async (quality: number) => {
-    setIsFlipped(false);
-    
-    // Update review data using SM-2
-    await updateCardReview(deck.id, currentCard.id, quality);
-
-    // Short timeout to let the card flip back before changing index
-    setTimeout(async () => {
+    if(isSubmitting||!isFlipped)return;
+    setIsSubmitting(true);
+    try {
+      await updateCardReview(deck.id, currentCard.id, quality);
       if (currentIndex < cardsToStudy.length - 1) {
+        setIsFlipped(false);
         setCurrentIndex(currentIndex + 1);
       } else {
-        // Finished!
-        setIsSubmitting(true);
         const earned = await finishSession(deck.id, cardsToStudy.length);
         setXpEarned(earned);
-        setIsSubmitting(false);
         setIsFinished(true);
       }
-    }, 200);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
 
@@ -288,8 +287,8 @@ export default function DeckReview() {
       </View>
 
       {/* Main Flashcard Container */}
-      <View style={styles.cardArea}>
-        <FlashCard
+      <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',padding:18}}>
+        <FlashCard key={currentCard.id}
           front={currentCard.front}
           back={currentCard.back}
           hint={currentCard.hint}
@@ -297,11 +296,11 @@ export default function DeckReview() {
           isFlipped={isFlipped}
           onFlip={handleFlip}
         />
-      </View>
+      </ScrollView>
 
       {/* Quality controls (rendered after flip) */}
       <View style={styles.controlsArea}>
-        {isFlipped ? (
+        {isSubmitting?<ActivityIndicator color={deckColor}/>:isFlipped ? (
           <QualityButtons onSelect={handleSelectQuality} />
         ) : (
           <Animated.View 

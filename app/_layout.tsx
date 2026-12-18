@@ -1,4 +1,7 @@
 import React, { useEffect, useRef } from 'react';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Opening } from '../components/quests/Opening';
+import { useReduced, paper } from '../components/quests/ui';
 import { Platform } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -16,6 +19,7 @@ import {
   Lexend_700Bold,
 } from '@expo-google-fonts/lexend';
 import { supabase } from '../lib/supabase';
+import {useTrainingSync} from '../store/useTrainingSync';
 import { useTrail } from '../store/useTrail';
 import { useProfileStore } from '../store/useProfileStore';
 import { useProgressStore } from '../store/useProgressStore';
@@ -35,7 +39,11 @@ import { unsubscribeAll } from '../lib/realtime';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useTrainingSync();
+  const reduced=useReduced();
   const [fontsLoaded] = useFonts({
+    ...Ionicons.font,
+    ...MaterialCommunityIcons.font,
     Nunito_700Bold,
     Nunito_800ExtraBold,
     Nunito_900Black,
@@ -149,18 +157,19 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle:{backgroundColor:paper}, animation:reduced?'none':'fade' }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="exercise"
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+          options={{ presentation: 'fullScreenModal', animation: reduced?'none':'slide_from_bottom' }}
         />
         <Stack.Screen
           name="reader"
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+          options={{ presentation: 'fullScreenModal', animation: reduced?'none':'slide_from_bottom' }}
         />
       </Stack>
+      <Opening/>
     </GestureHandlerRootView>
   );
 }

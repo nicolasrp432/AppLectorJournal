@@ -1,316 +1,492 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
-  ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
-  Dimensions,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTrail } from '../../store/useTrail';
+import { useProfileStore } from '../../store/useProfileStore';
 import { useFlashcardStore } from '../../store/useFlashcardStore';
-import DeckCard from '../../components/flashcards/DeckCard';
-import { FONTS, FONT_SIZE } from '../../constants/typography';
-import { COLORS } from '../../constants/colors';
+import {
+  personalCard,
+  pendingCards,
+  rateCard,
+  readCards,
+  type PersonalCard,
+} from '../../lib/personalCards';
+import FlashCard from '../../components/flashcards/FlashCard';
+import { Guide } from '../../components/quests/Guide';
+import { useAppearance } from '../../components/quests/useAppearance';
+import {
+  Button,
+  Link,
+  Reveal,
+  Meter,
+  choiceProps,
+  font,
+  ink,
+  u,
+  useNow,
+  useReduced,
+} from '../../components/quests/ui';
+import { Dictation } from '../../components/ui/Dictation';
 
-const { width } = Dimensions.get('window');
-
-export default function FlashcardsIndex() {
-  const fetchDecks = useFlashcardStore((s) => s.fetchDecks);
-  const fetchCards = useFlashcardStore((s) => s.fetchCards);
-  const decks = useFlashcardStore((s) => s.decks);
-  const flashcards = useFlashcardStore((s) => s.flashcards);
-  const isLoading = useFlashcardStore((s) => s.isLoading);
-
-  useEffect(() => {
-    const loadDecksAndCards = async () => {
-      await fetchDecks();
-    };
-    loadDecksAndCards();
-  }, []);
-
-  // Fetch cards whenever decks are loaded or changed
-  useEffect(() => {
-    if (decks.length > 0) {
-      decks.forEach((deck) => {
-        fetchCards(deck.id);
+const key = 'lectorapp:guest-cards:v1';
+const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/libros'));
+const nextDate = (at: number) =>
+  at <= Date.now()
+    ? 'Pendiente'
+    : new Date(at).toLocaleDateString('es-ES', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
       });
-    }
-  }, [decks]);
 
-  // Calculate cards due today across all decks
-  const getDueCount = (deckId: string) => {
-    const cards = flashcards[deckId] || [];
-    const now = new Date();
-    return cards.filter((c) => new Date(c.next_due) <= now).length;
-  };
+export default function Cards() {
+  const { owner, ready } = useTrail();
+  const id = useProfileStore((s) => s.profile?.id);
+  if (!ready || !owner) return <ActivityIndicator />;
+  if (owner === 'guest' || owner === 'local') return <LocalCards />;
+  if (owner !== id)
+    return (
+      <SafeAreaView>
+        <Link label="Volver" run={back} />
+        <Text style={u.body}>Cargando mazos de tu cuenta…</Text>
+      </SafeAreaView>
+    );
+  return <AccountDecks key={owner} owner={owner} />;
+}
 
-  const totalDueToday = decks.reduce((acc, deck) => acc + getDueCount(deck.id), 0);
-
+function Shell({
+  children,
+  title,
+  go = back,
+}: {
+  children: React.ReactNode;
+  title: string;
+  go?: () => void;
+}) {
+  const { paper } = useAppearance();
+  const wide = useWindowDimensions().width >= 980;
+  const reduced = useReduced();
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => router.back()}
-          style={styles.backButton}
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            width: '100%',
+            maxWidth: wide ? 960 : 640,
+            alignSelf: 'center',
+            paddingHorizontal: wide ? 36 : 20,
+            paddingVertical: 14,
+            paddingBottom: 48,
+            gap: 12,
+          }}
         >
-          <Ionicons name="arrow-back" size={24} color={COLORS.ink} />
-        </TouchableOpacity>
-        
-        <Text style={styles.headerTitle}>Repetición Espaciada</Text>
-        
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => router.push('/flashcards/create' as any)}
-          style={styles.addButton}
-        >
-          <Ionicons name="add" size={24} color={COLORS.white} />
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Práctica Diaria Banner */}
-        <View style={styles.bannerContainer}>
-          <LinearGradient
-            colors={['#8B5CF6', '#EC4899'] as [string, string]}
-            style={styles.bannerGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <View style={styles.bannerInfo}>
-              <Text style={styles.bannerTitle}>Práctica Diaria</Text>
-              <Text style={styles.bannerSubtitle}>
-                {totalDueToday > 0
-                  ? `Tienes ${totalDueToday} cartas pendientes para hoy.`
-                  : '¡Buen trabajo! Estás al día con tus flashcards.'}
+          <View style={u.between}>
+            <Link label="Volver" icon="arrow-back" run={go} />
+            <Text style={u.label}>Memoria</Text>
+          </View>
+          <Reveal reduced={reduced} style={{ gap: 20 }}>
+            <View style={u.between}>
+              <Text
+                accessibilityRole="header"
+                style={[u.h1, { flex: 1 }, wide && { fontSize: 47, lineHeight: 52 }]}
+              >
+                {title}
               </Text>
-              
-              {totalDueToday > 0 && (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={styles.studyAllButton}
-                  onPress={() => {
-                    // Find first deck with due cards and study it, or general study mode
-                    const deckWithDue = decks.find((d) => getDueCount(d.id) > 0);
-                    if (deckWithDue) {
-                      router.push(`/flashcards/${deckWithDue.id}/review` as any);
-                    }
-                  }}
-                >
-                  <Text style={styles.studyAllText}>Estudiar Ahora</Text>
-                  <Ionicons name="flash" size={16} color="#8B5CF6" style={{ marginLeft: 6 }} />
-                </TouchableOpacity>
-              )}
+              <Guide name="memo" size={wide ? 86 : 62} interactive />
             </View>
-            <View style={styles.bannerIconContainer}>
-              <Ionicons 
-                name={totalDueToday > 0 ? "hourglass-outline" : "checkmark-circle"} 
-                size={70} 
-                color="rgba(255, 255, 255, 0.25)" 
-              />
-            </View>
-          </LinearGradient>
-        </View>
-
-        <Text style={styles.sectionTitle}>Tus Mazos</Text>
-
-        {isLoading && decks.length === 0 ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#8B5CF6" />
-            <Text style={styles.loadingText}>Cargando tus mazos...</Text>
-          </View>
-        ) : decks.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Ionicons name="copy-outline" size={60} color={COLORS.subtle} />
-            <Text style={styles.emptyTitle}>Sin Mazos de Aprendizaje</Text>
-            <Text style={styles.emptySubtitle}>
-              Crea tu primer mazo para empezar a memorizar conceptos usando repetición espaciada.
-            </Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => router.push('/flashcards/create' as any)}
-              style={styles.emptyCreateButton}
-            >
-              <Text style={styles.emptyCreateButtonText}>Crear Mazo</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          decks.map((deck) => (
-            <DeckCard
-              key={deck.id}
-              deck={deck}
-              cards={flashcards[deck.id] || []}
-              dueCount={getDueCount(deck.id)}
-            />
-          ))
-        )}
-      </ScrollView>
+            {children}
+          </Reveal>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.canvas,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.white,
-  },
-  backButton: {
-    padding: 8,
-    borderRadius: 12,
-    backgroundColor: COLORS.surface,
-  },
-  headerTitle: {
-    fontFamily: FONTS.headingBold,
-    fontSize: FONT_SIZE.xl,
-    color: COLORS.ink,
-  },
-  addButton: {
-    padding: 8,
-    borderRadius: 12,
-    backgroundColor: '#8B5CF6',
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
-  bannerContainer: {
-    width: width * 0.9,
-    alignSelf: 'center',
-    borderRadius: 24,
-    overflow: 'hidden',
-    marginTop: 20,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  bannerGradient: {
-    padding: 24,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  bannerInfo: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  bannerTitle: {
-    fontFamily: FONTS.headingBold,
-    fontSize: FONT_SIZE['2xl'],
-    color: COLORS.white,
-    marginBottom: 6,
-  },
-  bannerSubtitle: {
-    fontFamily: FONTS.body,
-    fontSize: FONT_SIZE.sm,
-    color: 'rgba(255, 255, 255, 0.9)',
-    marginBottom: 16,
-    lineHeight: 20,
-  },
-  studyAllButton: {
-    backgroundColor: COLORS.white,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 50,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  studyAllText: {
-    fontFamily: FONTS.headingBold,
-    fontSize: FONT_SIZE.sm,
-    color: '#8B5CF6',
-  },
-  bannerIconContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontFamily: FONTS.headingBold,
-    fontSize: FONT_SIZE.xl,
-    color: COLORS.ink,
-    marginLeft: 20,
-    marginTop: 30,
-    marginBottom: 15,
-  },
-  loadingContainer: {
-    padding: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    fontFamily: FONTS.body,
-    fontSize: FONT_SIZE.md,
-    color: COLORS.muted,
-    marginTop: 12,
-  },
-  emptyContainer: {
-    padding: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    width: width * 0.9,
-    alignSelf: 'center',
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  emptyTitle: {
-    fontFamily: FONTS.headingBold,
-    fontSize: FONT_SIZE.lg,
-    color: COLORS.ink,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontFamily: FONTS.body,
-    fontSize: FONT_SIZE.sm,
-    color: COLORS.muted,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
-    paddingHorizontal: 10,
-  },
-  emptyCreateButton: {
-    backgroundColor: '#8B5CF6',
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    borderRadius: 50,
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  emptyCreateButtonText: {
-    color: COLORS.white,
-    fontFamily: FONTS.headingBold,
-    fontSize: FONT_SIZE.base,
-  },
-});
+function AccountDecks({ owner }: { owner: string }) {
+  const { decks, flashcards, isLoading, fetchDecks, fetchCards } = useFlashcardStore();
+  const { accent } = useAppearance();
+  const tick = useNow();
+  useEffect(() => {
+    let live = true;
+    void fetchDecks().then(() => {
+      if (live && useTrail.getState().owner === owner)
+        useFlashcardStore
+          .getState()
+          .decks.filter((d) => d.user_id === owner)
+          .forEach((d) => void fetchCards(d.id));
+    });
+    return () => {
+      live = false;
+    };
+  }, [fetchCards, fetchDecks, owner]);
+  const list = decks.filter((d) => d.user_id === owner || d.id.startsWith('deck-starter-'));
+  const due = (id: string) =>
+    (flashcards[id] ?? []).filter((c) => Date.parse(c.next_due) <= Math.max(tick, Date.now()))
+      .length;
+  const first = list.find((d) => due(d.id) > 0);
+  return (
+    <Shell title="Mis tarjetas">
+      {first && (
+        <Button
+          label={'Repasar · ' + first.name}
+          run={() => router.push(('/flashcards/' + first.id + '/review') as never)}
+        />
+      )}
+      <Button
+        label="Crear mazo"
+        secondary
+        icon="add"
+        run={() => router.push('/flashcards/create')}
+      />
+      {isLoading && <ActivityIndicator color={accent} />}
+      {list.map((d) => (
+        <Pressable
+          key={d.id}
+          accessibilityRole="button"
+          onPress={() => router.push(('/flashcards/' + d.id) as never)}
+          style={[u.row, u.card]}
+        >
+          <View
+            style={{ width: 7, height: 42, borderRadius: 6, backgroundColor: d.color || accent }}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={[u.body, { fontFamily: font.bodyBold }]}>{d.name}</Text>
+            <Text style={u.note}>
+              {flashcards[d.id]?.length ?? 0} tarjetas · {due(d.id)} pendientes
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" color={ink} size={19} />
+        </Pressable>
+      ))}
+    </Shell>
+  );
+}
+
+function LocalCards() {
+  const [cards, load] = useState<PersonalCard[]>();
+  const [all, filter] = useState(false);
+  const [error, warn] = useState('');
+  const [queue, start] = useState<string[]>();
+  const [index, move] = useState(0);
+  const [answer, show] = useState(false);
+  const [editing, edit] = useState(false);
+  const [front, ask] = useState('');
+  const [reverse, reply] = useState('');
+  const [remove, confirm] = useState<string>();
+  const [busy, wait] = useState(false);
+  const lock = useRef(false);
+  const { accent, tint } = useAppearance();
+  const tick = useNow();
+  const wide = useWindowDimensions().width >= 980;
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(key)
+      .then((raw) => {
+        if (live) load(readCards(raw));
+      })
+      .catch(() => {
+        if (live) warn('No se pudieron abrir las tarjetas guardadas.');
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const save = async (next: PersonalCard[], done: () => void) => {
+    if (lock.current) return;
+    lock.current = true;
+    wait(true);
+    warn('');
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(next));
+      load(next);
+      done();
+    } catch {
+      warn('No se pudo guardar. Vuelve a intentarlo.');
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  };
+  if (!cards)
+    return (
+      <Shell title="Mis tarjetas">
+        {error ? <Text style={u.body}>{error}</Text> : <ActivityIndicator />}
+      </Shell>
+    );
+  const pending = pendingCards(cards, Math.max(Date.now(), tick));
+  const begin = (items: PersonalCard[]) => {
+    move(0);
+    show(false);
+    start(items.map((c) => c.id));
+  };
+  const exit = () => {
+    if (!busy) {
+      edit(false);
+      start(undefined);
+      warn('');
+    }
+  };
+  const alert = !!error && (
+    <Text accessibilityRole="alert" style={u.body}>
+      {error}
+    </Text>
+  );
+  if (editing)
+    return (
+      <Shell title="Crear tarjeta" go={exit}>
+        {(
+          [
+            ['Pregunta', front, ask],
+            ['Respuesta', reverse, reply],
+          ] as const
+        ).map(([label, value, set]) => (
+          <View key={label} style={{ gap: 6 }}>
+            <View style={u.between}>
+              <Text style={u.label}>{label}</Text>
+              <Dictation value={value} onChangeText={set} maxLength={500} disabled={busy} />
+            </View>
+            <TextInput
+              accessibilityLabel={label}
+              multiline
+              textAlignVertical="top"
+              maxLength={500}
+              editable={!busy}
+              value={value}
+              onChangeText={set}
+              style={[u.card, u.body, { minHeight: 108 }]}
+              placeholder={
+                label === 'Pregunta' ? '¿Qué quiero recordar?' : 'Explícalo con tus palabras.'
+              }
+            />
+          </View>
+        ))}
+        {alert}
+        <Button
+          label="Guardar tarjeta"
+          icon="checkmark"
+          disabled={busy || !front.trim() || !reverse.trim()}
+          run={() =>
+            save([personalCard(String(Date.now()), front, reverse), ...cards], () => {
+              ask('');
+              reply('');
+              edit(false);
+              filter(false);
+            })
+          }
+        />
+      </Shell>
+    );
+  if (queue) {
+    const card = cards.find((c) => c.id === queue[index]);
+    if (!card)
+      return (
+        <Shell title="Repaso terminado" go={exit}>
+          <Text style={u.body}>
+            {index === 1 ? 'Has revisado una tarjeta.' : 'Has revisado ' + index + ' tarjetas.'}{' '}
+            Puedes consultar la próxima fecha en «Todas».
+          </Text>
+          <Button label="Volver a mis tarjetas" run={exit} />
+        </Shell>
+      );
+    return (
+      <Shell title="Repaso" go={exit}>
+        <View style={u.row}>
+          <Meter value={index / queue.length} />
+          <Text style={u.note}>
+            {index + 1} de {queue.length}
+          </Text>
+        </View>
+        <FlashCard
+          key={card.id}
+          front={card.front}
+          back={card.back}
+          isFlipped={answer}
+          disabled={busy}
+          onFlip={() => show(!answer)}
+        />
+        {alert}
+        {!answer ? (
+          <Button label="Ver respuesta" run={() => show(true)} />
+        ) : (
+          <>
+            <Text style={[u.body, { fontFamily: font.bodyBold }]}>¿Cuánto recordaste?</Text>
+            <View style={[u.row, { flexWrap: 'wrap' }]}>
+              {(
+                [
+                  ['Nada', 1],
+                  ['Con esfuerzo', 3],
+                  ['Con facilidad', 5],
+                ] as const
+              ).map(([label, score]) => (
+                <Pressable
+                  key={score}
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() =>
+                    save(
+                      cards.map((c) => (c.id === card.id ? rateCard(c, score) : c)),
+                      () => {
+                        move(index + 1);
+                        show(false);
+                      },
+                    )
+                  }
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    minWidth: 90,
+                    padding: 12,
+                    borderRadius: 15,
+                    minHeight: 60,
+                    justifyContent: 'center',
+                    backgroundColor: pressed ? tint : accent,
+                  })}
+                >
+                  {({ pressed }) => (
+                    <Text
+                      style={{
+                        textAlign: 'center',
+                        fontFamily: font.bodyBold,
+                        fontSize: 14,
+                        color: pressed ? ink : 'white',
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
+      </Shell>
+    );
+  }
+  return (
+    <Shell title="Mis tarjetas">
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 38 : 18 }}>
+        <View style={[wide && { flex: 1.55 }, { gap: 10 }]}>
+          <View style={[u.row, { backgroundColor: tint, padding: 5, borderRadius: 16 }]}>
+            {['Pendientes', 'Todas'].map((label, i) => (
+              <Pressable
+                key={label}
+                {...choiceProps(all === !!i)}
+                onPress={() => {
+                  filter(!!i);
+                  confirm(undefined);
+                }}
+                style={{
+                  flex: 1,
+                  minHeight: 46,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  borderRadius: 13,
+                  backgroundColor: all === !!i ? 'white' : 'transparent',
+                }}
+              >
+                <Text style={[u.body, { fontFamily: font.bodyBold }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {!all && !pending.length && (
+            <Text style={u.body}>
+              Estás al día. En «Todas» puedes consultar las próximas fechas.
+            </Text>
+          )}
+          {!cards.length && all && (
+            <Text style={u.body}>Crea tu primera tarjeta con una idea de tu lectura.</Text>
+          )}
+          {(all ? cards : pending).map((c, i) => (
+            <View
+              key={c.id}
+              style={{ borderBottomWidth: 1, borderColor: '#DBDFD5', paddingVertical: 12, gap: 8 }}
+            >
+              <View style={u.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => begin([c])}
+                  style={[u.row, { flex: 1 }]}
+                >
+                  <Guide still size={43} name={i % 2 ? 'loci' : 'memo'} />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={[u.body, { fontFamily: font.bodyBold }]}>{c.front}</Text>
+                    <Text style={u.note}>
+                      {c.id.startsWith('example-') ? 'Ejemplo' : 'Personal'} · {nextDate(c.due)}
+                    </Text>
+                  </View>
+                  {!all && <Ionicons name="chevron-forward" size={18} color={ink} />}
+                </Pressable>
+                {all && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={'Eliminar ' + c.front}
+                    onPress={() => confirm(c.id)}
+                    style={{ padding: 13 }}
+                  >
+                    <Ionicons name="trash-outline" size={19} color={ink} />
+                  </Pressable>
+                )}
+              </View>
+              {remove === c.id && (
+                <View style={u.between}>
+                  <Link label="Cancelar" run={() => confirm(undefined)} />
+                  <Link
+                    label="Sí, eliminar"
+                    run={() =>
+                      save(
+                        cards.filter((x) => x.id !== c.id),
+                        () => confirm(undefined),
+                      )
+                    }
+                  />
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+        <View style={[wide && { flex: 1 }, { gap: 14 }]}>
+          <View style={[u.card, { backgroundColor: tint, borderWidth: 0 }]}>
+            <Text style={u.label}>Repaso espaciado</Text>
+            <Text style={u.body}>
+              Intenta responder antes de mirar. Tu valoración ajusta el próximo repaso.
+            </Text>
+            <Text style={u.note}>Tarjetas de invitado · Solo en este dispositivo.</Text>
+          </View>
+          {alert}
+          {!!pending.length && (
+            <Button
+              label={
+                'Repasar ' + pending.length + (pending.length === 1 ? ' tarjeta' : ' tarjetas')
+              }
+              run={() => begin(pending)}
+            />
+          )}
+          <Button
+            label="Crear tarjeta"
+            secondary={!!pending.length}
+            icon="add"
+            run={() => edit(true)}
+          />
+        </View>
+      </View>
+    </Shell>
+  );
+}
