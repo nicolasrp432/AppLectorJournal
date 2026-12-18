@@ -102,11 +102,12 @@ function Circle({step,reduced}:{step:number;reduced:boolean}) {
   return <Animated.View style={[s.circle,{transform:[{scale}]}]}><View style={s.dot}/></Animated.View>;
 }
 
-export function ExerciseDemo({id}:{id:string}) {
-  return examples[id] ? <Example key={id} id={id} /> : null;
+type DemoProps={id:string;onOpen?:()=>void};
+export function ExerciseDemo({id,onOpen}:DemoProps) {
+  return examples[id] ? <Example key={id} id={id} onOpen={onOpen} /> : null;
 }
 
-function Example({id}:{id:string}) {
+function Example({id,onOpen}:DemoProps) {
   const reduced=useReduced();
   const [shown,show]=useState(false);
   const [running,play]=useState(false);
@@ -118,7 +119,7 @@ function Example({id}:{id:string}) {
     const timer=setTimeout(()=>go(step+1),3600);
     return ()=>clearTimeout(timer);
   },[running,step,reduced]);
-  function begin() { go(0); show(true); play(!reduced); }
+  function begin() { onOpen?.(); go(0); show(true); play(!reduced); }
   function move(next:number) { play(false); go(next); }
   const action=(glyph:Icon,label:string,run:()=>void)=>
     <Pressable accessibilityRole="button" onPress={run}

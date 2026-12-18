@@ -101,3 +101,11 @@ export const u = StyleSheet.create({
   note:{fontFamily:font.bodyLight,color:sub,fontSize:14,lineHeight:21},
   label:{fontFamily:font.bodyBold,fontSize:11,letterSpacing:1.25,color:'#A64622',textTransform:'uppercase'},
 });
+
+// Pressable en web solo gestiona Espacio para botones. En móvil se conserva
+// el tipo de selección que anuncian VoiceOver y TalkBack.
+export function choiceProps(checked:boolean, multiple=false){
+  return Platform.OS==='web'
+    ? {accessibilityRole:'button' as const,'aria-pressed':checked}
+    : {accessibilityRole:multiple?'checkbox' as const:'radio' as const,'aria-checked':checked};
+}

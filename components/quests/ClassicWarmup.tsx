@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { games, gridMove, matches, shuffled, toggleTile, type Build } from '../../lib/warmups';
+import { chain, buildClue, games, gridMove, matches, shuffled, toggleTile, type Build } from '../../lib/warmups';
 import { Dictation } from '../ui/Dictation';
-import { Button, Link, Reveal, font, ink, serif, teal, u, useReduced } from './ui';
+import { choiceProps, Button, Link, Reveal, font, ink, serif, teal, u, useReduced } from './ui';
 
-type Done = (note:string, correct?:boolean)=>void;
+type Done = (note:string, correct?:boolean, assisted?:boolean)=>void;
 type Props = {id:string;defaultOpen?:boolean};
 
 export function ClassicWarmup(props:Props){
@@ -15,14 +15,18 @@ function Warmup({id,defaultOpen=false}:Props){
   const [open,show]=useState(defaultOpen);
   const [attempt,setAttempt]=useState(0);
   const [step,move]=useState(0);
-  const [result,report]=useState<{note:string;correct:boolean}>();
+  const [result,report]=useState<{note:string;correct:boolean;assisted:boolean}>();
   const reduced=useReduced();
-  const game=games[id](attempt%2===1);
+  const [deck,deal]=useState(()=>id==='wordspan'?chain(3):undefined);
+  const game=deck??games[id](attempt%2===1);
   const drill=game.drills[step];
   const last=step===game.drills.length-1;
-  const finish:Done=(note,correct=true)=>report({note,correct});
+  const finish:Done=(note,correct=true,assisted=false)=>report({note,correct,assisted});
   const next=()=>{move(step+1);report(undefined);};
-  const reset=()=>{move(0);report(undefined);setAttempt(attempt+1);};
+  const reset=()=>{
+    if(deck)deal(chain((deck.drills[0].kind==='series'?deck.drills[0].cards.length:3)+(result?.correct&&!result.assisted?1:-1)));
+    move(0);report(undefined);setAttempt(attempt+1);
+  };
   if(!open) return <Link icon="hand-left-outline" label="Probar sin puntuar" run={()=>show(true)}/>;
   return <View style={[u.card,s.panel]}>
     <View style={[u.between,{flexWrap:'wrap'}]}>
@@ -37,7 +41,7 @@ function Warmup({id,defaultOpen=false}:Props){
     <Reveal key={attempt+'-'+step+'-'+!!result} reduced={reduced} style={{gap:12}}>
       {result ? <>
         <View accessibilityLiveRegion="polite" style={[s.box,!result.correct&&s.amber]}>
-          <Text style={[u.body,s.bold]}>{result.correct?(last?'Ensayo completado':'Paso completado'):'Revisa la pista'}</Text>
+          <Text style={[u.body,s.bold]}>{result.assisted?'Lo has corregido':result.correct?(last?'Ensayo completado':'Paso completado'):'Repasa la explicación'}</Text>
           <Text style={u.body}>{result.note}</Text>
         </View>
         {last?<Button icon="refresh" label="Otro ensayo" run={reset} secondary/>:
@@ -75,6 +79,7 @@ function Counter({question,unit,answer,why,finish}:{
   question:string;unit:string;answer:number;why:string;finish:Done;
 }){
   const [value,set]=useState(5);
+  const [missed,miss]=useState(false);
   return <>
     <Text style={u.body}>{question}</Text>
     <View style={[s.box,u.between]}>
@@ -85,7 +90,9 @@ function Counter({question,unit,answer,why,finish}:{
       </View>
       <Link icon="add" label="Más" run={()=>set(value===12?1:value+1)}/>
     </View>
-    <Button label="Comprobar" run={()=>finish('Elegiste el '+value+'. '+why,value===answer)}/>
+    {missed&&<Text accessibilityLiveRegion="polite" style={u.body}>Piensa qué suceso corresponde a cada número del relato. Ajusta tu elección y vuelve a probar.</Text>}
+    <Button label="Comprobar" run={()=>value===answer?finish(why,true,missed):miss(true)}/>
+    {missed&&<Link label="Ver solución" icon="eye-outline" run={()=>finish(why,false)}/>}
   </>;
 }
 
@@ -174,6 +181,8 @@ function Series({cards,auto,next}:{cards:string[];auto?:boolean;next:()=>void}){
 function BuildAnswer({drill,finish}:{drill:Build;finish:Done}){
   const [order]=useState(()=>drill.unordered?drill.tiles.map((_,i)=>i):shuffled(drill.tiles.length));
   const [selected,set]=useState<number[]>([]);
+  const [retry,revise]=useState(false);
+  const [hint,hintAt]=useState('');
   const complete=selected.length===drill.correct.length;
   const preview=selected.map(n=>drill.tiles[n]).join(' → ');
   return <>
@@ -186,16 +195,20 @@ function BuildAnswer({drill,finish}:{drill:Build;finish:Done}){
     <View style={[u.row,{flexWrap:'wrap'}]}>
       {order.map(index=>{
         const active=selected.includes(index);
-        return <Pressable key={index} accessibilityRole="button" accessibilityState={{selected:active,disabled:complete&&!active}}
-          disabled={complete&&!active} onPress={()=>set(prev=>toggleTile(drill,prev,index))}
+        return <Pressable key={index} {...choiceProps(active,true)}
+          disabled={complete&&!active} onPress={()=>{hintAt('');set(prev=>toggleTile(drill,prev,index));}}
           style={({pressed})=>[s.tile,drill.unordered&&{width:'100%'},active&&s.on,pressed&&s.press]}>
           <Text style={[u.body,active&&s.white]}>{drill.tiles[index]}</Text>
         </Pressable>;
       })}
     </View>
     <Text style={u.note}>{selected.length} de {drill.correct.length} · Vuelve a tocar una ficha para quitarla.</Text>
-    <Button label="Comprobar" disabled={!complete} run={()=>finish(
-      (matches(drill,selected)?'':'Tu selección · '+preview+'\n\n')+drill.why,matches(drill,selected))}/>
+    {!!hint&&<Text style={[u.body,s.amber,{padding:12,borderRadius:12}]} accessibilityLiveRegion="polite">{hint}</Text>}
+    <Button label="Comprobar" disabled={!complete||!!hint} run={()=>{
+      if(matches(drill,selected))finish(drill.why,true,retry);
+      else{revise(true);hintAt(buildClue(drill,selected));}
+    }}/>
+    {!!hint&&<Link label="Ver solución" icon="eye-outline" run={()=>finish('Tu selección · '+preview+'\n\n'+drill.why,false)}/>}
   </>;
 }
 
@@ -209,7 +222,7 @@ function Recall({question,ideas,repeat}:{question:string;ideas:string[];repeat:(
       <Text style={u.label}>Tu explicación</Text>
       <Text style={u.body}>{draft}</Text>
       <Text style={u.note}>Marca las ideas que ya incluía tu respuesta, aunque las contaras con otras palabras.</Text>
-      {ideas.map(idea=><Pressable key={idea} accessibilityRole="checkbox" accessibilityState={{checked:marked.includes(idea)}}
+      {ideas.map(idea=><Pressable key={idea} {...choiceProps(marked.includes(idea),true)}
         onPress={()=>mark(old=>old.includes(idea)?old.filter(x=>x!==idea):[...old,idea])}
         style={[s.tile,marked.includes(idea)&&s.on]}>
         <Text style={[u.body,marked.includes(idea)&&s.white]}>{idea}</Text>

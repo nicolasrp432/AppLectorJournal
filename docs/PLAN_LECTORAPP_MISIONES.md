@@ -56,6 +56,22 @@ Grabar un ejemplo distinto del evaluado. Mostrar primero la decisión, después 
 - **Progreso.** Usar colores para diferenciar las métricas y permitir explorar los días del calendario. La actividad local se complementa con las últimas 50 sesiones clásicas disponibles de la cuenta. Las rachas largas pueden quedar incompletas. Verificar los cambios de día y separar el hábito de la precisión.
 - **Biblioteca y tienda.** Abrir lecturas y guardar textos propios incluso como invitado. Permitir aplicar colores, guía y fondo de lectura localmente. Mantener los artículos de XP de la cuenta. Validar que se pueda volver al aspecto inicial y que distintas cuentas conserven sus elecciones.
 
+## La última edición
+
+En Ruta → Practicar ejercicios → Abrir caso, el lector se encarga de una redacción ficticia. Cada sección tiene una portada ilustrada y una figura del valle. Puede salir y volver durante cualquiera de las tres decisiones.
+
+1. **Pruebas.** Subrayar las dos o tres frases pertinentes. Un fallo indica cuántas encajan y propone una estrategia. Se puede desmarcar, corregir o ver la solución.
+2. **Memoria.** Ocultar la nota y reconocer tres datos. La selección de pruebas y el desempeño del caso anterior regulan si se muestran dos o tres alternativas por dato. Consultar la nota, el ejemplo o el tutor cuenta como ayuda.
+3. **Titular.** Revisar la primera interpretación cuando llega un dato nuevo. Cada alternativa tiene una explicación específica. El cierre distingue aciertos independientes, ayuda, corrección y solución consultada. El lector puede seguir con el siguiente caso o practicar la habilidad que necesitó apoyo.
+
+«Mis portadas» conserva el último cierre de cada sección en este dispositivo. Una segunda vuelta reemplaza esa portada. Se guarda por usuario o invitado el estado de selección y las categorías de resultado. No hay envío al servidor, XP ni cambios en la racha. Se mantiene la sincronización independiente de las misiones. El tutor recibe la habilidad de la misión equivalente y la fase de laboratorio. No conoce la noticia ni la elección. La cadena clásica cambia de palabras y ajusta la longitud de tres a siete dentro de la sesión.
+
+### Prueba con lectores pendiente
+
+Alternar el orden de dos recorridos de duración similar entre participantes, uno con ejercicios sueltos y otro con noticias. Dar la opción de terminar o seguir sin instrucciones. Registrar el inicio voluntario de un segundo caso, el abandono, el uso de ayudas y el regreso al día siguiente. Preguntar qué decisión repetirían y qué les resultó confuso. Observar si pueden distinguir «a la primera» de «solución vista».
+
+El reconocimiento inmediato entre opciones no demuestra retención. Al día siguiente pedir un relato libre sin opciones. A los siete días, presentar un caso inédito de dificultad comparable y pedir una justificación. Evaluar por separado hechos correctos, inferencias justificadas y afirmaciones inventadas. La primera ronda de cinco personas sirve para localizar problemas de interacción. No permite afirmar equivalencia con otras aplicaciones ni mejora del aprendizaje.
+
 ## Práctica libre y personajes
 
 En Ruta, «Practicar ejercicios» abre 16 ensayos sin XP, estrellas ni racha. Repetir una misión del valle sí suma actividad al calendario. Cada figura reacciona al momento del ejercicio y admite un saludo en las pantallas donde tiene sentido. La preferencia de movimiento reducido desactiva esos gestos.

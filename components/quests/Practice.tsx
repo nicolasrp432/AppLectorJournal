@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { editions } from '../../constants/editions';
+import { EditionCard, Newsroom } from './Newsroom';
+import { useEdition } from './useEdition';
 import { QUESTS } from '../../constants/quests';
 import { EXERCISES } from '../../constants/exercises';
 import { labs } from '../../lib/labs';
@@ -23,15 +26,22 @@ const classics:Record<string,string>={
 
 export function Practice({initial,onClose}:{initial?:string;onClose:()=>void}){
   const [id,choose]=useState(initial);
+  const {data,send,temporary}=useEdition();
+  const [news,enter]=useState(false);
+  const edition=news?data?.current:undefined;
   const [classic,change]=useState(false);
   const [tutor,chat]=useState(false);
   const reduced=useReduced();
   const wide=useWindowDimensions().width>=980;
   const {accent,paper,tint,guest}=useAppearance();
-  const quest=QUESTS.find(item=>item.id===id);
+  const quest=QUESTS.find(item=>item.id===(edition?editions[edition.index].id:id));
   const items=classic?Object.keys(games):QUESTS.map(q=>q.id);
   const goBack=()=>{
     if(tutor) chat(false);
+    else if(edition){
+      if(edition.stage===2&&edition.results.length===3)send({type:'next'});
+      enter(false);
+    }
     else if(id&&!initial)choose(undefined);
     else onClose();
   };
@@ -39,11 +49,13 @@ export function Practice({initial,onClose}:{initial?:string;onClose:()=>void}){
     <SafeAreaView style={{flex:1,backgroundColor:paper}}>
       <KeyboardAvoidingView style={{flex:1,display:tutor?'none':'flex'}} behavior={Platform.OS==='ios'?'padding':undefined}>
         <View style={[u.between,{paddingHorizontal:16,paddingVertical:8,alignSelf:'center',maxWidth:1140,width:'100%'}]}>
-          <Link icon="arrow-back" label={initial?'Volver al valle':id?'Ejercicios':'Ruta'} run={goBack}/>
-          {id?<Link icon="chatbubble-ellipses-outline" label="Tutor" run={()=>chat(true)}/>:
+          <Link icon="arrow-back" label={initial?'Volver al valle':id||edition?'Ejercicios':'Ruta'} run={goBack}/>
+          {(id||edition)?<Link icon="chatbubble-ellipses-outline" label="Tutor" run={()=>{if(edition)send({type:"assist"});chat(true);}}/>:
             <Text style={u.note}>Sin puntuación</Text>}
         </View>
-        {quest?<Lab key={quest.id} id={quest.id} done={goBack} doneLabel={initial?'Volver al valle':'Ver ejercicios'}/>:
+        {edition?<Newsroom key={edition.index+'-'+edition.stage} r={edition} send={send} temporary={temporary}
+          close={goBack} practice={key=>{goBack();change(!!games[key]);choose(key);}} another={()=>{send({type:'next'});send({type:'start'});}}/>:
+        quest?<Lab key={quest.id} id={quest.id} done={goBack} doneLabel={initial?'Volver al valle':'Ver ejercicios'}/>:
         id?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{width:'100%',maxWidth:650,alignSelf:'center',paddingHorizontal:16,paddingBottom:50,gap:16}}>
           <View style={u.between}>
             <Text style={[u.h1,{flex:1}]}>{classics[id]}</Text>
@@ -61,7 +73,8 @@ export function Practice({initial,onClose}:{initial?:string;onClose:()=>void}){
             </View>
             <Guide name={classic?'memo':'swift'} size={wide?80:60} interactive/>
           </View>
-          <Text style={u.note}>Prueba una estrategia o repite a tu ritmo. Aquí puedes equivocarte sin cambiar tus resultados ni tu racha.</Text>
+          {data&&<EditionCard archive={data} open={()=>{send({type:'start'});enter(true);}}/>}
+          <Text style={u.note}>Practica a tu ritmo. Los casos se guardan en este dispositivo y no cambian tus XP ni tu racha.</Text>
           <View style={[u.row,{padding:4,borderRadius:16,backgroundColor:tint,alignSelf:wide?'flex-start':'stretch'}]}>
             {['Retos · 7','Clásicos · 9'].map((label,i)=>{
               const active=classic===(i===1);

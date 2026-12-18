@@ -87,10 +87,12 @@ export function Home(){
             </Reveal>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Practicar ejercicios" onPress={()=>setPanel('practice')}
-            style={({pressed})=>[u.row,{minHeight:54,paddingHorizontal:13,borderRadius:15,backgroundColor:pressed?tint:'#FFFEFA',borderWidth:1,borderColor:'#DEDFD5'}]}>
+            style={({pressed})=>[u.row,{minHeight:66,paddingHorizontal:13,borderRadius:15,backgroundColor:pressed?tint:'#FFFEFA',borderWidth:1,borderColor:'#DEDFD5'}]}>
             <Ionicons name="grid-outline" size={20} color={accent}/>
-            <Text style={{flex:1,fontFamily:font.bodyBold,color:accent,fontSize:16}}>Practicar ejercicios</Text>
-            <Text style={u.note}>16 retos</Text>
+            <View style={{flex:1}}>
+              <Text style={{fontFamily:font.bodyBold,color:accent,fontSize:16}}>Practicar ejercicios</Text>
+              <Text style={u.note}>7 casos de prensa y 16 ejercicios</Text>
+            </View>
             <Ionicons name="chevron-forward" size={17} color={accent}/>
           </Pressable>
           {resume&&<Text style={u.note}>Termina o descarta esta misión para elegir otra.</Text>}

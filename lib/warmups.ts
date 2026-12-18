@@ -120,3 +120,28 @@ export function gridMove(current:number, cell:number, reverse:boolean) {
   const expected=reverse?9-current:1+current;
   return current<9 && expected===cell ? current+1 : current;
 }
+
+// La cadena crece solo cuando se reconstruye sin pistas. El mazo se mantiene
+// durante todo el intento, incluida la corrección.
+export function chain(size:number,random=Math.random):Game {
+  const words=['Vela','Pera','Luna','Llave','Globo','Rama','Tren','Reloj','Barco','Nube','Puente','Faro','Espejo','Cereza','Ancla','Piano'];
+  const count=Math.max(3,Math.min(7,Math.floor(size)));
+  const tiles=shuffled(words.length,random).slice(0,count+1).map(i=>words[i]);
+  const cards=tiles.slice(0,count);
+  return {title:'Una cadena de '+count+' imágenes',drills:[
+    {kind:'series',cards},
+    {kind:'build',task:'Recupera las palabras en orden. Hay una intrusa.',
+      tiles,correct:cards.map((_,i)=>i),why:cards.join(' → ')+'.'},
+  ]};
+}
+
+export function buildClue(drill:Build,selected:number[]) {
+  if(drill.unordered){
+    const hits=selected.filter(n=>drill.correct.includes(n)).length;
+    return hits+' de '+drill.correct.length+' pistas encajan. Revisa qué dato explica la conclusión.';
+  }
+  const pos=drill.correct.findIndex((n,i)=>selected[i]!==n);
+  if(pos===-1)return '';
+  return drill.places?'Vuelve a imaginar la escena en «'+drill.places[pos]+'».':
+    pos===0?'Revisa cómo empezaba la secuencia.':'Vas bien hasta «'+drill.tiles[selected[pos-1]]+'». ¿Qué venía después?';
+}

@@ -6,7 +6,7 @@ import { labs, capacities, checkLab } from '../../lib/labs';
 import { ExerciseDemo } from './ExerciseDemo';
 import { Guide } from './Guide';
 import { useAppearance } from './useAppearance';
-import { Button, Link, Meter, Reveal, font, ink, u, useReduced } from './ui';
+import { choiceProps, Button, Link, Meter, Reveal, font, ink, u, useReduced } from './ui';
 
 const cast = {panaderia:'focus',audio:'swift',butacas:'memo',tazas:'joy',terraza:'calm',zumbido:'loci',maleta:'boss'} as const;
 
@@ -71,8 +71,8 @@ export function Lab({id,done,doneLabel}:{id:string;done:()=>void;doneLabel:strin
           const note=solution?'Solución · '+options[data.solution[i]]:!checked?'':matches[i]?'Correcto':'Revisa esta pista';
           return <View style={[u.card,{padding:checklist?0:14,gap:8},
             checked&&{borderColor:matches[i]?'#478861':'#C25C29'}]} key={row}>
-            {checklist?<Pressable accessibilityRole="checkbox" accessibilityLabel={row}
-              accessibilityState={{checked:selected,disabled:finished}} disabled={finished}
+            {checklist?<Pressable accessibilityLabel={row}
+              {...choiceProps(selected,true)} disabled={finished}
               onPress={()=>select(i,selected?0:1)} style={[u.row,{padding:15,minHeight:54,borderRadius:18},selected&&{backgroundColor:tint}]}>
               <Ionicons name={selected?'checkbox':'square-outline'} size={23} color={accent}/>
               <Text style={[u.body,{flex:1}]}>{row}</Text>
@@ -81,8 +81,8 @@ export function Lab({id,done,doneLabel}:{id:string;done:()=>void;doneLabel:strin
               {id==='tazas'&&<View style={[u.row,{gap:5}]}>{Array.from({length:6},(_,n)=>
                 <View key={n} style={{height:10,borderRadius:5,flex:1,backgroundColor:n<Number(options[current])?accent:'#E6EAE2'}}/>)}</View>}
               <View style={[u.row,{flexWrap:'wrap',gap:6}]}>
-                {options.map((label,j)=><Pressable key={j} disabled={finished} accessibilityRole="button"
-                  accessibilityLabel={row+', '+label} accessibilityState={{selected:current===j,disabled:finished}}
+                {options.map((label,j)=><Pressable key={j} disabled={finished}
+                  accessibilityLabel={row+', '+label} {...choiceProps(current===j)}
                   onPress={()=>select(i,j)} style={({pressed})=>({flex:1,minWidth:options.length>3?38:75,
                     minHeight:46,justifyContent:'center',alignItems:'center',paddingHorizontal:5,paddingVertical:6,
                     borderRadius:12,backgroundColor:current===j?accent:pressed?tint:'#EFF0E8'})}>
