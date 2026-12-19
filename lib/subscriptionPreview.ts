@@ -32,3 +32,13 @@ export function accountAction(account: Account | null, guest: boolean) {
   if (benefit === 'trial') return 'Ver mi prueba de 7 días';
   return 'Volver a mi cuenta';
 }
+
+// A sandbox checkout must never redirect to an arbitrary or live payment URL.
+export function testCheckoutUrl(value: unknown) {
+  if (
+    typeof value !== 'string' ||
+    !/^https:\/\/checkout\.stripe\.com\/(?:c|g)\/pay\/cs_test_[a-zA-Z0-9]+(?:#.*)?$/.test(value)
+  )
+    return null;
+  return value;
+}

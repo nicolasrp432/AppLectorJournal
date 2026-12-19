@@ -26,6 +26,22 @@ La cuenta reside en LectorApp, en la ruta `/cuenta`. La tienda enlaza al portal.
 
 Desde Perfil → Cuenta LectorLab → Comparar planes Premium se abre `/premium`. Se puede consultar como invitado. La selección mensual o anual es temporal. La vista solo consulta `lectorlab_account` y deriva el beneficio aplicable. La activación voluntaria sigue en `/cuenta`. La prueba y el mes del libro no crean una suscripción.
 
-Los importes de `lib/subscriptionPreview.ts` son ejemplos en céntimos de euro. La equivalencia mensual del anual se redondea únicamente para mostrarla. El ahorro se obtiene restando el importe anual a doce mensualidades. El simulador de RevenueCat queda fuera de este flujo.
+## Stripe Checkout de prueba
 
-Para una prueba de pago, definir un producto de suscripción separado del libro y dos precios recurrentes en el entorno de ensayo. El servidor deberá consultar el catálogo, verificar la identidad del lector, comprobar su acceso vigente y resolver el periodo frente a una lista permitida de precios. Evitar la creación de otra suscripción al repetir el intento. Conceder, actualizar y revocar el acceso con eventos firmados e idempotentes. La vuelta de Checkout por sí sola no acredita el pago. No configurar credenciales de servidor en EXPO_PUBLIC ni reutilizar el webhook de la edición digital.
+El producto de suscripción en LectorLab es independiente del pago único del libro. Los dos precios de ensayo son en EUR, con IVA incluido y código de producto `txcd_10103000`. El valor equivalente por mes se redondea únicamente para mostrarlo. El ahorro se calcula sobre doce mensualidades.
+
+| Intervalo | Importe | Identificador de prueba |
+| --- | --- | --- |
+| Mensual | 4,99 € | `price_1UoPSAHEDV8FYrLZel02I8HB` |
+| Anual | 29,99 € | `price_1UoPSHHEDV8FYrLZNyz8ngKX` |
+
+La vista previa de diciembre utilizó dos sesiones de prueba temporales precreadas en Stripe, restringidas a una cuenta sintética por el servidor de ensayo local. Los enlaces de sesión son efímeros y quedan fuera de Git. Esta comprobación cubre la apertura y el regreso desde Checkout. Las pruebas automatizadas simulan la creación dinámica de las sesiones.
+
+Para crear sesiones nuevas desde una instalación independiente de pruebas:
+
+1. Usar Supabase de ensayo con las dos migraciones anteriores. Configurar la función `lectorlab-checkout` con `LECTORLAB_CHECKOUT_MODE=test`, `LECTORLAB_TEST_ORIGIN` igual al origen exacto del navegador sin barra final y `LECTORLAB_STRIPE_TEST_KEY` como secreto restringido de Stripe de pruebas con lectura de productos y precios y escritura de Checkout. Mantener la comprobación de JWT y el contexto del lector al consultar `lectorlab_account`.
+2. Compilar la web de prueba con `EXPO_PUBLIC_LECTORLAB_CHECKOUT=test`. Por defecto queda desactivado. No se admiten claves de producción. No guardar claves de Stripe en Expo, repositorios, capturas ni mensajes.
+3. Probar con una cuenta gratuita verificada sin un canje de libro pendiente. El servidor selecciona los precios de su catálogo privado. Verifica producto, código fiscal, importe, recurrencia e impuestos incluidos. Solo devuelve enlaces de Checkout de prueba. La interfaz nunca envía un importe ni una URL de retorno.
+4. Ejecutar `node --test scripts/premium-checkout.test.cjs`. Verificar ambos importes en Stripe y el retorno sin modificar el acceso. El parámetro de regreso solo presenta un aviso.
+
+Pendiente antes de una venta real: asociar clientes y suscripciones a las cuentas de lector, impedir suscripciones duplicadas entre planes y sesiones, verificar pagos, renovaciones, impagos y bajas mediante eventos firmados e idempotentes, y añadir la gestión de cancelación. No reutilizar el webhook del libro. Un regreso desde Checkout no acredita el pago. No habilitar ventas mediante un simple cambio de entorno.

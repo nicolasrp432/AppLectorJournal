@@ -1,4 +1,4 @@
-import { accountAction, preview } from '../subscriptionPreview';
+import { accountAction, preview, testCheckoutUrl } from '../subscriptionPreview';
 import type { Account } from '../lectorlab';
 
 const free: Account = {
@@ -40,3 +40,16 @@ test.each(['trial', 'book', 'subscription'] as const)(
     );
   },
 );
+
+test('checkout links accept only test sessions on the exact Stripe host', () => {
+  const url = 'https://checkout.stripe.com/g/pay/cs_test_1234#example';
+  expect(testCheckoutUrl(url)).toBe(url);
+  for (const wrong of [
+    null,
+    {},
+    url.replace('test', 'live'),
+    url.replace('.com/', '.com.example/'),
+    url.replace('https', 'http'),
+  ])
+    expect(testCheckoutUrl(wrong)).toBeNull();
+});

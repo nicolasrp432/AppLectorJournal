@@ -4,6 +4,7 @@ import {
   AppState,
   Image,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Wordmark } from '../components/quests/Guide';
 import {
   Button,
@@ -29,7 +30,7 @@ import { useAppearance } from '../components/quests/useAppearance';
 import { useTrail } from '../store/useTrail';
 import { supabase } from '../lib/supabase';
 import { readAccount, type Account } from '../lib/lectorlab';
-import { accountAction, preview, type Period } from '../lib/subscriptionPreview';
+import { accountAction, preview, testCheckoutUrl, type Period } from '../lib/subscriptionPreview';
 
 const benefits: [Icon, string, string][] = [
   [
@@ -66,6 +67,11 @@ function Plans({ owner }: { owner: string }) {
   const wide = width >= 890;
   const plan = preview(period);
   const active = account && account.origin !== 'free';
+  const sandbox = Platform.OS === 'web' && process.env.EXPO_PUBLIC_LECTORLAB_CHECKOUT === 'test';
+  const { ensayo } = useLocalSearchParams<{ ensayo?: string }>();
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState(false);
+  const launching = React.useRef(false);
   const goToAccount = () => router.replace('/cuenta');
   useFocusEffect(
     useCallback(() => {
@@ -95,6 +101,42 @@ function Plans({ owner }: { owner: string }) {
     }, [guest, owner]),
   );
 
+  async function beginTest() {
+    if (
+      !sandbox ||
+      loading ||
+      launching.current ||
+      !account?.verified ||
+      active ||
+      account.book_available
+    )
+      return;
+    launching.current = true;
+    setPending(true);
+    setProblem(false);
+    try {
+      const { data, error } = await supabase.functions.invoke('lectorlab-checkout', {
+        body: { owner, period },
+      });
+      if (owner !== useTrail.getState().owner || !launching.current) return;
+      const destination = testCheckoutUrl(data?.url);
+      if (error || !destination) throw Error();
+      window.location.assign(destination);
+    } catch {
+      setProblem(true);
+    } finally {
+      launching.current = false;
+      setPending(false);
+    }
+  }
+  useFocusEffect(
+    useCallback(() => {
+      setPending(false);
+      return () => {
+        launching.current = false;
+      };
+    }, []),
+  );
   const header = (
     <View style={{ gap: 16 }}>
       <Image
@@ -161,7 +203,11 @@ function Plans({ owner }: { owner: string }) {
           >
             <View style={{ gap: 6 }}>
               <Text style={u.h2}>Elige tu plan</Text>
-              <Text style={u.note}>Precios de ejemplo. Las compras aún están desactivadas.</Text>
+              <Text style={u.note}>
+                {sandbox
+                  ? 'IVA incluido · Simulación en Stripe. Sin cobros reales.'
+                  : 'Precios de ejemplo con IVA incluido. Las compras aún están desactivadas.'}
+              </Text>
             </View>
             <View style={{ gap: 10 }}>
               {(['monthly', 'yearly'] as const).map((id) => {
@@ -178,7 +224,11 @@ function Plans({ owner }: { owner: string }) {
                     accessibilityLabel={
                       option.title + ', ' + option.price + ' al ' + option.period + '. ' + note
                     }
-                    onPress={() => select(id)}
+                    disabled={pending}
+                    onPress={() => {
+                      select(id);
+                      setProblem(false);
+                    }}
                     style={({ pressed }) => [
                       s.option,
                       {
@@ -265,7 +315,33 @@ function Plans({ owner }: { owner: string }) {
                     No se pudo verificar tu plan. Vuelve a Mi cuenta para intentarlo.
                   </Text>
                 )}
+                {sandbox && ensayo === 'fin' && (
+                  <Text style={u.note}>
+                    Has vuelto del pago de prueba. La simulación no cambia tu plan.
+                  </Text>
+                )}
+                {sandbox && account?.verified && !active && !account.book_available && (
+                  <>
+                    <Button
+                      label={
+                        pending ? 'Abriendo Stripe…' : 'Probar pago ' + plan.title.toLowerCase()
+                      }
+                      run={beginTest}
+                      disabled={pending}
+                      icon="open-outline"
+                    />
+                    <Text style={u.note}>
+                      Usa solo datos de prueba. Este ensayo no activa Premium ni consume tus 7 días.
+                    </Text>
+                    {problem && (
+                      <Text accessibilityRole="alert" style={s.saving}>
+                        El pago de prueba no está disponible. Tu cuenta sigue igual.
+                      </Text>
+                    )}
+                  </>
+                )}
                 <Button
+                  secondary={sandbox && !!account?.verified && !active && !account.book_available}
                   label={accountAction(account, guest)}
                   run={goToAccount}
                   icon={account?.book_available ? 'book-outline' : 'arrow-forward'}
