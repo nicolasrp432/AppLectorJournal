@@ -110,7 +110,7 @@ export const games: Record<string, (second: boolean) => Game> = {
         },
         {
           kind: 'build',
-          task: 'Recorre la casa en tu imaginación. ¿Qué había en cada lugar?',
+          task: 'Los lugares han cambiado de orden. Elige el objeto de cada lugar, de arriba abajo.',
           places: [places[1], places[2], places[0]],
           tiles,
           correct: [1, 2, 0],

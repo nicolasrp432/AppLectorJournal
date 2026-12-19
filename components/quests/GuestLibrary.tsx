@@ -1,6 +1,7 @@
 import { useReader } from '../../store/useReaderSettings';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
+import { AcademyLink } from './AcademyLink';
 import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
@@ -111,6 +112,7 @@ export function GuestLibrary(){
               <Link icon="text" label={large?'Tamaño normal':'Ampliar letra'} run={()=>enlarge(!large)}/>
             </View>:<Text style={u.note}>Los textos de invitado se guardan en este dispositivo y quedan separados de tu cuenta.</Text>}
             {!editor&&status==='ready'&&<Button label={text||title?'Continuar borrador':'Añadir texto'} icon="add" run={()=>compose(true)}/>}
+            {!editor&&<AcademyLink/>}
             {!editor&&<Button secondary icon="albums-outline" label="Mis tarjetas" run={()=>router.push('/flashcards')}/>}
             {status==='error' &&<Text accessibilityRole="alert" style={u.note}>No se pudo abrir la biblioteca local. Los relatos siguen disponibles.</Text>}
           </View>

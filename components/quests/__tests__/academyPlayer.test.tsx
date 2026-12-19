@@ -1,0 +1,70 @@
+import React from 'react';
+import { attention } from '../../../constants/lessons';
+import { useAcademy } from '../../../store/useAcademy';
+import { LessonFilm } from '../LessonFilm.web';
+
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../store/useTrail', () => ({
+  useTrail: (select: (s: { owner: string }) => string) => select({ owner: 'iris' }),
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('../ui', () => ({ font: {}, ink: '#123E34', u: {} }));
+
+const { act, create } = jest.requireActual('react-test-renderer');
+const original = Object.getOwnPropertyDescriptor(globalThis, 'document');
+beforeAll(() => {
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+  });
+});
+afterAll(() => {
+  if (original) Object.defineProperty(globalThis, 'document', original);
+  else Reflect.deleteProperty(globalThis, 'document');
+});
+
+test('reanuda en el segundo guardado, pausa al cerrar y repite desde cero al terminar', async () => {
+  await useAcademy.persist.rehydrate();
+  useAcademy.getState().checkpoint('iris', attention, 12);
+  const video = {
+    currentTime: 0,
+    ended: false,
+    play: jest.fn().mockResolvedValue(undefined),
+    pause: jest.fn(),
+  };
+  let tree: ReturnType<typeof create>;
+  const mount = () =>
+    act(() => {
+      tree = create(<LessonFilm lesson={attention} onFail={jest.fn()} />, {
+        createNodeMock: (el: { type: string }) => (el.type === 'video' ? video : null),
+      });
+    });
+  const button = () => tree.root.findByType('button').props;
+  const player = () => tree.root.findByType('video').props;
+  mount();
+  expect(button()['aria-label']).toBe('Reanudar desde 0:12');
+  act(() => {
+    button().onClick();
+    player().onPlay();
+  });
+  expect(video.currentTime).toBe(12);
+  expect(video.play).toHaveBeenCalledTimes(1);
+  video.currentTime = 16.8;
+  act(() => tree.unmount());
+  expect(video.pause).toHaveBeenCalledTimes(1);
+  mount();
+  expect(button()['aria-label']).toBe('Reanudar desde 0:16');
+  act(() => {
+    button().onClick();
+    player().onPlay();
+  });
+  video.currentTime = attention.seconds;
+  video.ended = true;
+  act(() => player().onEnded({ currentTarget: video }));
+  expect(button()['aria-label']).toBe('Repetir clase');
+  act(() => button().onClick());
+  expect(video.currentTime).toBe(0);
+  act(() => tree.unmount());
+});

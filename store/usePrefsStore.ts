@@ -26,7 +26,7 @@ const DEFAULT_PREFS: UserPrefs = {
 interface PrefsState {
   prefs: UserPrefs;
   update: (patch: Partial<UserPrefs>) => Promise<void>;
-  fetchPrefs: (userId: string) => Promise<void>;
+  fetchPrefs: (userId: string, active?: () => boolean) => Promise<boolean>;
   reset: () => void;
 }
 
@@ -48,9 +48,12 @@ export const usePrefsStore = create<PrefsState>()(
         }
       },
 
-      fetchPrefs: async (userId: string) => {
-        const { data } = await supabase.from('user_prefs').select('*').eq('user_id', userId).single();
-        if (data) set({ prefs: data as UserPrefs });
+      fetchPrefs: async (userId, active = () => true) => {
+        const before = get().prefs;
+        const { data, error } = await supabase.from('user_prefs').select('*').eq('user_id', userId).maybeSingle();
+        if (error || !active() || get().prefs !== before || (data && data.user_id !== userId)) return false;
+        set({ prefs: data ?? { ...DEFAULT_PREFS, user_id: userId } });
+        return true;
       },
 
       reset: () => set({ prefs: DEFAULT_PREFS }),

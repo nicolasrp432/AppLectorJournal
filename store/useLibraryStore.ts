@@ -45,7 +45,7 @@ interface LibraryState {
   insert: (item: Omit<LibraryItem, 'id' | 'user_id' | 'created_at'>) => Promise<LibraryItem>;
   update: (id: string, patch: Partial<LibraryItem>) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  fetchAll: (userId: string) => Promise<void>;
+  fetchAll: (userId: string, active?: () => boolean) => Promise<boolean>;
   fetchMore: (userId: string) => Promise<void>;
   ensureContent: (id: string) => Promise<string | null>;
   reset: () => void;
@@ -98,8 +98,12 @@ export const useLibraryStore = create<LibraryState>()(
         }
       },
 
-      fetchAll: async (userId: string) => {
-        // Primera página, lista ligera (sin `content`), más recientes primero.
+      fetchAll: async (userId, active = () => true) => {
+        const before = get().items;
+        const previous = before.filter(b => b.user_id === userId);
+        // Keep already loaded pages when returning from another window.
+        const limit = Math.max(PAGE_SIZE, Math.ceil(previous.length / PAGE_SIZE) * PAGE_SIZE);
+        // Lista ligera (sin `content`), más recientes primero.
         // Preservamos el `content` que ya tengamos en memoria/AsyncStorage para no
         // perder la lectura offline ni re-descargar libros.
         const data = await selectLibraryPage((cols) =>
@@ -108,18 +112,19 @@ export const useLibraryStore = create<LibraryState>()(
             .select(cols)
             .eq('user_id', userId)
             .order('created_at', { ascending: false })
-            .range(0, PAGE_SIZE - 1),
+            .range(0, limit - 1),
         );
-        if (data) {
-          const prev = new Map(get().items.map(b => [b.id, b]));
-          set({
-            items: (data as LibraryItem[]).map(row => ({
-              ...row,
-              content: prev.get(row.id)?.content ?? null,
-            })),
-            hasMore: data.length === PAGE_SIZE,
-          });
-        }
+        if (!data || !active() || get().items !== before) return false;
+        if (data.some(row => row.user_id !== userId)) return false;
+        const prev = new Map(previous.map(b => [b.id, b]));
+        set({
+          items: data.map(row => ({
+            ...row,
+            content: prev.get(row.id)?.content ?? null,
+          })),
+          hasMore: data.length === limit,
+        });
+        return true;
       },
 
       fetchMore: async (userId: string) => {
@@ -142,7 +147,7 @@ export const useLibraryStore = create<LibraryState>()(
               .lt('created_at', oldest)
               .range(0, PAGE_SIZE - 1),
           );
-          if (data) {
+          if (data && (await supabase.auth.getSession()).data.session?.user.id === userId) {
             const existingIds = new Set(get().items.map(b => b.id));
             const fresh = (data as LibraryItem[])
               .filter(row => !existingIds.has(row.id))

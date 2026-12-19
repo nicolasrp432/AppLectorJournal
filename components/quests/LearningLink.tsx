@@ -1,0 +1,52 @@
+import React from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { asLocalDate } from '../../lib/activity';
+import { checkups } from '../../lib/adaptive';
+import { useReader } from '../../store/useReaderSettings';
+import { useAppearance } from './useAppearance';
+import { font, u, useNow } from './ui';
+
+export function LearningLink() {
+  const reader = useReader();
+  const tick = useNow();
+  const { accent, tint } = useAppearance();
+  const state = checkups(reader.attempts ?? [], reader.checks ?? [], Math.max(tick, Date.now()));
+  const label = state.probe
+    ? 'Prueba de recuerdo disponible'
+    : state.ready
+      ? state.latest
+        ? 'Ya toca tu diagnóstico semanal'
+        : 'Mide tu lectura inicial'
+      : 'Próximo diagnóstico · ' +
+        asLocalDate(state.due).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push('/aprendizaje')}
+      style={({ pressed }) => [
+        u.row,
+        { minHeight: 62, paddingHorizontal: 14, gap: 12, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <View
+        style={{
+          backgroundColor: tint,
+          borderRadius: 14,
+          width: 40,
+          height: 40,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name="pulse-outline" size={23} color={accent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[u.body, { fontFamily: font.bodyBold }]}>Mi aprendizaje</Text>
+        <Text style={u.note}>{label}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={19} color={accent} />
+    </Pressable>
+  );
+}

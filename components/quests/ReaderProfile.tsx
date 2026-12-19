@@ -370,6 +370,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
             <Text style={u.label}>Tu espacio de lectura</Text>
             {account&&<Row icon="camera-outline" title={profile?.avatar_url?'Cambiar foto':'Añadir foto de perfil'} run={account.avatar}/>}
             <Row icon="person-outline" title="Editar perfil" run={() => show('edit')} />
+            <Row icon="chatbubbles-outline" title="Mis guías" sub={local.coachHints===false?'Consejos personalizados desactivados':'Atención, lectura y memoria'} run={()=>router.push('/guias')} />
             <Row
               icon="calendar-outline"
               title="Mi ritmo semanal"

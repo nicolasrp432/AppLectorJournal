@@ -8,7 +8,7 @@ import { font, ink, u, Reveal, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 import type { MascotKey } from '../ui/MascotChar';
 
-const voices = {
+export const voices = {
   focus: ['Focus', 'Atención', 'Si pierdes el hilo, vuelve al último elemento que reconociste.'],
   calm: [
     'Calm',

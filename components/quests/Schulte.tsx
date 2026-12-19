@@ -3,6 +3,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePracticeLog, useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { useTrail } from '../../store/useTrail';
+import { compareVisual } from '../../lib/guidance';
 import { initialSchulte } from '../../lib/practice';
 import {
   directions,
@@ -56,6 +57,7 @@ export function Schulte({
     time: number;
     errors: number;
     record: boolean;
+    comparison?: string;
     advanced: boolean;
     stage: number;
   }>();
@@ -116,8 +118,20 @@ export function Schulte({
       const advanced = guided && next.errors === 0 && !!path.reference && time <= path.goal;
       latest.current = undefined;
       set(undefined);
-      report({ time, errors: next.errors, record, advanced, stage });
-      log({ kind: 'schulte', size, direction, seconds: time, errors: next.errors, guided });
+      const attempt = {
+        kind: 'schulte' as const,
+        size,
+        direction,
+        seconds: time,
+        errors: next.errors,
+        guided,
+      };
+      const comparison =
+        reader.coachHints === false
+          ? undefined
+          : compareVisual({ ...attempt, at: Date.now() }, reader.attempts ?? []);
+      report({ time, errors: next.errors, record, advanced, stage, comparison });
+      log(attempt);
       onTop();
     } else {
       latest.current = next;
@@ -243,7 +257,8 @@ export function Schulte({
             name="focus"
             mood={score.errors ? 'retry' : 'success'}
             message={
-              returnToMap
+              (score.comparison ? score.comparison + ' ' : '') +
+              (returnToMap
                 ? score.errors
                   ? 'Haz otra ronda sin fallos. Antes de tocar, comprueba el siguiente número.'
                   : direction === 1
@@ -259,7 +274,7 @@ export function Schulte({
                       ? 'Una ronda limpia. Para subir, repite sin fallos en ' +
                         seconds(path.goal) +
                         ' o menos.'
-                      : 'Ronda limpia. Prueba un orden diferente o mejora tu marca.'
+                      : 'Ronda limpia. Prueba un orden diferente o mejora tu marca.')
             }
           />
           {returnToMap && !score.errors ? (

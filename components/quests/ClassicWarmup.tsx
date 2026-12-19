@@ -1,3 +1,4 @@
+import { dailyPalace } from '../../lib/dailyPalace';
 import { usePracticeLog } from '../../store/useReaderSettings';
 import { Segment, useLevel } from './Coach';
 import { RoundControl } from './StoryReader';
@@ -26,7 +27,7 @@ import { Dictation } from '../ui/Dictation';
 import { choiceProps, Button, Link, Reveal, font, ink, serif, teal, u, useReduced } from './ui';
 
 type Done = (note: string, correct?: boolean, assisted?: boolean) => void;
-type Props = { id: string; defaultOpen?: boolean };
+type Props = { id: string; defaultOpen?: boolean; sessionRound?: number };
 
 export function ClassicWarmup(props: Props) {
   return Object.prototype.hasOwnProperty.call(games, props.id) ? (
@@ -34,7 +35,7 @@ export function ClassicWarmup(props: Props) {
   ) : null;
 }
 
-function Warmup({ id, defaultOpen = false }: Props) {
+function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
   const [open, show] = useState(defaultOpen);
   const [attempt, setAttempt] = useState(0);
   const [step, move] = useState(0);
@@ -43,12 +44,18 @@ function Warmup({ id, defaultOpen = false }: Props) {
   const [saved, save] = useLevel(id);
   const [local, set] = useState(0);
   const level = defaultOpen ? saved : local;
-  const game = useMemo(() => practiceGame(id, level, attempt % 2 === 1), [id, level, attempt]);
+  const [round] = useState(sessionRound);
+  const game = useMemo(
+    () => id === 'loci' && round !== undefined
+      ? dailyPalace(round + attempt, level)
+      : practiceGame(id, level, ((round ?? 0) + attempt) % 2 === 1),
+    [id, level, attempt, round],
+  );
   const details: Record<string, string> = {
     focus_circle: level + 2 + ' cambios de atención',
     wordspan: 3 + level * 2 + ' palabras en orden',
     reading: 'Bloques cada ' + [1.9, 1.4, 1.05][level] + ' s',
-    loci:
+    loci: round !== undefined ? (level + 3) + ' lugares' :
       level === 1
         ? 'Un objeto adicional'
         : level === 2
@@ -87,7 +94,7 @@ function Warmup({ id, defaultOpen = false }: Props) {
   return (
     <View style={[u.card, s.panel]}>
       <View style={[u.between, { flexWrap: 'wrap' }]}>
-        <Text style={u.label}>Ensayo · Sin puntos</Text>
+        <Text style={u.label}>{round !== undefined ? 'Sesión de hoy' : 'Ensayo · Sin puntos'}</Text>
         {!defaultOpen && (
           <Link
             label="Cerrar"
@@ -468,7 +475,7 @@ function BuildAnswer({ drill, finish }: { drill: Build; finish: Done }) {
           {drill.places ? (
             drill.places.map((place, i) => (
               <Text key={place} style={[u.body, i === selected.length && s.bold]}>
-                {place} · {drill.tiles[selected[i]] ?? '…'}
+                {i === selected.length ? '→ ' : ''}{place} · {drill.tiles[selected[i]] ?? '…'}
               </Text>
             ))
           ) : (

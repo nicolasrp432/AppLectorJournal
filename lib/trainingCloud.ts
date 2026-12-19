@@ -31,7 +31,9 @@ export async function exchangeTraining(owner: string, local: Attempt[], signal: 
   }
   const known = new Set(remote.map((a) => a.at));
   const pending = local
-    .filter((a) => !known.has(a.at))
+    // The deployed schema accepts only the original two diagnostic indices.
+    // Extended diagnostics travel via learning_state, invisible to older clients.
+    .filter((a) => !known.has(a.at) && (a.kind !== 'baseline' || a.index === 0 || a.index === 1))
     .map(({ at, ...payload }) => ({ user_id: owner, finished_ms: at, payload }));
   for (let i = 0; i < pending.length; i += 100) {
     if (signal.aborted) throw new Error('Cancelled');

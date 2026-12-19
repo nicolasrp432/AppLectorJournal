@@ -3,7 +3,9 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { QUESTS } from '../../constants/quests';
 import { useReader, useReaderSettings } from '../../store/useReaderSettings';
-import { useTrainingStatus, refreshTraining } from '../../store/useTrainingSync';
+import { useTrainingStatus, useDetourStatus, refreshTraining } from '../../store/useTrainingSync';
+import { useLearningStatus } from '../../store/useLearningSync';
+import { useAccountStatus, refreshAccount } from '../../store/useAccountSync';
 import { useTrail } from '../../store/useTrail';
 import type { SyncStatus } from '../../lib/missionCloud';
 import { Button, Link, u, font, ink } from './ui';
@@ -42,6 +44,16 @@ function Panel({ owner }: { owner: string }) {
   const failed = useReaderSettings((s) => s.failed);
   const save = useReaderSettings((s) => s.save);
   const cloud = useTrainingStatus();
+  const account = useAccountStatus();
+  const detours = useDetourStatus();
+  const learning = useLearningStatus();
+  const learningStatus = failed
+    ? 'storage'
+    : !training
+      ? 'off'
+      : learning.owner === owner
+        ? learning.status
+        : 'busy';
   const [expanded, show] = useState(false);
   const [copies, view] = useState(false);
   if (!ready) return null;
@@ -53,12 +65,31 @@ function Panel({ owner }: { owner: string }) {
       : cloud.owner !== owner
         ? 'busy'
         : cloud.status;
+  const detourStatus = failed
+    ? 'storage'
+    : !training
+      ? 'off'
+      : detours.owner === owner
+        ? detours.status
+        : 'busy';
   const valleyStatus = error ? 'storage' : syncStatus;
-  const complete = trainingStatus === 'ok' && valleyStatus === 'ok';
-  const busy = trainingStatus === 'busy' || valleyStatus === 'busy';
+  const accountStatus = account.owner === owner ? account.status : 'off';
+  const complete =
+    learningStatus === 'ok' &&
+    detourStatus === 'ok' &&
+    trainingStatus === 'ok' &&
+    valleyStatus === 'ok' &&
+    accountStatus === 'ok';
+  const busy =
+    learningStatus === 'busy' ||
+    detourStatus === 'busy' ||
+    trainingStatus === 'busy' ||
+    valleyStatus === 'busy' ||
+    accountStatus === 'busy';
   const both = training && syncEnabled;
   const run = () => {
     if (useTrail.getState().owner !== owner) return;
+    void refreshAccount(owner);
     if (!failed) {
       if (canTrain) refreshTraining();
       else save(owner, { trainingSync: true });
@@ -72,14 +103,30 @@ function Panel({ owner }: { owner: string }) {
         <Text style={[u.h2, { flex: 1, fontSize: 21 }]}>Progreso en la nube</Text>
       </View>
       <Text style={u.note}>
-        Entra con esta cuenta y activa la sincronización en cada dispositivo. Se combinan pasos,
-        ejercicios, misiones y repasos. Tus XP de aventura e insignias se calculan a partir de esos
-        resultados.
+        Tu perfil, compras y biblioteca se actualizan al entrar o volver a la app. Activa los mundos
+        en cada dispositivo para compartir tu sesión de hoy, diagnósticos, historias, repasos, retos
+        y clases favoritas con su punto de reproducción.
       </Text>
       <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
         <Text style={u.note}>
+          <Text style={{ fontFamily: font.bodyBold, color: ink }}>Cuenta y compras · </Text>
+          {accountStatus === 'off'
+            ? 'Por actualizar'
+            : accountStatus === 'pending'
+              ? 'Actualización pendiente. Vuelve a intentarlo.'
+              : statusText(accountStatus, account.syncedAt)}
+        </Text>
+        <Text style={u.note}>
           <Text style={{ fontFamily: font.bodyBold, color: ink }}>Mundos y ejercicios · </Text>
           {statusText(trainingStatus, cloud.syncedAt)}
+        </Text>
+        <Text style={u.note}>
+          <Text style={{ fontFamily: font.bodyBold, color: ink }}>Aprendizaje y clases · </Text>
+          {statusText(learningStatus, learning.syncedAt)}
+        </Text>
+        <Text style={u.note}>
+          <Text style={{ fontFamily: font.bodyBold, color: ink }}>Retos opcionales · </Text>
+          {statusText(detourStatus, detours.syncedAt)}
         </Text>
         <Text style={u.note}>
           <Text style={{ fontFamily: font.bodyBold, color: ink }}>Misiones del valle · </Text>
@@ -101,6 +148,13 @@ function Panel({ owner }: { owner: string }) {
           run={run}
         />
       )}
+      {(!both || failed || error) && accountStatus !== 'busy' && (
+        <Link
+          label="Actualizar solo mi cuenta"
+          icon="sync-outline"
+          run={() => void refreshAccount(owner)}
+        />
+      )}
       <Link
         icon={expanded ? 'chevron-up' : 'options-outline'}
         label={expanded ? 'Cerrar opciones' : 'Elegir qué sincronizar'}
@@ -109,8 +163,8 @@ function Panel({ owner }: { owner: string }) {
       {expanded && (
         <>
           <Text style={u.note}>
-            Pausar detiene el intercambio en este dispositivo y conserva los datos ya guardados. Las
-            preferencias de lectura y el mundo que estás viendo se eligen en cada dispositivo.
+            Pausar detiene el intercambio en este dispositivo y conserva los datos ya guardados. El
+            tamaño de letra y el mundo que estás viendo se eligen en cada dispositivo.
           </Text>
           {(!failed || training) && (
             <Link

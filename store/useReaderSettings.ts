@@ -3,11 +3,19 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useTrail } from './useTrail';
 
+import { isDiscovery } from '../lib/detourCloud';
+import type { Detour, Discoveries } from '../lib/harbor';
 import { latestWorld } from '../lib/worlds';
 import { initialSchulte } from '../lib/practice';
 import { type Attempt, type Result, mergeAttempts, keyFor } from '../lib/training';
 
 type Settings = {
+  marks?: import('../lib/learningCloud').Clocks;
+  coachHints?: boolean;
+  coach?: import('../lib/dailyCoach').CoachSettings;
+  checks?: import('../lib/adaptive').Check[];
+  journal?: import('../lib/serials').Journal;
+  discoveries?: Discoveries;
   mapWorld?: import('../lib/worlds').ExtraWorld | 1;
   span?: number;
   legacyFirst?: Record<number, boolean>;
@@ -38,12 +46,22 @@ export const useReaderSettings = create<DeviceSettings>()(
       readers: {},
       failed: false,
       save: (owner, patch) =>
-        set((state) => ({
-          readers: {
-            ...state.readers,
-            [owner]: { ...defaults, ...state.readers[owner], ...patch },
-          },
-        })),
+        set((state) => {
+          const previous = state.readers[owner];
+          const marks = { ...previous?.marks };
+          // Only local edits advance the field clocks. Downloads carry their own.
+          if (!patch.marks)
+            for (const key of ['coach', 'coachHints', 'levels', 'goal', 'pace', 'span'] as const) {
+              if (patch[key] !== undefined && patch[key] !== previous?.[key])
+                marks[key] = Math.max(Date.now(), (marks[key] ?? 0) + 1);
+            }
+          return {
+            readers: {
+              ...state.readers,
+              [owner]: { ...defaults, ...state.readers[owner], marks, ...patch },
+            },
+          };
+        }),
     }),
     {
       name: 'lectorapp:reading-settings:v1',
@@ -108,4 +126,17 @@ export function usePracticeLog() {
     if (dates.length && Math.abs(at - dates[dates.length - 1]) < 350) return;
     addAttempts(owner, [{ ...result, at }]);
   };
+}
+
+// Keep detour levels separate from training_events. A replay counts towards
+// local activity even if the personal best does not change.
+export function recordDiscovery(owner: string, game: Detour, level: number, now = Date.now()) {
+  if (!owner || owner !== useTrail.getState().owner || !isDiscovery(game, level)) return;
+  const { readers, save } = useReaderSettings.getState();
+  const local = readers[owner] ?? defaults;
+  const previous = local.discoveries ?? {};
+  save(owner, {
+    discoveries: level > (previous[game] ?? 0) ? { ...previous, [game]: level } : previous,
+    practiceTimes: [...new Set([...(local.practiceTimes ?? []), now])].sort((a, b) => a - b),
+  });
 }

@@ -3,8 +3,6 @@ import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, ActivityIndic
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -17,6 +15,7 @@ import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
 import { searchCoverByTitle, uploadCover } from '../../lib/covers';
 import { COLORS } from '../../constants/colors';
 import { Dictation } from '../../components/ui/Dictation';
+import { AcademyLink } from '../../components/quests/AcademyLink';
 import { GuestLibrary } from '../../components/quests/GuestLibrary';
 import { useTrail } from '../../store/useTrail';
 import { useAppearance } from '../../components/quests/useAppearance';
@@ -27,6 +26,8 @@ import { CATALOG_CONTENT } from '../../constants/catalogContent';
 import { countWords } from '../../lib/text';
 import type { LibraryItem } from '../../types/db';
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const COVER_COLORS = [COLORS.focus, COLORS.calm, COLORS.swift, COLORS.joy, COLORS.loci, COLORS.memo];
 
 type Tab = 'mybooks' | 'catalog';
@@ -159,6 +160,7 @@ function AccountLibrary() {
               <Text style={styles.addBtnText}>+ Añadir</Text>
             </Pressable>
           </View>
+          <AcademyLink />
           {(wide||(books.length===0&&tab==='mybooks'&&!query.trim()))&&(
             <View style={{gap:14}}>
               <Image source={require('../../assets/quests/study.jpg')} resizeMode="cover" style={{width:'100%',height:wide?302:178,borderRadius:18}}/>
@@ -407,7 +409,7 @@ function BookFormModal({
 
   React.useEffect(() => {
     Animated.spring(translateY, { toValue: 0, useNativeDriver: USE_NATIVE_DRIVER, speed: 14, bounciness: 4 }).start();
-  }, []);
+  }, [translateY]);
 
   // El PanResponder se adjunta SOLO al handle superior (no a todo el sheet),
   // para no robarle el scroll al formulario.
@@ -427,12 +429,18 @@ function BookFormModal({
     })
   ).current;
 
-  // Si editamos y aún no está el contenido en memoria, cárgalo.
+  // Un texto que acaba de llegar no debe sustituir lo que el lector ya escribió.
+  const missingContentId = editItem?.content == null ? editItem?.id : undefined;
   React.useEffect(() => {
-    if (isEdit && editItem && editItem.content == null) {
-      useLibraryStore.getState().ensureContent(editItem.id).then(c => { if (c != null) setContent(c); });
-    }
-  }, []);
+    if (!missingContentId) return;
+    let active = true;
+    useLibraryStore.getState().ensureContent(missingContentId).then(c => {
+      if (active && c != null) setContent(previous => previous || c);
+    }).catch(() => {
+      if (active) setErrorMsg('No se pudo recuperar el texto. Vuelve a abrir el libro.');
+    });
+    return () => { active = false; };
+  }, [missingContentId]);
 
   const handlePickFile = async () => {
     try {
@@ -497,7 +505,7 @@ function BookFormModal({
       const itemId = editItem?.id ?? `tmp_${Date.now()}`;
       const uploaded = userId && userId !== 'local' ? await uploadCover(userId, itemId, uri) : null;
       setCoverUrl(uploaded ?? uri);
-    } catch (err: any) {
+    } catch {
       setErrorMsg('No se pudo cargar la imagen.');
     } finally {
       setCoverBusy(false);

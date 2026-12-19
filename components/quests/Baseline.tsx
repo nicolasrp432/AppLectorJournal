@@ -4,6 +4,7 @@ import {
   baseline,
   validTiming,
   diagnostics,
+  diagnosticCycle,
   todayPlan,
   type BaselineResult,
 } from '../../lib/training';
@@ -16,9 +17,8 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
   const reader = useReader();
   const log = usePracticeLog();
   const { tint } = useAppearance();
-  const [index] = useState(
-    () => (reader.attempts ?? []).filter((a) => a.kind === 'baseline').length % diagnostics.length,
-  );
+  const [cycle] = useState(() => diagnosticCycle(reader.attempts ?? [], Date.now()));
+  const index = cycle.nextIndex;
   const passage = diagnostics[index];
   const repeat = reader.attempts?.some((r) => r.kind === 'baseline' && r.index === index);
 
@@ -47,6 +47,11 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
     return (
       <>
         <Text style={u.h1}>Tu lectura de hoy</Text>
+        <Text style={u.note}>
+          {cycle.ready
+            ? 'En siete días, Memo te hará dos preguntas nuevas sobre este texto. Entra en Ejercicios → Mi aprendizaje.'
+            : 'Lectura de práctica. Tu medición semanal se conserva.'}
+        </Text>
         <Text style={u.h2}>
           {score.ppm} palabras/min · {score.hits} de 3
         </Text>
@@ -66,10 +71,7 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
             <Text style={u.body}>{[a, b, c][correct]}</Text>
           </View>
         ))}
-        <Button
-          label={returnToMap ? 'Volver a la ruta' : 'Ver mi recomendación'}
-          run={returnToMap ?? close}
-        />
+        <Button label={returnToMap ? 'Volver a la ruta' : 'Volver'} run={returnToMap ?? close} />
       </>
     );
   if (seconds) {
@@ -106,7 +108,15 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
   }
   return (
     <>
-      <Text style={u.h1}>{active ? passage.title : 'Punto de partida'}</Text>
+      <Text style={u.h1}>
+        {active
+          ? passage.title
+          : !cycle.latest
+            ? 'Punto de partida'
+            : cycle.ready
+              ? 'Diagnóstico semanal'
+              : 'Lectura de práctica'}
+      </Text>
       {active ? (
         <>
           {passage.text.split('\n\n').map((p) => (
@@ -151,8 +161,12 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
             El reloj empieza al pulsar el botón. Mediremos tu ritmo y tu comprensión por separado.
           </Text>
           <Text style={u.note}>
-            {repeat ? 'Ya has leído este texto.' : 'Alternamos dos lecturas.'} Repetir un texto
-            puede facilitar las respuestas. Usa el resultado como orientación.
+            {repeat
+              ? 'Ya has leído este texto. Repetirlo puede facilitar las respuestas. '
+              : 'Lectura nueva · 3 preguntas. '}
+            {cycle.ready
+              ? 'Esta lectura será tu referencia semanal.'
+              : 'Practicar ahora no modifica tu próxima fecha.'}
           </Text>
           {!!notice && (
             <Text accessibilityRole="alert" style={u.body}>

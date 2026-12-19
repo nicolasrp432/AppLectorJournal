@@ -2,12 +2,28 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { type Lesson, lessonTime } from '../../constants/lessons';
+import { useAcademy } from '../../store/useAcademy';
+import { useTrail } from '../../store/useTrail';
 import { font, ink, u } from './ui';
 
 export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => void }) {
   const narrow = useWindowDimensions().width < 600;
   const media = useRef<HTMLVideoElement>(null);
-  const [chapter, highlight] = useState(0);
+  const owner = useTrail((s) => s.owner);
+  const saved = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
+  const resume = saved >= lesson.seconds ? 0 : saved;
+  const [chapter, highlight] = useState<number>();
+  const playing = useRef(false);
+  const checkpoint = React.useCallback(
+    (video: HTMLVideoElement) => {
+      if (owner && playing.current && !video.error) {
+        useAcademy
+          .getState()
+          .checkpoint(owner, lesson, video.ended ? lesson.seconds : video.currentTime);
+      }
+    },
+    [owner, lesson],
+  );
   const [started, begin] = useState(false);
   const [ended, finish] = useState(false);
   const [error, warn] = useState(false);
@@ -19,9 +35,10 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
     document.addEventListener('visibilitychange', background);
     return () => {
       document.removeEventListener('visibilitychange', background);
+      if (video) checkpoint(video);
       video?.pause();
     };
-  }, []);
+  }, [checkpoint]);
   const play = (at: number) => {
     const video = media.current;
     if (!video) return;
@@ -54,12 +71,18 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
           src={lesson.src}
           onError={onFail}
           onPlay={() => {
+            playing.current = true;
             begin(true);
             finish(false);
           }}
-          onEnded={() => finish(true)}
+          onPause={(e) => checkpoint(e.currentTarget)}
+          onEnded={(e) => {
+            checkpoint(e.currentTarget);
+            finish(true);
+          }}
           onTimeUpdate={(e) => {
             const time = e.currentTarget.currentTime;
+            if (Math.abs(Math.floor(time) - saved) >= 2) checkpoint(e.currentTarget);
             highlight(lesson.chapters.reduce((selected, c, i) => (c.at <= time ? i : selected), 0));
           }}
         >
@@ -70,8 +93,14 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
         {(!started || ended) && (
           <button
             type="button"
-            aria-label={ended ? 'Repetir clase' : 'Reproducir clase'}
-            onClick={() => play(0)}
+            aria-label={
+              ended || saved >= lesson.seconds
+                ? 'Repetir clase'
+                : resume
+                  ? 'Reanudar desde ' + lessonTime(resume)
+                  : 'Reproducir clase'
+            }
+            onClick={() => play(ended ? 0 : resume)}
             style={{
               position: 'absolute',
               inset: 0,
@@ -95,8 +124,29 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
                 boxShadow: '0 4px 20px #0004',
               }}
             >
-              <Ionicons name={ended ? 'refresh' : 'play'} size={25} color="white" />
+              <Ionicons
+                name={ended || saved >= lesson.seconds ? 'refresh' : 'play'}
+                size={25}
+                color="white"
+              />
             </span>
+            {!!resume && !ended && (
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: 10,
+                  left: 10,
+                  background: '#14382E',
+                  color: 'white',
+                  fontFamily: font.bodyBold,
+                  fontSize: 13,
+                  padding: '6px 10px',
+                  borderRadius: 14,
+                }}
+              >
+                Seguir · {lessonTime(resume)}
+              </span>
+            )}
           </button>
         )}
       </div>
@@ -107,7 +157,10 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {lesson.chapters.map(({ at, label }, i) => {
-          const selected = chapter === i;
+          const selected =
+            chapter === undefined
+              ? at <= resume && (lesson.chapters[i + 1]?.at ?? lesson.seconds) > resume
+              : chapter === i;
           return (
             <Pressable
               key={at}
@@ -117,7 +170,7 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
               onPress={() => play(at)}
               style={({ pressed }) => ({
                 flexGrow: 1,
-                flexBasis: narrow ? '45%' : '21%',
+                flexBasis: narrow ? '45%' : lesson.chapters.length === 5 ? '17%' : '21%',
                 minHeight: 52,
                 justifyContent: 'center',
                 paddingHorizontal: 10,

@@ -14,22 +14,73 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type Lesson, lessonTime } from '../../constants/lessons';
+import { useAcademy, useAcademyStorage } from '../../store/useAcademy';
+import { useTrail } from '../../store/useTrail';
 import { worldThemes } from './worldKit';
 import { LessonFilm } from './LessonFilm';
 import { Button, Link, ink, u, useReduced } from './ui';
 
-type Props = { lesson: Lesson; featured?: boolean; run: () => void };
+type Props = {
+  lesson: Lesson;
+  featured?: boolean;
+  shelf?: boolean;
+  run: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
+};
 const cream = '#FBF5E8';
 
-export function VideoLesson({ lesson, featured, run }: Props) {
-  const [open, show] = useState(false);
+export function SaveLesson({ lesson }: { lesson: Lesson }) {
+  const owner = useTrail((s) => s.owner);
+  const disabled = !useAcademyStorage((s) => s.ready) || !owner;
+  const favorite = useAcademy((s) => (owner ? !!s.readers[owner]?.[lesson.src]?.favorite : false));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        (favorite ? 'Quitar de favoritas' : 'Añadir a favoritas') + ' · ' + lesson.title
+      }
+      accessibilityState={{ selected: favorite, disabled }}
+      disabled={disabled}
+      onPress={() => owner && useAcademy.getState().toggle(owner, lesson)}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? '#EADECA' : favorite ? '#FAE6BF' : 'transparent',
+      })}
+    >
+      <Ionicons
+        name={favorite ? 'bookmark' : 'bookmark-outline'}
+        size={21}
+        color={favorite ? '#884116' : ink}
+      />
+    </Pressable>
+  );
+}
+
+export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }: Props) {
+  const owner = useTrail((s) => s.owner);
+  const second = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
+  const [open, setOpen] = useState(false);
+  const show = (visible: boolean) => {
+    setOpen(visible);
+    onVisibilityChange?.(visible);
+  };
   const { width, height } = useWindowDimensions();
   const compact = width >= 600 && height < 815;
-  const wide = width >= 980;
+  const wide = width >= 980 && !shelf;
   const reduced = useReduced();
   const playable = Platform.OS === 'web' || lesson.src.startsWith('https://');
   const duration = lessonTime(lesson.seconds);
-  const label = playable ? 'Ver clase' : 'Leer clase';
+  const label = !playable
+    ? 'Leer clase'
+    : second >= lesson.seconds
+      ? 'Repetir clase'
+      : second
+        ? 'Reanudar desde ' + lessonTime(second)
+        : 'Ver clase';
   const close = () => show(false);
   return (
     <>
@@ -62,7 +113,7 @@ export function VideoLesson({ lesson, featured, run }: Props) {
             }}
           >
             <Image
-              source={worldThemes[2].art}
+              source={worldThemes[lesson.artWorld].art}
               style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
               resizeMode="cover"
             />
@@ -102,7 +153,15 @@ export function VideoLesson({ lesson, featured, run }: Props) {
               gap: wide ? 7 : 4,
             }}
           >
-            <Text style={u.label}>{playable ? 'Clase · ' + duration : 'Clase breve'}</Text>
+            <Text style={u.label}>
+              {!playable
+                ? 'Clase breve'
+                : second >= lesson.seconds
+                  ? 'Vista · ' + duration
+                  : second
+                    ? 'Seguir · ' + lessonTime(second)
+                    : 'Clase · ' + duration}
+            </Text>
             <Text
               style={[
                 u.h2,
@@ -115,9 +174,29 @@ export function VideoLesson({ lesson, featured, run }: Props) {
             </Text>
             <Text style={u.note}>
               Con {lesson.guide}
-              {lesson.demo && playable ? ' · Sin sonido' : ''}
+              {lesson.silent && playable ? ' · Sin sonido' : ''}
             </Text>
           </View>
+          {playable && second > 0 && (
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: 4,
+                backgroundColor: '#DFE4D9',
+              }}
+            >
+              <View
+                style={{
+                  backgroundColor: ink,
+                  width: (Math.min(1, second / lesson.seconds) * 100 + '%') as `${number}%`,
+                  height: '100%',
+                }}
+              />
+            </View>
+          )}
         </Pressable>
       ) : (
         <Link
@@ -153,10 +232,12 @@ export function VideoLesson({ lesson, featured, run }: Props) {
                   { paddingLeft: 20, paddingRight: 10, paddingTop: 8, paddingBottom: 6 },
                 ]}
               >
-                <Text style={[u.label, { flexShrink: 1 }]}>
+                <Text style={[u.label, { flex: 1 }]}>
                   {lesson.guide} · {lesson.demo ? 'Clase de prueba' : 'Clase'}
                   {playable ? ' · ' + duration : ''}
+                  {lesson.silent && playable ? ' · Sin sonido' : ''}
                 </Text>
+                <SaveLesson lesson={lesson} />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Cerrar clase"
@@ -187,11 +268,11 @@ export function VideoLesson({ lesson, featured, run }: Props) {
                   {lesson.title}
                 </Text>
                 {!compact && lesson.goal && <Text style={u.body}>{lesson.goal}</Text>}
-                <LessonBody lesson={lesson} playable={playable} />
+                <LessonBody key={owner + '|' + lesson.src} lesson={lesson} playable={playable} />
               </ScrollView>
               <View style={{ padding: 16, borderTopWidth: 1, borderColor: '#E8E3D8' }}>
                 <Button
-                  label={featured ? 'Practicar con dos palabras' : 'Empezar el reto'}
+                  label="Pruébalo ahora"
                   run={() => {
                     close();
                     run();

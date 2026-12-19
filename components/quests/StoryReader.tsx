@@ -13,6 +13,7 @@ import {
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { frame, wordList, type ReadingMode } from '../../lib/readingModes';
+import { readingLoad } from '../../lib/adaptive';
 import { readings, paceStep } from '../../lib/practice';
 import { usePracticeLog, useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { useTrail } from '../../store/useTrail';
@@ -104,7 +105,7 @@ export function StoryReader({
   initial = 'scroll',
   routeGuide,
   sessionGroup,
-  initialWord=0,
+  initialWord = 0,
   onPosition,
   onMode,
   onEnd,
@@ -117,7 +118,7 @@ export function StoryReader({
   initial?: ReadingMode;
   routeGuide?: RouteGuide;
   initialWord?: number;
-  onPosition?: (index:number)=>void;
+  onPosition?: (index: number) => void;
   sessionGroup?: Pick<RouteGuide, 'span' | 'setSpan'>;
   onMode?: (mode: ReadingMode) => void;
   onEnd?: (guidedFinish: boolean) => void;
@@ -125,7 +126,9 @@ export function StoryReader({
 }) {
   const [mode, setMode] = useState<ReadingMode>(initial);
   const [cursor, go] = useState(initialWord);
-  useEffect(()=>{onPosition?.(cursor)},[cursor,onPosition]);
+  useEffect(() => {
+    onPosition?.(cursor);
+  }, [cursor, onPosition]);
   const [playing, play] = useState(false);
   const owner = useTrail((s) => s.owner) ?? 'guest';
   const save = useReaderSettings((s) => s.save);
@@ -140,8 +143,9 @@ export function StoryReader({
       : sessionGroup
         ? sessionGroup.setSpan(n)
         : save(owner, { span: n });
-  // Only count uninterrupted coverage in multi-word guide mode. Skipping
-  // to the end or switching to the guide just before answering cannot qualify.
+  // The coast challenge only offers qualifying blocks (2–4). Resizing
+  // there must not strand the reader with a disabled question at the end.
+  // Elsewhere a new block size starts a new measurement.
   const covered = useRef(0);
   const [full, expand] = useState(false);
   const { paper } = useAppearance();
@@ -214,12 +218,12 @@ export function StoryReader({
       return;
     }
     const task = setTimeout(() => {
-      if (mode === 'guide' && span >= 2 && highlight <= covered.current)
+      if (mode === 'guide' && highlight <= covered.current)
         covered.current = Math.max(covered.current, next);
       go(next);
       if (next >= words.length) {
         play(false);
-        finished.current?.(mode === 'guide' && span >= 2 && covered.current >= words.length);
+        finished.current?.(mode === 'guide' && covered.current >= words.length);
       }
     }, delay);
     return () => clearTimeout(task);
@@ -320,7 +324,7 @@ export function StoryReader({
                   accessibilityState={{ selected: n === span }}
                   onPress={() => {
                     play(false);
-                    if (n === 1) covered.current = 0;
+                    if (n !== span && routeGuide?.minimumSpan !== 2) covered.current = 0;
                     updateSpan(n);
                   }}
                   style={{
@@ -548,6 +552,7 @@ export function StoryReader({
 }
 
 export function Rhythm({
+  adaptive = false,
   lessonSpan,
   paused,
   onTop,
@@ -557,43 +562,51 @@ export function Rhythm({
   paused: boolean;
   onTop: () => void;
   coastStep?: number;
+  adaptive?: boolean;
   lessonSpan?: number;
   returnToMap?: () => void;
 }) {
   const log = usePracticeLog();
   const compact = useWindowDimensions().height < 750;
   const reader = useReader();
-  const [index, select] = useState(() =>
-    Math.max(
-      0,
-      readings.findIndex((_, i) => reader.readingFirst?.[i] === undefined),
-    ),
-  );
+  const personal = adaptive || !!returnToMap;
+  const [index, select] = useState(() => {
+    const unseen = readings.findIndex((_, i) => reader.readingFirst?.[i] === undefined);
+    if (unseen !== -1) return unseen;
+    const seen = new Map<number, number>();
+    for (const a of reader.attempts ?? [])
+      if (a.kind === 'rhythm') seen.set(a.index, Math.max(a.at, seen.get(a.index) ?? 0));
+    return readings.map((_, i) => i).sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0))[0];
+  });
   const owner = useTrail((s) => s.owner) ?? 'guest';
   const save = useReaderSettings((s) => s.save);
-  const [baseline] = useState(() =>
-    [...(reader.attempts ?? [])].reverse().find((a) => a.kind === 'baseline'),
+  const [load, setLoad] = useState(() =>
+    readingLoad(reader.attempts ?? [], reader.checks ?? [], Date.now()),
   );
   const minimumSpan = coastStep === 8 ? 2 : 1;
-  const [routeSpan, setRouteSpan] = useState(() =>
-    Math.max(minimumSpan, baseline && baseline.hits >= 2 ? 2 : 1),
-  );
+  const [routeSpan, setRouteSpan] = useState(() => Math.max(minimumSpan, load.span));
   // Adventure settings are local to the challenge, leaving free practice intact.
-  const [routePace, setRoutePace] = useState(() => {
-    if (!baseline) return reader.pace ?? 180;
-    const measured = Math.floor(baseline.ppm / 20) * 20;
-    return paceStep(measured, baseline.hits < 2 ? -20 : 0);
-  });
+  const [routePace, setRoutePace] = useState(load.pace);
   const [mode, setMode] = useState<ReadingMode>('guide');
   const [guidedFinish, setGuidedFinish] = useState(false);
   // Trying a class should not overwrite the reader's preferred group size.
   const [group, setGroup] = useState(lessonSpan);
-  const span = returnToMap ? routeSpan : (group ?? reader.span ?? 1);
+  const span = personal ? routeSpan : (group ?? reader.span ?? 1);
   const [checking, check] = useState(false);
+  const [recovered, celebrate] = useState(false);
   const [answer, choose] = useState<number>();
   const [done, finish] = useState(false);
   const r = readings[index];
+  const nextLoad =
+    personal && answer !== undefined && guidedFinish && mode === 'guide'
+      ? readingLoad(reader.attempts ?? [], reader.checks ?? [], Date.now())
+      : undefined;
   const reset = (n: number) => {
+    if (nextLoad) {
+      setLoad(nextLoad);
+      setRoutePace(nextLoad.pace);
+      setRouteSpan(Math.max(minimumSpan, nextLoad.span));
+    }
     select(n);
     setMode('guide');
     setGuidedFinish(false);
@@ -628,6 +641,13 @@ export function Rhythm({
                     : 'Pulsa ▶ para leer. Con − y + ajustas el ritmo. Después te haré una pregunta.'
             }
           />
+          {personal && !done && reader.coachHints !== false && (
+            <Text style={u.note}>
+              {coastStep === 8 && load.span === 1
+                ? 'Este reto requiere grupos de al menos dos palabras.'
+                : load.why}
+            </Text>
+          )}
           <StoryReader
             key={index}
             text={r.text}
@@ -637,7 +657,7 @@ export function Rhythm({
             paused={paused}
             sessionGroup={group ? { span: group, setSpan: setGroup } : undefined}
             routeGuide={
-              returnToMap
+              personal
                 ? {
                     pace: routePace,
                     span: routeSpan,
@@ -681,14 +701,31 @@ export function Rhythm({
               accessibilityRole="button"
               onPress={() => {
                 choose(i);
+                const now = Date.now();
+                const previous = reader.attempts
+                  ?.slice()
+                  .reverse()
+                  .find(
+                    (a) =>
+                      a.kind === 'rhythm' &&
+                      a.index === index &&
+                      a.at <= now &&
+                      now - a.at <= 21 * 86400000,
+                  );
+                celebrate(
+                  reader.coachHints !== false &&
+                    previous?.kind === 'rhythm' &&
+                    !previous.right &&
+                    i === r.correct,
+                );
                 log({
                   kind: 'rhythm',
                   index,
                   right: i === r.correct,
                   span,
                   mode,
-                  guidedFinish: mode === 'guide' && span >= 2 && guidedFinish,
-                  pace: returnToMap ? routePace : (reader.pace ?? 180),
+                  guidedFinish: mode === 'guide' && guidedFinish,
+                  pace: personal ? routePace : (reader.pace ?? 180),
                 });
               }}
               style={({ pressed }) => [
@@ -714,21 +751,31 @@ export function Rhythm({
               <Coach
                 name="swift"
                 mood={right ? 'success' : 'retry'}
-                message={(right ? 'Bien visto. ' : 'Fíjate en esta pista. ') + r.why}
-                extra={
-                  returnToMap
-                    ? right
-                      ? '¿Qué detalle del texto te ayudó a responder? Intenta recordarlo antes de volver al mapa.'
-                      : 'Vuelve a leer a un ritmo más cómodo y comprueba la pista en el texto.'
+                message={
+                  (recovered
+                    ? 'Esta vez acertaste la pregunta que se te escapó en este texto. '
                     : right
-                      ? span < 4
-                        ? 'En Guía, prueba ' +
-                          (span + 1) +
-                          ' palabras por paso al mismo ritmo. ¿Puedes resumir la idea?'
-                        : 'Ya tienes cuatro palabras por paso. Mantén el ritmo y comprueba el siguiente texto.'
-                      : span > 1
-                        ? 'Reduce el grupo a ' + (span - 1) + ' y busca qué cambió.'
-                        : 'Baja el ritmo y busca qué cambió.'
+                      ? 'Bien visto. '
+                      : 'Fíjate en esta pista. ') + r.why
+                }
+                extra={
+                  adaptive
+                    ? reader.coachHints !== false && nextLoad
+                      ? nextLoad.why
+                      : 'Sigue la guía de principio a fin para ajustar el nivel.'
+                    : returnToMap
+                      ? right
+                        ? '¿Qué detalle del texto te ayudó a responder? Intenta recordarlo antes de volver al mapa.'
+                        : 'Vuelve a leer a un ritmo más cómodo y comprueba la pista en el texto.'
+                      : right
+                        ? span < 4
+                          ? 'En Guía, prueba ' +
+                            (span + 1) +
+                            ' palabras por paso al mismo ritmo. ¿Puedes resumir la idea?'
+                          : 'Ya tienes cuatro palabras por paso. Mantén el ritmo y comprueba el siguiente texto.'
+                        : span > 1
+                          ? 'Reduce el grupo a ' + (span - 1) + ' y busca qué cambió.'
+                          : 'Baja el ritmo y busca qué cambió.'
                 }
               />
               {returnToMap ? (
@@ -751,7 +798,7 @@ export function Rhythm({
                 )
               ) : (
                 <>
-                  {((right && span < 4) || (!right && span > 1)) && (
+                  {!personal && ((right && span < 4) || (!right && span > 1)) && (
                     <Button
                       label={
                         right

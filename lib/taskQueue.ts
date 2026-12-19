@@ -87,7 +87,7 @@ export interface Mutation {
 }
 
 let memQueue: Mutation[] | null = null;
-let flushing = false;
+let flushing: Promise<void> | null = null;
 
 async function loadQueue(): Promise<Mutation[]> {
   if (memQueue) return memQueue;
@@ -182,11 +182,10 @@ async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean
  * un sólo flush corre a la vez. Las mutaciones que agotan reintentos se
  * descartan (y se loguean) para no bloquear la cola indefinidamente.
  */
-export async function flushMutations(): Promise<void> {
-  if (flushing) return;
-  flushing = true;
-  try {
-    let q = await loadQueue();
+export function flushMutations(): Promise<void> {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    const q = await loadQueue();
     const remaining: Mutation[] = [];
     for (const m of q) {
       const { ok, retry } = await applyMutation(m);
@@ -198,12 +197,15 @@ export async function flushMutations(): Promise<void> {
       }
     }
     await saveQueue(remaining);
-  } finally {
-    flushing = false;
-  }
+  })().finally(() => { flushing = null; });
+  return flushing;
 }
 
 /** Nº de mutaciones pendientes (para indicadores de "sincronizando…"). */
 export async function pendingMutationCount(): Promise<number> {
   return (await loadQueue()).length;
+}
+
+export async function pendingMutationTables(): Promise<Set<string>> {
+  return new Set((await loadQueue()).map(m => m.table));
 }

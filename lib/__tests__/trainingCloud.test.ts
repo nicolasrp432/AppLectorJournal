@@ -79,3 +79,26 @@ it('no escribe tras un error de lectura', async () => {
   });
   await expect(exchangeTraining('a', [one], controller.signal)).rejects.toThrow('unavailable');
 });
+it('preserves sync of existing tests alongside diagnostics handled by learning_state', async () => {
+  const writes = jest.fn(() => ({ abortSignal: () => ({ error: null }) }));
+  const query = {
+    select: () => query,
+    eq: () => query,
+    gt: () => query,
+    order: () => query,
+    limit: () => query,
+    abortSignal: () => ({ data: [] }),
+    upsert: writes,
+  };
+  from.mockReturnValue(query);
+  const original = { kind: 'baseline', at: 10, index: 1, hits: 3, seconds: 50, ppm: 135 } as const;
+  await exchangeTraining(
+    'a',
+    [original, { ...original, index: 7, at: 12 }, one],
+    controller.signal,
+  );
+  expect(writes).toHaveBeenCalledWith(
+    [expect.objectContaining({ finished_ms: 10 }), expect.objectContaining({ finished_ms: 1 })],
+    expect.anything(),
+  );
+});

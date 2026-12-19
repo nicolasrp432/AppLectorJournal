@@ -17,7 +17,7 @@ interface RewardsState {
   buy: (rewardId: string, cost: number, type: string, value?: string, mascot?: string) => void;
   equip: (rewardId: string, type: string, value?: string, mascot?: string) => void;
   consume: (rewardId: string) => void;
-  fetchOwned: (userId: string) => Promise<void>;
+  fetchOwned: (userId: string) => Promise<boolean>;
   isOwned: (rewardId: string) => boolean;
   isEquipped: (rewardId: string) => boolean;
   reset: () => void;
@@ -189,19 +189,19 @@ export const useRewardsStore = create<RewardsState>()((set, get) => {
     },
 
     fetchOwned: async (userId: string) => {
-      if (userId !== get().owner) return;
+      if (userId !== get().owner) return false;
       const revision = changes;
       await cloudWrites;
-      if (revision !== changes) return;
+      if (revision !== changes) return false;
       const { data, error } = await supabase
         .from('owned_rewards')
         .select('reward_id, equipped')
         .eq('user_id', userId);
 
-      if (revision !== changes || userId !== get().owner) return;
+      if (revision !== changes || userId !== get().owner) return false;
       if (error || !data) {
         if (error) console.warn('[useRewardsStore] fetchOwned error:', error);
-        return;
+        return false;
       }
 
       changes++;
@@ -223,18 +223,20 @@ export const useRewardsStore = create<RewardsState>()((set, get) => {
         (r) => r.equipped && r.reward_id.startsWith('badge-'),
       )?.reward_id;
 
-      set((s) => {
-        const newEquipped = { ...s.equipped };
+      const defaults = initial();
+      set(() => {
+        const newEquipped = defaults.equipped;
         if (equippedTheme) newEquipped.theme = equippedTheme;
         if (equippedAvatar) newEquipped.avatar = equippedAvatar;
         if (equippedBackground) newEquipped.background = equippedBackground;
         if (equippedBadge) newEquipped.badge = equippedBadge;
 
         return {
-          owned: [...new Set([...s.owned, ...ownedIds])],
+          owned: [...new Set([...defaults.owned, ...ownedIds])],
           equipped: newEquipped,
         };
       });
+      return true;
     },
 
     isOwned: (rewardId: string) => get().owned.includes(rewardId),

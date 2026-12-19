@@ -1,3 +1,4 @@
+import { SerialSummary } from './SerialLink';
 import React, { useState, useRef } from 'react';
 import {
   Image,
@@ -28,19 +29,43 @@ import { Lab } from './Lab';
 import { Tutor } from './Tutor';
 import { Attention } from './Attention';
 import { Baseline } from './Baseline';
-import { ladder, todayPlan } from '../../lib/training';
+import { ladder } from '../../lib/training';
 import { Schulte } from './Schulte';
-import { blocks } from '../../constants/lessons';
+import { isDetour } from '../../lib/harbor';
+import { LearningLink } from './LearningLink';
+import { DailyPractice } from './DailyPractice';
+import { TextGames } from './TextGames';
+import { CoastGames } from './CoastGames';
+import { academyLessons } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Rhythm } from './StoryReader';
 import { Coach } from './Coach';
 import { useAppearance } from './useAppearance';
-import { Link, font, ink, u, useNow, useReduced, type Icon, Reveal } from './ui';
+import { Button, Link, font, ink, u, useReduced, type Icon, Reveal } from './ui';
 import { useTrail } from '../../store/useTrail';
-import { useReader, useReaderSettings } from '../../store/useReaderSettings';
+import { useReader, recordDiscovery } from '../../store/useReaderSettings';
 import type { MascotKey } from '../ui/MascotChar';
 
 const classics: Record<string, [string, Icon, MascotKey, string]> = {
+  intruder: [
+    'El intruso',
+    'finger-print-outline',
+    'memo',
+    'Recuerda un texto y detecta el detalle inventado.',
+  ],
+  switch: [
+    'Cambio de regla',
+    'swap-horizontal-outline',
+    'focus',
+    'Sigue el símbolo, la palabra o la inicial según la consigna.',
+  ],
+  tray: ['La bandeja', 'boat-outline', 'memo', 'Recuerda qué objeto ha desaparecido.'],
+  radar: [
+    'Radar del puerto',
+    'radio-outline',
+    'focus',
+    'Localiza las banderas que coinciden con la señal.',
+  ],
   schulte: ['Tabla de Schulte', 'grid-outline', 'focus', 'Localiza números en orden.'],
   rhythm: [
     'Ritmo de lectura',
@@ -100,28 +125,30 @@ const classics: Record<string, [string, Icon, MascotKey, string]> = {
     'Recuerda la serie y después explica la decisión.',
   ],
 };
-const groups: [string, string[], string][] = [
-  [
-    'Ritmo y atención',
-    [
-      'schulte',
-      'rhythm',
-      'shapes',
-      'center',
-      'baseline',
-      'reading',
-      'reading_test',
-      'focus_circle',
-    ],
-    '#E4EED6',
-  ],
-  [
-    'Memoria y comprensión',
-    ['wordspan', 'loci', 'comprehension', 'freereading', 'boss'],
-    '#F6E6D6',
-  ],
-  ['Retos de lógica', QUESTS.map((q) => q.id), '#E3EDF6'],
-];
+
+const groups = [
+  {
+    tab: 'Atención',
+    title: 'Atención',
+    keys: ['schulte', 'shapes', 'switch', 'center', 'radar', 'focus_circle'],
+    bg: '#E4EED6',
+  },
+  {
+    tab: 'Lectura',
+    title: 'Ritmo y lectura',
+    keys: ['rhythm', 'baseline', 'reading', 'reading_test'],
+    bg: '#D9EDE5',
+  },
+  {
+    tab: 'Memoria',
+    title: 'Memoria y comprensión',
+    keys: ['tray', 'intruder', 'wordspan', 'loci', 'comprehension', 'freereading', 'boss'],
+    bg: '#F6E6D6',
+  },
+  { tab: 'Lógica', title: 'Retos de lógica', keys: QUESTS.map((q) => q.id), bg: '#E3EDF6' },
+] as const;
+const filters = ['Todos', ...groups.map((g) => g.tab), 'Prensa'] as const;
+type Filter = (typeof filters)[number];
 
 export function Shortcuts({ choose, all }: { choose: (id: string) => void; all: () => void }) {
   const { accent, tint } = useAppearance();
@@ -177,18 +204,21 @@ export function ExerciseStudio() {
 function Studio() {
   const [id, choose] = useState<string>();
   const { data, send, temporary } = useEdition();
-  const wide = useWindowDimensions().width >= 980;
+  const { width } = useWindowDimensions();
+  const wide = width >= 980;
+  const twoRows = width < 460;
   const { accent, paper, tint } = useAppearance();
   const reader = useReader();
-  const tick = useNow();
-  const owner = useTrail((s) => s.owner);
-  const plan = todayPlan(reader.attempts ?? [], Math.max(tick, Date.now()));
   const path = ladder(reader.attempts ?? []);
   const world = reader.mapWorld ?? 1;
   const route =
     world === 1 ? coastState(reader.attempts ?? []) : worldState(world, reader.attempts ?? []);
   const [fromClass, setFromClass] = useState(false);
-  const [filter, select] = useState(0);
+  const [filter, select] = useState<Filter>('Todos');
+  const all = filter === 'Todos';
+  const featured = academyLessons.find(
+    (c) => c.skill === (all || filter === 'Lectura' ? 'Fluidez' : filter),
+  );
   const reduced = useReduced();
   const edition = id === 'news' ? data?.current : undefined;
   const close = () => {
@@ -217,12 +247,19 @@ function Studio() {
           }}
         >
           <View style={{ gap: 12, width: wide ? '48%' : '100%' }}>
-            <Text
-              style={[u.h1, wide && { fontSize: 47, lineHeight: 52 }]}
-              accessibilityRole="header"
-            >
-              Ejercicios
-            </Text>
+            <View style={[u.between, { flexWrap: 'wrap', gap: 2 }]}>
+              <Text
+                style={[u.h1, wide && { fontSize: 47, lineHeight: 52 }]}
+                accessibilityRole="header"
+              >
+                Ejercicios
+              </Text>
+              <Link
+                icon="chatbubbles-outline"
+                label="Mis guías"
+                run={() => router.push('/guias')}
+              />
+            </View>
             <Link
               icon="map-outline"
               label={
@@ -232,13 +269,13 @@ function Studio() {
               run={() => router.navigate('/(tabs)/ruta')}
             />
           </View>
-          {filter <= 1 ? (
+          {featured ? (
             <VideoLesson
               featured
-              lesson={blocks}
+              lesson={featured.lesson}
               run={() => {
-                setFromClass(true);
-                choose('rhythm');
+                setFromClass(featured.exercise === 'rhythm');
+                choose(featured.exercise);
               }}
             />
           ) : (
@@ -249,27 +286,38 @@ function Studio() {
             />
           )}
         </View>
-        <View style={{ flexDirection: 'row', alignSelf: wide ? 'flex-start' : 'stretch', gap: 4 }}>
-          {['Todos', 'Ritmo', 'Memoria', 'Lógica', 'Prensa'].map((label, i) => (
+        {all && <DailyPractice />}
+        {all && <LearningLink />}
+        {all && <SerialSummary practice />}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignSelf: wide ? 'flex-start' : 'stretch',
+            gap: 4,
+            flexWrap: 'wrap',
+          }}
+        >
+          {filters.map((label) => (
             <Pressable
               key={label}
               accessibilityRole="button"
-              accessibilityState={{ selected: filter === i }}
-              onPress={() => select(i)}
+              accessibilityState={{ selected: filter === label }}
+              onPress={() => select(label)}
               style={({ pressed }) => ({
-                flex: wide ? undefined : i === 2 ? 1.32 : 1,
+                flexBasis: wide ? undefined : twoRows ? '30%' : 0,
+                flexGrow: wide ? 0 : 1,
                 minHeight: 44,
                 alignItems: 'center',
                 justifyContent: 'center',
                 paddingHorizontal: wide ? 22 : 0,
                 borderRadius: 22,
-                backgroundColor: filter === i ? accent : pressed ? tint : '#FFFEFA',
+                backgroundColor: filter === label ? accent : pressed ? tint : '#FFFEFA',
               })}
             >
               <Text
                 style={{
                   fontFamily: font.bodyBold,
-                  color: filter === i ? 'white' : ink,
+                  color: filter === label ? 'white' : ink,
                   fontSize: wide ? 16 : 13,
                 }}
               >
@@ -279,8 +327,8 @@ function Studio() {
           ))}
         </View>
         <Reveal reduced={reduced} key={filter} style={{ gap: 22 }}>
-          {groups.map(([name, keys, bg], n) =>
-            filter && filter !== n + 1 ? null : (
+          {groups.map(({ tab, title: name, keys, bg }) =>
+            !all && filter !== tab ? null : (
               <View key={name} style={{ gap: 10 }}>
                 <Text style={u.h2}>{name}</Text>
                 <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: 10 }}>
@@ -288,17 +336,19 @@ function Studio() {
                     const item = classics[key];
                     const label = item?.[0] ?? labs[key].title;
                     const skill =
-                      key === 'schulte' && reader.schulte
-                        ? 'Reto ' +
-                          Math.min(15, path.stage + 1) +
-                          ' · ' +
-                          reader.schulte.rounds +
-                          (reader.schulte.rounds === 1
-                            ? ' tabla completada'
-                            : ' tablas completadas')
-                        : key === 'rhythm' && reader.pace
-                          ? 'Último ritmo elegido · ' + reader.pace + ' ppm'
-                          : (item?.[3] ?? QUESTS.find((q) => q.id === key)?.skill);
+                      isDetour(key) && reader.discoveries?.[key]
+                        ? 'Mejor nivel superado · ' + reader.discoveries[key]
+                        : key === 'schulte' && reader.schulte
+                          ? 'Reto ' +
+                            Math.min(15, path.stage + 1) +
+                            ' · ' +
+                            reader.schulte.rounds +
+                            (reader.schulte.rounds === 1
+                              ? ' tabla completada'
+                              : ' tablas completadas')
+                          : key === 'rhythm' && reader.pace
+                            ? 'Último ritmo elegido · ' + reader.pace + ' ppm'
+                            : (item?.[3] ?? QUESTS.find((q) => q.id === key)?.skill);
                     return (
                       <Pressable
                         key={key}
@@ -346,7 +396,7 @@ function Studio() {
               </View>
             ),
           )}
-          {(!filter || filter === 4) && data && (
+          {(all || filter === 'Prensa') && data && (
             <View style={{ gap: 10 }}>
               <Text style={u.h2}>Casos de prensa</Text>
               <EditionCard
@@ -354,21 +404,6 @@ function Studio() {
                 open={() => {
                   send({ type: 'start' });
                   choose('news');
-                }}
-              />
-            </View>
-          )}
-          {!filter && (
-            <View style={{ gap: 8 }}>
-              <Text style={u.label}>Práctica libre · Sugerencia</Text>
-              <Coach name={classics[plan.id][2]} message={plan.message} />
-              <Link
-                icon="arrow-forward-circle-outline"
-                label={plan.action}
-                run={() => {
-                  if (owner && plan.span)
-                    useReaderSettings.getState().save(owner, { span: plan.span });
-                  choose(plan.id);
                 }}
               />
             </View>
@@ -400,6 +435,9 @@ type News = {
 };
 export function Practice({
   initial: id,
+  adaptive = false,
+  sessionDone,
+  sessionRound,
   lessonSpan,
   coastStep,
   returnToMap,
@@ -408,6 +446,9 @@ export function Practice({
   news,
 }: {
   initial: string;
+  adaptive?: boolean;
+  sessionRound?: number;
+  sessionDone?: { label: string; run: () => void };
   lessonSpan?: number;
   coastStep?: number;
   returnToMap?: () => void;
@@ -416,6 +457,8 @@ export function Practice({
   news?: News;
 }) {
   const [tutor, chat] = useState(false);
+  const stamps = useReader().discoveries;
+  const owner = useTrail((s) => s.owner);
   const scroll = useRef<ScrollView>(null);
   const reduced = useReduced();
   const { paper, guest } = useAppearance();
@@ -423,6 +466,26 @@ export function Practice({
   const completeStep = coastStep ? (returnToMap ?? onClose) : undefined;
   const goBack = () => (tutor ? chat(false) : onClose());
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
+  if (isDetour(id)) {
+    const props = {
+      initialLevel: Math.min(3, (stamps?.[id] ?? 0) + 1),
+      onExit: onClose,
+      onWin: (level: number) => {
+        if (owner) recordDiscovery(owner, id, level);
+      },
+    };
+    return (
+      <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+          {id === 'switch' || id === 'intruder' ? (
+            <TextGames key={owner} game={id} {...props} />
+          ) : (
+            <CoastGames key={owner} game={id} {...props} />
+          )}
+        </SafeAreaView>
+      </Modal>
+    );
+  }
   return (
     <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={goBack}>
       <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
@@ -452,6 +515,23 @@ export function Practice({
               }}
             />
           </View>
+          {!!sessionDone && (
+            <View
+              style={{
+                paddingHorizontal: 16,
+                paddingBottom: 8,
+                width: '100%',
+                maxWidth: 640,
+                alignSelf: 'center',
+              }}
+            >
+              <Button
+                icon="checkmark-circle-outline"
+                label={sessionDone.label}
+                run={sessionDone.run}
+              />
+            </View>
+          )}
           {news ? (
             <Newsroom
               key={news.edition.index + '-' + news.edition.stage}
@@ -491,11 +571,18 @@ export function Practice({
               {id === 'schulte' ? (
                 <Schulte onTop={top} coastStep={coastStep} returnToMap={completeStep} />
               ) : id === 'center' || id === 'shapes' ? (
-                <Attention mode={id} paused={tutor} onTop={top} returnToMap={completeStep} />
+                <Attention
+                  adaptive={adaptive}
+                  mode={id}
+                  paused={tutor}
+                  onTop={top}
+                  returnToMap={completeStep}
+                />
               ) : id === 'baseline' ? (
                 <Baseline paused={tutor} onTop={top} close={goBack} returnToMap={completeStep} />
               ) : id === 'rhythm' ? (
                 <Rhythm
+                  adaptive={adaptive}
                   lessonSpan={lessonSpan}
                   paused={tutor}
                   onTop={top}
@@ -508,7 +595,7 @@ export function Practice({
                     {classics[id][0]}
                   </Text>
                   <Coach name={classics[id][2]} message={classics[id][3]} />
-                  <ClassicWarmup id={id} defaultOpen />
+                  <ClassicWarmup id={id} defaultOpen sessionRound={sessionRound} />
                   <ExerciseDemo id={id} />
                 </>
               )}

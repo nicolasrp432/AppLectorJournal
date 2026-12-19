@@ -1,3 +1,4 @@
+import { landscape } from '../../lib/landscape';
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
@@ -106,6 +107,12 @@ export function CoastReward({
   const chest = step === 5;
   const final = step === 12;
   const milestone = chest || final;
+  const found = landscape(world, step).entries.find((entry) => entry.goal === step);
+  const discovery = found && !replay && (
+    <Text style={[u.note, { color: accent, fontFamily: font.bodyBold, textAlign: 'center' }]}>
+      Nuevo paisaje · {found.title}
+    </Text>
+  );
   const mobile = width < 620;
   const size = Math.min(width, mobile ? 460 : 630, Math.max(260, height * 0.79));
   const appear = useRef(new Animated.Value(reduced ? 1 : 0)).current;
@@ -345,6 +352,7 @@ export function CoastReward({
                       theme.title +
                       '.'}
                 </Text>
+                {discovery}
                 {chest && points}
               </Animated.View>
             </View>
@@ -386,6 +394,7 @@ export function CoastReward({
               <Text accessibilityRole="header" style={[u.h2, { fontWeight: 'bold' }]}>
                 {title}
               </Text>
+              {discovery}
               {waiting ? (
                 <Text style={u.body}>
                   El repaso se abre 24 horas después de completar el paso 9. Cuando vuelvas, intenta

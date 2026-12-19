@@ -3,7 +3,9 @@ import { AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { attentionRound, ringParts } from '../../lib/training';
-import { usePracticeLog } from '../../store/useReaderSettings';
+import { focusLevel } from '../../lib/adaptive';
+import { compareVisual } from '../../lib/guidance';
+import { useReader, usePracticeLog } from '../../store/useReaderSettings';
 import { Coach, Segment, useLevel } from './Coach';
 import { Button, Link, u, ink } from './ui';
 import { useAppearance } from './useAppearance';
@@ -67,11 +69,13 @@ const places = [
 type Step = 'intro' | 'fix' | 'show' | 'middle' | 'locate' | 'answer' | 'retry' | 'finish';
 
 export function Attention({
+  adaptive = false,
   mode,
   paused,
   onTop,
   returnToMap,
 }: {
+  adaptive?: boolean;
   mode: 'shapes' | 'center';
   paused: boolean;
   onTop: () => void;
@@ -79,12 +83,16 @@ export function Attention({
 }) {
   const center = mode === 'center';
   const [savedLevel, saveLevel] = useLevel(mode);
-  const [routeLevel, setRouteLevel] = useState(0);
+  const reader = useReader();
+  const personal = adaptive || !!returnToMap;
+  const [initial] = useState(() => focusLevel(reader.attempts ?? [], mode, Date.now()));
+  const [routeLevel, setRouteLevel] = useState(initial.level);
   const goal = center ? 3 : 4;
-  const level = returnToMap ? routeLevel : savedLevel;
-  const setLevel = returnToMap ? setRouteLevel : saveLevel;
+  const level = personal ? routeLevel : savedLevel;
+  const setLevel = personal ? setRouteLevel : saveLevel;
   const { accent, tint } = useAppearance();
   const log = usePracticeLog();
+  const [comparison, compare] = useState<string>();
   const [step, go] = useState<Step>('intro');
   const [round, draw] = useState(() => attentionRound(level, center));
   const [clock, setClock] = useState(0);
@@ -100,7 +108,13 @@ export function Attention({
   const placed = results.filter((r) => r.position).length;
   const last = results[results.length - 1];
   const recommended =
-    hits >= 4 ? Math.min(2, level + 1) : hits < 3 ? Math.max(0, level - 1) : level;
+    personal && results.length === 5
+      ? focusLevel(reader.attempts ?? [], mode, Date.now()).level
+      : hits >= 4
+        ? Math.min(2, level + 1)
+        : hits < 3
+          ? Math.max(0, level - 1)
+          : level;
   const nextRound = () => {
     answered.current = false;
     time(seconds);
@@ -138,15 +152,22 @@ export function Attention({
     mark(i);
     set([...results, result]);
     go('answer');
-    if (results.length === 4)
-      log({
-        kind: 'attention',
+    if (results.length === 4) {
+      const attempt = {
+        kind: 'attention' as const,
         mode,
         level,
         hits: hits + Number(result.position && result.middle),
         total: 5,
         centers: center ? centers + Number(result.middle) : 0,
-      });
+      };
+      compare(
+        reader.coachHints === false
+          ? undefined
+          : compareVisual({ ...attempt, at: Date.now() }, reader.attempts ?? []),
+      );
+      log(attempt);
+    }
   };
   const expire = useRef(answer);
   expire.current = answer;
@@ -173,6 +194,10 @@ export function Attention({
       <Text style={u.h1}>{center ? 'Punto central' : 'Buscar figuras'}</Text>
       {step === 'intro' ? (
         <>
+          {personal &&
+            level === initial.level &&
+            !results.length &&
+            reader.coachHints !== false && <Text style={u.note}>{initial.why}</Text>}
           <Segment
             values={['Nivel 1', 'Nivel 2', 'Nivel 3']}
             selected={level}
@@ -252,7 +277,8 @@ export function Attention({
             name={coach}
             mood={hits >= (returnToMap ? goal : 4) ? 'success' : 'think'}
             message={
-              returnToMap && hits >= goal
+              (comparison ? comparison + ' ' : '') +
+              (returnToMap && hits >= goal
                 ? center
                   ? 'Has recordado el centro y la posición en ' + hits + ' rondas. Paso superado.'
                   : 'Has distinguido la figura correcta en ' + hits + ' rondas. Paso superado.'
@@ -263,10 +289,10 @@ export function Attention({
                     : hits >= 4
                       ? recommended > level
                         ? 'Acertaste al menos cuatro rondas. Prueba el siguiente nivel.'
-                        : 'Ya dominas esta serie. Prueba otra distribución.'
+                        : 'Repite con otra distribución para confirmar tu precisión.'
                       : level && !center
                         ? 'Prueba primero sin reloj. Fíjate en la abertura y después en el punto.'
-                        : 'Busca un rasgo de la figura, como el número de puntas. Repite con calma.'
+                        : 'Busca un rasgo de la figura, como el número de puntas. Repite con calma.')
             }
           />
           {returnToMap && hits >= goal ? (

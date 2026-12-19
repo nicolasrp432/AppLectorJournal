@@ -32,7 +32,7 @@ interface ProfileState {
   dailySessionsCount: number;
   readingLives: number;
   nextLifeAt: string | null;
-  fetchProfile: () => Promise<void>;
+  fetchProfile: (active?: () => boolean) => Promise<boolean>;
   addXP: (amount: number) => Promise<{ newXP: number; newLevel: number }>;
   updateProfile: (patch: Partial<Profile>) => Promise<void>;
   uploadAvatar: (uri: string, mimeType?: string, base64?: string) => Promise<string | null>;
@@ -116,13 +116,18 @@ export const useProfileStore = create<ProfileState>()(
       readingLives: MAX_READING_LIVES,
       nextLifeAt: null,
 
-      fetchProfile: async () => {
+      fetchProfile: async (active = () => true) => {
         set({ isLoading: true });
         try {
+          const before = get().profile;
           const id=(await supabase.auth.getSession()).data.session?.user.id;
-          if (!id) return;
+          if (!id || !active()) return false;
           const { data, error } = await supabase.from('profiles').select('*').eq('id',id).single();
-          if (!error && data && (await supabase.auth.getSession()).data.session?.user.id===id) set({profile:data as Profile});
+          if (error || data?.id !== id || (await supabase.auth.getSession()).data.session?.user.id !== id) return false;
+          // A purchase or photo edit during the request is newer than its snapshot.
+          if (!active() || get().profile !== before) return false;
+          set({profile:data as Profile});
+          return true;
         } finally {set({ isLoading: false });}
       },
 
@@ -226,10 +231,13 @@ export const useProfileStore = create<ProfileState>()(
         try {
           const { data, error } = await supabase.rpc('get_entitlement');
           const row = Array.isArray(data) ? data[0] : data;
-          if (error || !row) return get().isPremium();
+          // Only the entitlement changed. Reusing the pre-request snapshot
+          // here could restore an old balance, photo or even a previous user.
+          const latest = get().profile;
+          if (error || !row || latest?.id !== current.id) return get().isPremium();
           set({
             profile: {
-              ...current,
+              ...latest,
               subscription_tier:       row.tier   ?? 'free',
               subscription_status:     row.status ?? 'inactive',
               subscription_expires_at: row.expires_at ?? null,

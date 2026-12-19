@@ -1,3 +1,5 @@
+import { progress, season } from '../../lib/serials';
+import { SerialLink, openSeries } from './SerialLink';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -29,7 +31,8 @@ import { CoastReward } from './CoastReward';
 import { lessonAt } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Practice } from './Practice';
-import { CoastMap } from './CoastMap';
+import { HarborMap } from './HarborMap';
+import { chapters, isDetour, type Detour } from '../../lib/harbor';
 import { worldState, worldExercise } from '../../lib/worlds';
 import { type MapWorld, worldThemes } from './worldKit';
 import { WorldStage, routes } from './WorldStage';
@@ -37,7 +40,7 @@ import { coastSteps } from './coastSteps';
 import { Meter, Button, Link, font, ink, serif, u, useNow, useReduced, Reveal } from './ui';
 import * as haptics from '../../lib/haptics';
 
-type Panel = 'detail' | 'worlds' | 'tour' | 'valley' | 'exercise' | 'reward';
+type Panel = Detour | 'detail' | 'worlds' | 'tour' | 'valley' | 'exercise' | 'reward';
 const destinations = [1, 2, 3, 4, 5, 6] as const;
 const pad = (n: number) => String(n).padStart(2, '0');
 const hair = '#DEDCCF';
@@ -326,7 +329,8 @@ function Details({
 
 export function CoastHome({ valley }: { valley: (close: () => void) => React.ReactNode }) {
   const { coast: first, worlds, valley: valleyStats } = useAdventure();
-  const world = useReader().mapWorld ?? 1;
+  const { mapWorld, journal } = useReader();
+  const world = mapWorld ?? 1;
   const theme = worldThemes[world];
   const route = world === 1 ? first : worlds[world];
   const steps = routes[world];
@@ -464,6 +468,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
     ),
   );
   const finished = route.finished;
+  const continueSeries = finished && !progress(season(journal, world)).sealed;
   if (panel === 'valley') return <>{valley(close)}</>;
   return (
     <SafeAreaView
@@ -530,12 +535,19 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                   ]}
                 >
                   Mundo {pad(world)}
+                  {!landscape && width >= 360
+                    ? ' · ' + chapters[world][Math.floor((active - 1) / 4)]
+                    : ''}
                 </Text>
                 <Text
                   accessibilityRole="header"
                   style={[
                     u.h1,
-                    { fontSize: titleSize, lineHeight: titleSize + 6, letterSpacing: -titleSize * 0.045 },
+                    {
+                      fontSize: titleSize,
+                      lineHeight: titleSize + 6,
+                      letterSpacing: -titleSize * 0.045,
+                    },
                   ]}
                 >
                   {theme.title}
@@ -555,11 +567,13 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                 <Ionicons name="chevron-forward" size={18} color={accent} />
               </View>
             </Pressable>
-            <View style={[u.row, { gap: 14 }]}>
-              <Text style={[u.body, { fontFamily: font.body, fontSize: wide ? 18 : 15 }]}>
-                {route.completed} de 12
+            <View style={[u.row, { gap: width < 400 || landscape ? 5 : 12 }]}>
+              <Text style={[u.body, { fontFamily: font.body, fontSize: wide && !landscape ? 18 : 15, flexShrink:0 }]}>
+                {route.completed}{width < 400 || landscape ? '/12' : ' de 12'}
               </Text>
               <Meter value={route.completed / 12} />
+              <Link label="Hoy" icon="timer-outline" run={()=>router.push('/entrenamiento')} />
+              <SerialLink world={world} />
             </View>
             {(failed || error) && (
               <Text style={u.note} accessibilityRole="alert">
@@ -569,17 +583,20 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
               </Text>
             )}
           </View>
-          <CoastMap
+          <HarborMap
             key={world}
             world={world}
             steps={steps}
-            selected={current}
             completed={route.completed}
+            selected={current}
             waiting={waiting}
-            wide={wide}
-            onChoose={choose}
             center={center}
             paused={!!panel}
+            onChoose={choose}
+            onExtra={(game) => {
+              select(undefined);
+              set(game);
+            }}
           />
           {!wide && (
             <View style={{ paddingHorizontal: 16, paddingTop: 5, paddingBottom: 6, gap: 2 }}>
@@ -595,7 +612,9 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
               <Button
                 label={
                   finished
-                    ? 'Mundo completado · Ver mundos'
+                    ? continueSeries
+                      ? 'Continuar con las historias'
+                      : 'Mundo completado · Ver mundos'
                     : waiting
                       ? 'Ver mi repaso'
                       : active === 5
@@ -605,7 +624,15 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                           steps[active - 1].minutes +
                           ' min'
                 }
-                run={() => (finished ? set('worlds') : waiting ? choose(active) : start(active))}
+                run={() =>
+                  finished
+                    ? continueSeries
+                      ? openSeries(world)
+                      : set('worlds')
+                    : waiting || lessonAt(world, active)
+                      ? choose(active)
+                      : start(active)
+                }
               />
             </View>
           )}
@@ -621,6 +648,9 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
             }}
           >
             {landscape && width < 980 && <AdventureBar shop={shop} />}
+            {continueSeries && (
+              <Button label="Continuar con las historias" run={() => openSeries(world)} />
+            )}
             {details}
             <View style={{ borderTopWidth: 1, borderColor: hair, paddingTop: 18, gap: 12 }}>
               <Pressable
@@ -638,6 +668,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
           </ScrollView>
         )}
       </View>
+      {panel && isDetour(panel) && <Practice initial={panel} onClose={close} />}
       {panel === 'detail' && <Sheet close={close}>{details}</Sheet>}
       {panel === 'worlds' && (
         <Sheet close={close}>

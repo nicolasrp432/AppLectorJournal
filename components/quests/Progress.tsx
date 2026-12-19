@@ -1,3 +1,5 @@
+import { SerialSummary } from './SerialLink';
+import {LearningLink} from './LearningLink';
 import {directions,diagnostics} from '../../lib/training';
 import {useReader} from '../../store/useReaderSettings';
 import React, { useState } from 'react';
@@ -212,6 +214,8 @@ export default function Progress({onBack}:{onBack?:()=>void}){
                 </View>
               </View>
               <Text style={u.note}>Ganas XP al avanzar. Tu comprensión se mide con las preguntas de lectura.</Text>
+              <SerialSummary />
+              <Link label="Mis guías" icon="chatbubbles-outline" run={()=>router.push('/guias')} />
               {worldOrder.map(world=>{
                 const valley=world===5;
                 const route=world===1?coast:world===5?null:worlds[world];
@@ -244,8 +248,9 @@ export default function Progress({onBack}:{onBack?:()=>void}){
             </View>
           </View>
           <View style={wide?{flex:1.12,gap:12}:{gap:12}}>
+            <LearningLink />
             {tests.length>0&&<View style={[u.card,{gap:8}]}>
-              <Text style={u.label}>Punto de partida</Text>
+              <Text style={u.label}>Últimas lecturas medidas</Text>
               {tests.map(r=><View key={r.at}>
                 <Text style={u.note}>{dateLabel(calendarDay(r.at))} · {diagnostics[r.index].title}</Text>
                 <Text style={u.h2}>{r.ppm} palabras/min · {r.hits}/3</Text>

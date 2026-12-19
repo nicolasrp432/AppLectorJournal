@@ -19,27 +19,28 @@ import {
   Lexend_700Bold,
 } from '@expo-google-fonts/lexend';
 import { supabase } from '../lib/supabase';
+import {useLearningSync} from '../store/useLearningSync';
 import {useTrainingSync} from '../store/useTrainingSync';
 import { useTrail } from '../store/useTrail';
-import { useProfileStore } from '../store/useProfileStore';
+import { bindAccount, refreshAccount, useAccountSync } from '../store/useAccountSync';
 import { useProgressStore } from '../store/useProgressStore';
 import { usePrefsStore } from '../store/usePrefsStore';
 import { useNodeStore } from '../store/useNodeStore';
 import { useAchievementsStore } from '../store/useAchievementsStore';
-import { useLibraryStore } from '../store/useLibraryStore';
-import { useRewardsStore } from '../store/useRewardsStore';
 import { useSessionStore } from '../store/useSessionStore';
 import { useSubscriptionStore } from '../store/useSubscriptionStore';
 import { useLeagueStore } from '../store/useLeagueStore';
 import { scheduleDailyReminder } from '../lib/notifications';
 import { swr, TTL } from '../lib/cache';
-import { runInBackground, flushMutations } from '../lib/taskQueue';
+import { runInBackground } from '../lib/taskQueue';
 import { unsubscribeAll } from '../lib/realtime';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   useTrainingSync();
+  useLearningSync();
+  useAccountSync();
   const reduced=useReduced();
   const [fontsLoaded] = useFonts({
     ...Ionicons.font,
@@ -52,13 +53,9 @@ export default function RootLayout() {
     Lexend_700Bold,
   });
 
-  const fetchProfile      = useProfileStore(s => s.fetchProfile);
   const fetchAll          = useProgressStore(s => s.fetchAll);
-  const fetchPrefs        = usePrefsStore(s => s.fetchPrefs);
   const fetchCompleted    = useNodeStore(s => s.fetchCompleted);
   const fetchUnlocked     = useAchievementsStore(s => s.fetchUnlocked);
-  const fetchLibrary      = useLibraryStore(s => s.fetchAll);
-  const fetchOwned        = useRewardsStore(s => s.fetchOwned);
   const fetchRecent       = useSessionStore(s => s.fetchRecent);
 
   // Último usuario sincronizado: un cambio de cuenta fuerza re-sync completo.
@@ -73,36 +70,27 @@ export default function RootLayout() {
     // animación de navegación. La UI ya está hidratada desde AsyncStorage.
     runInBackground(async () => {
       if (useTrail.getState().owner !== userId) return;
-      // Reintenta cualquier escritura que quedara pendiente (modo offline-first).
-      flushMutations();
-
-      // Vincula las compras a este usuario y relee el entitlement desde el
-      // servidor. Sin `identify()` RevenueCat usa un id anónimo por instalación,
-      // así que la suscripción no sobrevivía a un reinstall ni llegaba a un
-      // segundo dispositivo.
-      useSubscriptionStore.getState().initialize().catch(() => {});
-
-      // Cada dataset se revalida sólo si su TTL expiró. Las claves van namespaced
-      // por usuario para que un cambio de cuenta nunca sirva datos de otra.
+      // Perfil, preferencias, biblioteca y tienda no comparten el TTL del
+      // historial clásico. Se revalidan también en una sesión restaurada.
       await Promise.all([
-        swr(`profile:${userId}`,    TTL.USER_DATA, () => fetchProfile(),         { force }),
+        refreshAccount(userId),
         swr(`progress:${userId}`,   TTL.USER_DATA, () => fetchAll(userId),        { force }),
-        swr(`prefs:${userId}`,      TTL.USER_DATA, () => fetchPrefs(userId),      { force }),
         swr(`nodes:${userId}`,      TTL.SLOW,      () => fetchCompleted(userId),  { force }),
         swr(`achievements:${userId}`, TTL.SLOW,    () => fetchUnlocked(userId),   { force }),
-        swr(`library:${userId}`,    TTL.USER_DATA, () => fetchLibrary(userId),    { force }),
-        swr(`rewards:${userId}`,    TTL.SLOW,      () => fetchOwned(userId),      { force }),
         swr(`sessions:${userId}`,   TTL.USER_DATA, () => fetchRecent(userId),     { force }),
       ]);
 
       if (useTrail.getState().owner !== userId) return;
+      // Vincular las compras después de cargar el perfil, nunca con el perfil
+      // que estaba en caché al cambiar de cuenta.
+      useSubscriptionStore.getState().initialize().catch(() => {});
       // Schedule daily reminder using user's saved notification time
       const prefs = usePrefsStore.getState().prefs;
       if (prefs.notifications_enabled) {
         scheduleDailyReminder(prefs.notifications_time).catch(() => {});
       }
     });
-  }, [fetchProfile, fetchAll, fetchPrefs, fetchCompleted, fetchUnlocked, fetchLibrary, fetchOwned, fetchRecent]);
+  }, [fetchAll, fetchCompleted, fetchUnlocked, fetchRecent]);
 
   useEffect(() => {
     if (!fontsLoaded && Platform.OS !== 'web') return;
@@ -115,7 +103,7 @@ export default function RootLayout() {
     let live = true;
     let receivedAuthEvent = false;
     const open = (id: string) => {
-      useRewardsStore.getState().setOwner(id === 'guest' ? null : id);
+      bindAccount(id);
       return useTrail.getState().open(id);
     };
     supabase.auth.getSession().then(({ data }) => {
@@ -134,7 +122,11 @@ export default function RootLayout() {
       } else if (session) {
         // SIGNED_IN tras un login explícito fuerza el refresh; TOKEN_REFRESHED no.
         syncUser(session.user.id, { force: event === 'SIGNED_IN' });
-        if (event === 'SIGNED_IN' && previous !== session.user.id) router.replace('/(tabs)/ruta');
+        // Web session recovery can emit SIGNED_IN before INITIAL_SESSION.
+        // Preserve the activity the reader opened directly in the browser.
+        const entry = Platform.OS !== 'web' || typeof window === 'undefined' ||
+          /^\/(?:welcome|login|register|signup|google-auth)?\/?$/.test(window.location.pathname);
+        if (event === 'SIGNED_IN' && previous !== session.user.id && entry) router.replace('/(tabs)/ruta');
       } else {
         // Al cerrar sesión hay que desvincular RevenueCat: si no, las compras
         // del usuario anterior quedan asociadas a quien entre después.

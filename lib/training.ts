@@ -1,3 +1,4 @@
+import { extraTexts } from '../constants/checkups';
 import { wordCount, measuredWpm } from './assessment';
 import { calendarDay } from './activity';
 import type { ReadingMode } from './readingModes';
@@ -160,6 +161,7 @@ export const diagnostics = [
       ],
     ],
   },
+  ...extraTexts,
 ] as const;
 export function baseline(index: number, seconds: number, hits: number): BaselineResult {
   const words = wordCount(diagnostics[index].text);
@@ -170,11 +172,37 @@ export function validTiming(index: number, seconds: number) {
   const result = baseline(index, seconds, 0);
   return seconds >= 6 && seconds <= 1800 && result.ppm > 0 && result.ppm <= 600;
 }
+// Anchor the next date to the first reading of the period. Extra practice
+// should neither postpone the next diagnostic nor replace the first score.
+export function diagnosticCycle(log: readonly Attempt[], now: number) {
+  const tests = log
+    .filter(
+      (a): a is Extract<Attempt, { kind: 'baseline' }> =>
+        a.kind === 'baseline' &&
+        Number.isSafeInteger(a.at) &&
+        a.at > 0 &&
+        a.at <= now &&
+        !!diagnostics[a.index],
+    )
+    .sort((a, b) => a.at - b.at);
+  const weeks: typeof tests = [];
+  const seen = new Map<number, number>();
+  for (const t of tests) {
+    const last = weeks.at(-1);
+    if (!last || calendarDay(t.at) - calendarDay(last.at) >= 7) weeks.push(t);
+    seen.set(t.index, t.at);
+  }
+  const nextIndex = diagnostics
+    .map((_, i) => i)
+    .sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0))[0];
+  const latest = weeks.at(-1);
+  const due = latest ? calendarDay(latest.at) + 7 : calendarDay(now);
+  return { weeks, latest, due, ready: calendarDay(now) >= due, nextIndex, seen };
+}
 export function todayPlan(log: Attempt[], now: number) {
-  const last = [...log].reverse();
+  const last = log.filter((a) => a.at <= now).sort((a, b) => b.at - a.at);
   const test = last.find((r): r is BaselineResult & { at: number } => r.kind === 'baseline');
   const recent = last.find((r) => r.kind !== 'practice');
-  const day = calendarDay(now);
   if (!test)
     return {
       id: 'baseline',
@@ -182,15 +210,12 @@ export function todayPlan(log: Attempt[], now: number) {
       message:
         'Lee un texto a tu ritmo y responde tres preguntas. Te propondré el primer ejercicio.',
     };
-  if (
-    calendarDay(test.at) + 7 <= day &&
-    !last.some((a) => a.kind === 'baseline' && a.index !== test.index)
-  )
+  if (diagnosticCycle(log, now).ready)
     return {
       id: 'baseline',
       action: 'Probar otro texto',
       message:
-        'Ha pasado al menos una semana desde tu primera lectura. Prueba otro texto y compara el ritmo junto con los aciertos.',
+        'Ya toca la medición semanal. Prueba otro texto y compara el ritmo junto con los aciertos.',
     };
   if (recent?.kind === 'baseline' || (recent?.kind === 'rhythm' && !recent.right))
     return {
@@ -218,6 +243,7 @@ export function todayPlan(log: Attempt[], now: number) {
       action: 'Repetir atención',
       message: 'Localizaste ' + recent.hits + ' de 5 señales. Repite este nivel antes de subir.',
     };
+  const day = calendarDay(now);
   const choices = [
     ['schulte', 'Entrenar con Schulte', 'Hoy combina precisión y ritmo con una tabla.'],
     ['center', 'Practicar punto central', 'Hoy observa el centro y localiza una figura a la vez.'],
