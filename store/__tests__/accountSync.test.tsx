@@ -39,6 +39,7 @@ beforeEach(() => {
   open('guest');
   open('qa');
   purchased = false;
+  (supabase.rpc as jest.Mock).mockResolvedValue({ data: [] });
   pending = undefined;
   (supabase.auth.getSession as jest.Mock).mockImplementation(async () => ({
     data: { session: { user: { id: owner } } },
@@ -181,4 +182,24 @@ it('una escritura de biblioteca pendiente no se revierte ni bloquea el saldo', a
   await refreshAccount('qa');
   expect(library().items[0].progress).toBe(1);
   expect(useAccountStatus.getState().status).toBe('ok');
+});
+
+it('conserva los beneficios del libro tras volver a cargar el perfil', async () => {
+  (supabase.rpc as jest.Mock).mockResolvedValue({
+    data: [
+      {
+        is_premium: true,
+        tier: 'premium',
+        status: 'active',
+        expires_at: '2099-01-01T00:00:00Z',
+      },
+    ],
+  });
+  await refreshAccount('qa');
+  expect(profile().isPremium()).toBe(true);
+  (supabase.rpc as jest.Mock).mockResolvedValue({
+    data: [{ is_premium: false, tier: 'free', status: 'inactive' }],
+  });
+  await refreshAccount('qa');
+  expect(profile().isPremium()).toBe(false);
 });

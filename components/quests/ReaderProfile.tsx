@@ -413,12 +413,13 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                 />
                 <Row
                   icon="ribbon-outline"
-                  title="Mi plan"
+                  title="Cuenta LectorLab"
                   sub={account.premium ? 'Premium' : 'Gratuito'}
                   run={account.plan}
                 />
               </>
             )}
+            {!account && <Row icon="ribbon-outline" title="Cuenta LectorLab" sub="Acceso y beneficios de tu libro" run={() => router.push('/cuenta')} />}
             <Row
               icon="shield-checkmark-outline"
               title="Cuenta y privacidad"

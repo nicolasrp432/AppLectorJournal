@@ -27,7 +27,6 @@ import { useNodeStore } from '../../store/useNodeStore';
 import { useRewardsStore } from '../../store/useRewardsStore';
 import { useSubscriptionStore } from '../../store/useSubscriptionStore';
 import { LeagueCard } from '../../components/league/LeagueCard';
-import { PremiumPaywall } from '../../components/ui/PremiumPaywall';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { MascotChar } from '../../components/ui/MascotChar';
 import type { MascotKey } from '../../components/ui/MascotChar';
@@ -124,7 +123,6 @@ function AccountProfile() {
   const [goalsModalVisible, setGoalsModalVisible] = useState(false);
   const [prefsModalVisible, setPrefsModalVisible] = useState(false);
   const [accessModalVisible, setAccessModalVisible] = useState(false);
-  const [proModalVisible, setProModalVisible] = useState(false);
   const [aboutModalVisible, setAboutModalVisible] = useState(false);
 
   // Local edit states for Goals Modal
@@ -177,7 +175,6 @@ function AccountProfile() {
     });
   }, []);
 
-  const isPremiumRC = useSubscriptionStore(s => s.isPremium);
   const isProfilePremium = useProfileStore(s => s.isPremium());
 
   // Real Calculated Stats — memoizadas para no recalcular en cada render
@@ -320,7 +317,7 @@ function AccountProfile() {
   };
 
   const isGuest = profile.id === 'local';
-  const isPremium = isPremiumRC || isProfilePremium;
+  const isPremium = isProfilePremium;
 
   // El tier de liga, la clasificación y la cuenta atrás los resuelve LeagueCard
   // contra el servidor. Antes se calculaban aquí a partir de `profile.level` y
@@ -332,7 +329,7 @@ function AccountProfile() {
       {!classic?<ReaderProfile account={{
         photoStatus:uploading?'Guardando foto…':photoStatus,classic:()=>setClassic(true), logout:handleSignOut, avatar:()=>{if(!uploading){photoMessage('');setAvatarMenuVisible(true)}},
         goals:()=>setGoalsModalVisible(true), reminders:()=>setPrefsModalVisible(true),
-        access:()=>setAccessModalVisible(true), plan:()=>setProModalVisible(true),
+        access:()=>setAccessModalVisible(true), plan:()=>router.push('/cuenta'),
         about:()=>setAboutModalVisible(true),premium:isPremium
       }}/>:<ScrollView contentContainerStyle={[styles.scroll,{width:'100%',maxWidth:760,alignSelf:'center'}]} showsVerticalScrollIndicator={false}>
 
@@ -573,7 +570,7 @@ function AccountProfile() {
 
           <Pressable
             style={({ pressed }) => [styles.settingsRow, pressed && { backgroundColor: COLORS.surface }]}
-            onPress={() => setProModalVisible(true)}
+            onPress={() => router.push('/cuenta')}
           >
             <View style={[styles.settingIconWrap, { backgroundColor: '#EAB3081A' }]}>
               <Ionicons name="trophy" size={18} color="#EAB308" />
@@ -1147,12 +1144,6 @@ function AccountProfile() {
           </View>
         </Pressable>
       </Modal>
-
-      {/* ── Modal: LectorApp PRO ───────────────────────────────────────── */}
-      <PremiumPaywall
-        visible={proModalVisible}
-        onClose={() => setProModalVisible(false)}
-      />
 
       {/* ── Modal: Acerca de LectorApp ─────────────────────────────────── */}
       <Modal

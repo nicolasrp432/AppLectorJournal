@@ -57,6 +57,10 @@ export async function refreshAccount(owner: string) {
         !pending.has('library_items') && useLibraryStore.getState().fetchAll(owner, active),
         useRewardsStore.getState().fetchOwned(owner),
       ]);
+      // Profile rows contain provider payments only. Resolve book and trial
+      // rights after refreshing that row so sync cannot erase an active bonus.
+      if (active() && useProfileStore.getState().profile?.id === owner)
+        await useProfileStore.getState().refreshEntitlement();
       ok = results.every((r) => r.status === 'fulfilled' && r.value);
     } catch {
       // Keep the last known data until the next focus, reconnect or manual retry.

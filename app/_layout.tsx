@@ -1,3 +1,4 @@
+import { afterLogin, accountLogin } from '../lib/lectorlab';
 import React, { useEffect, useRef } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Opening } from '../components/quests/Opening';
@@ -126,7 +127,7 @@ export default function RootLayout() {
         // Preserve the activity the reader opened directly in the browser.
         const entry = Platform.OS !== 'web' || typeof window === 'undefined' ||
           /^\/(?:welcome|login|register|signup|google-auth)?\/?$/.test(window.location.pathname);
-        if (event === 'SIGNED_IN' && previous !== session.user.id && entry) router.replace('/(tabs)/ruta');
+        if (event === 'SIGNED_IN' && previous !== session.user.id && entry) router.replace(afterLogin());
       } else {
         // Al cerrar sesión hay que desvincular RevenueCat: si no, las compras
         // del usuario anterior quedan asociadas a quien entre después.
@@ -135,7 +136,7 @@ export default function RootLayout() {
         // recibiendo eventos de los datos del usuario que acaba de salir.
         useLeagueStore.getState().reset();
         unsubscribeAll();
-        if (event === 'SIGNED_OUT') router.replace('/(auth)/welcome');
+        if (event === 'SIGNED_OUT') { accountLogin(false); router.replace('/(auth)/welcome'); }
       }
     });
 

@@ -1,3 +1,4 @@
+import { afterLogin } from '../../lib/lectorlab';
 import React, { useState } from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
@@ -35,7 +36,7 @@ export default function LoginScreen() {
       }
       return;
     }
-    router.replace('/(tabs)/ruta');
+    router.replace(afterLogin());
   };
 
   const handleGoogle = async () => {
@@ -47,7 +48,7 @@ export default function LoginScreen() {
         const { error: oauthErr } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            redirectTo: window.location.origin,
+            redirectTo: window.location.origin + (afterLogin()==='/cuenta' ? '/cuenta' : ''),
           },
         });
         if (oauthErr) throw oauthErr;
@@ -80,7 +81,7 @@ export default function LoginScreen() {
               refresh_token: String(refresh_token),
             });
             if (sessionErr) throw sessionErr;
-            router.replace('/(tabs)/ruta');
+            router.replace(afterLogin());
           }
         }
       }

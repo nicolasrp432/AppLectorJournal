@@ -1,3 +1,4 @@
+import { afterLogin } from '../../lib/lectorlab';
 import React, { useState } from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
@@ -30,7 +31,7 @@ export default function RegisterScreen() {
         options: {
           data: { name },
           emailRedirectTo: Platform.OS === 'web'
-            ? window.location.origin
+            ? window.location.origin + (afterLogin()==='/cuenta' ? '/cuenta' : '')
             : undefined,
         },
       });
@@ -48,7 +49,7 @@ export default function RegisterScreen() {
             password,
           });
           if (!loginErr) {
-            router.replace('/(tabs)/ruta');
+            router.replace(afterLogin());
             return;
           }
           setError('Cuenta creada pero hubo un error con el correo de confirmación. Intenta iniciar sesión.');
@@ -66,7 +67,7 @@ export default function RegisterScreen() {
 
       // Success — user is confirmed or auto-confirmed
       if (data?.session) {
-        router.replace('/(tabs)/ruta');
+        router.replace(afterLogin());
       } else {
         setConfirmed(true);
       }
@@ -85,7 +86,7 @@ export default function RegisterScreen() {
         const { error: oauthErr } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            redirectTo: window.location.origin,
+            redirectTo: window.location.origin + (afterLogin()==='/cuenta' ? '/cuenta' : ''),
           },
         });
         if (oauthErr) throw oauthErr;
@@ -117,7 +118,7 @@ export default function RegisterScreen() {
               refresh_token: String(refresh_token),
             });
             if (sessionErr) throw sessionErr;
-            router.replace('/(tabs)/ruta');
+            router.replace(afterLogin());
           }
         }
       }
