@@ -1,4 +1,5 @@
 begin;
+update lectorlab.launch set trials_open=false;
 insert into auth.users(id,email,email_confirmed_at) values
  ('00000000-0000-4000-8000-000000000001','one@example.invalid',now()),
  ('00000000-0000-4000-8000-000000000002','two@example.invalid',now()),
@@ -38,9 +39,9 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002'
 do $$ begin
   assert not (select book_available from public.lectorlab_account());
   assert public.activate_lectorlab('book',auth.uid())='unavailable';
-  assert public.lectorlab_lesson() is null;
+  assert public.lectorlab_case(auth.uid()) is null;
   assert public.activate_lectorlab('trial',auth.uid())='activated';
-  assert public.lectorlab_lesson()->>'text' is not null;
+  assert public.lectorlab_case(auth.uid())->>'text' is not null;
   assert (select origin='trial' and expires_at=now()+interval '168 hours' from public.lectorlab_account());
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
@@ -67,7 +68,7 @@ end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 do $$ begin
   assert not public.is_premium();
-  assert public.lectorlab_lesson() is null;
+  assert public.lectorlab_case(auth.uid()) is null;
   assert public.activate_lectorlab('trial',auth.uid())='unavailable';
 end $$;
 reset role;
@@ -76,14 +77,14 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 do $$ begin
   assert not public.is_premium();
-  assert public.lectorlab_lesson() is null;
+  assert public.lectorlab_case(auth.uid()) is null;
   assert public.activate_lectorlab('book',auth.uid())='activated';
 end $$;
 reset role;
 update lectorlab.vouchers set redeemed_at=now()-interval '720 hours' where charge_ref=repeat('c',64);
 do $$ begin
   assert not public.is_premium();
-  assert public.lectorlab_lesson() is null;
+  assert public.lectorlab_case(auth.uid()) is null;
   assert public.activate_lectorlab('book',auth.uid())='unavailable';
 end $$;
 rollback;

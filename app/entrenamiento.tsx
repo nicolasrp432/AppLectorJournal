@@ -27,6 +27,7 @@ import { activities } from '../lib/dailyPractice';
 import { calendarDay } from '../lib/activity';
 import { diagnostics } from '../lib/training';
 import { serials } from '../constants/serials';
+import { AfterPractice } from '../components/quests/AfterPractice';
 import { Guide } from '../components/quests/Guide';
 import { Segment, voices } from '../components/quests/Coach';
 import { Practice } from '../components/quests/Practice';
@@ -197,6 +198,9 @@ function Session({ owner }: { owner: string }) {
           <Button secondary label="Ver mi aprendizaje" run={() => router.push('/aprendizaje')} />
         )}
       </Reveal>
+      {!failed && !open && !next && started && count > 0 && count === total && (
+        <AfterPractice key={day} owner={owner} />
+      )}
       {failed && (
         <Text accessibilityRole="alert" style={u.body}>
           No se pudo guardar la sesión en este dispositivo.

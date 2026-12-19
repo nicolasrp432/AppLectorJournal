@@ -20,7 +20,27 @@ import { useProfileStore } from '../store/useProfileStore';
 import { supabase } from '../lib/supabase';
 import { Account, accountLogin, nextBenefit, readAccount } from '../lib/lectorlab';
 
-type Lesson = { text: string; question: string; choices: string[]; answer: number; why: string };
+type Lesson = {
+  id: number;
+  title: string;
+  skill: string;
+  text: string;
+  question: string;
+  choices: string[];
+  hits: number;
+  total: number;
+  completed: number;
+};
+type Review = {
+  correct: boolean;
+  first: boolean;
+  first_correct: boolean;
+  solution: string;
+  why: string;
+  following: number | null;
+  completed: number;
+  hits: number;
+};
 const title = {
   free: 'Plan gratuito',
   trial: 'Prueba de Premium',
@@ -45,7 +65,7 @@ function Portal({ owner }: { owner: string }) {
   const [busy, setBusy] = useState(!guest);
   const [message, setMessage] = useState('');
   const [lesson, setLesson] = useState<Lesson | null>(null);
-  const [stage, setStage] = useState<'read' | 'question' | number>('read');
+  const [stage, setStage] = useState<'read' | 'question' | Review>('read');
   const seq = useRef(0);
   const sending = useRef(false);
   const refresh = useCallback(
@@ -115,7 +135,7 @@ function Portal({ owner }: { owner: string }) {
         error
           ? 'Actualiza la cuenta para confirmar la activación.'
           : data === 'activated'
-            ? 'Premium activado. Ya puedes abrir el reto.'
+            ? 'Premium activado. Ya puedes abrir el primer caso.'
             : data === 'already_active'
               ? 'Ya tienes acceso. Conservas cualquier beneficio pendiente.'
               : 'No se ha podido activar. Comprueba tu correo y tu plan.',
@@ -126,13 +146,16 @@ function Portal({ owner }: { owner: string }) {
       sending.current = false;
     }
   }
-  async function openLesson() {
+  async function openLesson(id?: number) {
     if (busy || sending.current) return;
     sending.current = true;
     setBusy(true);
     const token = ++seq.current;
     try {
-      const { data, error } = await supabase.rpc('lectorlab_lesson');
+      const { data, error } = await supabase.rpc('lectorlab_case', {
+        p_expected_owner: owner,
+        p_case: id ?? null,
+      });
       if (token !== seq.current || useTrail.getState().owner !== owner) return;
       if (error || !data?.text || !Array.isArray(data.choices)) {
         await refresh('Revisa tu acceso para abrir el reto.');
@@ -143,6 +166,36 @@ function Portal({ owner }: { owner: string }) {
       setLesson(data);
     } catch {
       if (token === seq.current) setMessage('No se pudo abrir el reto. Vuelve a intentarlo.');
+    } finally {
+      sending.current = false;
+      if (token === seq.current) setBusy(false);
+    }
+  }
+  async function answer(choice: number) {
+    if (!lesson || stage !== 'question' || sending.current || busy) return;
+    const token = ++seq.current;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('lectorlab_answer', {
+        p_expected_owner: owner,
+        p_case: lesson.id,
+        p_choice: choice,
+      });
+      if (token !== seq.current || useTrail.getState().owner !== owner) return;
+      if (error) throw Error();
+      if (!data) {
+        await refresh('Tu acceso ha cambiado. Revisa tu plan.');
+        return;
+      }
+      setMessage('');
+      setLesson({ ...lesson, completed: data.completed, hits: data.hits });
+      setStage(data);
+    } catch {
+      if (token === seq.current)
+        setMessage(
+          'No he podido confirmar tu respuesta. Vuelve a intentarlo. Solo cuenta el primer intento.',
+        );
     } finally {
       sending.current = false;
       if (token === seq.current) setBusy(false);
@@ -195,7 +248,7 @@ function Portal({ owner }: { owner: string }) {
                       ? 'read'
                       : stage === 'question'
                         ? 'think'
-                        : stage === lesson.answer
+                        : stage.correct
                           ? 'success'
                           : 'retry'
                     : account && account.origin !== 'free'
@@ -211,10 +264,10 @@ function Portal({ owner }: { owner: string }) {
             {lesson && (
               <Text style={u.body}>
                 {stage === 'read'
-                  ? 'Lee despacio. Después, te pediré que relaciones dos detalles sin mirar el texto.'
+                  ? 'Lee a tu ritmo. Después te pediré que respondas sin mirar el texto.'
                   : stage === 'question'
                     ? 'Elige la explicación que mejor encaja con lo que recuerdas.'
-                    : 'Una buena inferencia conecta dos pistas sin dar por seguro lo que aún desconocemos.'}
+                    : 'Si repites el caso, puedes cambiar tu respuesta. Tu primera elección queda guardada.'}
               </Text>
             )}
             {!lesson && (
@@ -258,34 +311,82 @@ function Portal({ owner }: { owner: string }) {
                 )}
                 {account && lesson ? (
                   <Reveal reduced={reduced} key={String(stage)} style={{ gap: 14 }}>
-                    <Text style={u.label}>Reto Premium · Inferencia</Text>
-                    <Text style={u.h2}>La biblioteca de Mara</Text>
+                    <Text style={u.label}>
+                      Caso {lesson.id} de {lesson.total} · {lesson.skill}
+                    </Text>
+                    <Text accessibilityRole="header" style={u.h2}>
+                      {lesson.title}
+                    </Text>
                     {stage === 'read' ? (
                       <>
                         <Text style={u.body}>{lesson.text}</Text>
-                        <Button label="Responder sin mirar" run={() => setStage('question')} />
+                        <Button
+                          disabled={busy}
+                          label="Responder sin mirar"
+                          run={() => setStage('question')}
+                        />
+                        <Text style={u.note}>
+                          {lesson.completed} de {lesson.total} casos resueltos · {lesson.hits}{' '}
+                          {lesson.hits === 1 ? 'acierto' : 'aciertos'} al primer intento
+                        </Text>
+                      </>
+                    ) : stage === 'question' ? (
+                      <>
+                        <Text style={u.body}>{lesson.question}</Text>
+                        {lesson.choices.map((choice, i) => (
+                          <Button
+                            key={i}
+                            label={choice}
+                            secondary
+                            disabled={busy}
+                            run={() => void answer(i)}
+                          />
+                        ))}
                       </>
                     ) : (
                       <>
-                        <Text style={u.body}>{lesson.question}</Text>
-                        {stage === 'question' ? (
-                          lesson.choices.map((choice, i) => (
-                            <Button key={i} label={choice} secondary run={() => setStage(i)} />
-                          ))
+                        <Text style={styles.bold}>
+                          {stage.correct
+                            ? 'Has unido las pistas.'
+                            : 'La respuesta era «' + stage.solution + '»'}
+                        </Text>
+                        <Text style={u.body}>{stage.why}</Text>
+                        <View style={styles.offer}>
+                          <Text style={styles.bold}>
+                            {stage.hits} de {stage.completed} al primer intento
+                          </Text>
+                          <Text style={u.note}>
+                            {!stage.first
+                              ? 'Al repetir conservas el primer resultado.'
+                              : stage.following
+                                ? 'Tu respuesta se ha guardado.'
+                                : 'Has completado los cuatro casos de Memo.'}
+                          </Text>
+                        </View>
+                        {stage.following !== null ? (
+                          <Button
+                            disabled={busy}
+                            label="Siguiente caso"
+                            run={() => void openLesson(stage.following ?? undefined)}
+                          />
                         ) : (
-                          <>
-                            <Text style={styles.bold}>
-                              {stage === lesson.answer
-                                ? 'Has unido las dos pistas.'
-                                : 'Fíjate en lo que se mojó.'}
-                            </Text>
-                            <Text style={u.body}>{lesson.why}</Text>
-                            <Link label="Volver a leer" run={() => setStage('read')} />
-                          </>
+                          <Button
+                            label="Ir al entrenamiento"
+                            run={() => router.push('/entrenamiento')}
+                          />
                         )}
+                        {stage.following === null && (
+                          <Button
+                            secondary
+                            disabled={busy}
+                            label="Repetir otro caso"
+                            run={() => void openLesson((lesson.id % lesson.total) + 1)}
+                          />
+                        )}
+                        <Link label="Volver a leer" run={() => setStage('read')} />
                       </>
                     )}
-                    <Link label="Volver a mi plan" run={() => setLesson(null)} />
+                    {!busy && <Link label="Volver a mi plan" run={() => setLesson(null)} />}
                   </Reveal>
                 ) : account ? (
                   <>
@@ -322,7 +423,8 @@ function Portal({ owner }: { owner: string }) {
                             : 'Prueba Premium durante 7 días'}
                         </Text>
                         <Text style={u.note}>
-                          Empieza al activar. Sin tarjeta ni renovación automática.
+                          Cuatro casos para practicar memoria, atención e inferencia con Memo. Sin
+                          tarjeta ni renovación automática.
                         </Text>
                         <Button
                           label={benefit === 'book' ? 'Activar mis 30 días' : 'Empezar mis 7 días'}
@@ -344,9 +446,9 @@ function Portal({ owner }: { owner: string }) {
                     )}
                     {account.origin !== 'free' && (
                       <Button
-                        label="Abrir reto Premium"
+                        label="Resolver los casos de Memo"
                         icon="book-outline"
-                        run={openLesson}
+                        run={() => void openLesson()}
                         disabled={busy}
                       />
                     )}

@@ -172,7 +172,10 @@ grant execute on function public.get_entitlement() to authenticated;
 --    Antes esto solo se comprobaba en el cliente (useProfileStore.isPremium()),
 --    así que un cliente manipulado consumía/refundía vidas igualmente.
 -- --------------------------------------------------------------------------
-create or replace function public.consume_reading_life()
+-- 011 devuelve tres columnas. PostgreSQL exige recrear la función al
+-- añadir updated_at. No se toca el saldo ni se eliminan dependencias.
+drop function if exists public.consume_reading_life();
+create function public.consume_reading_life()
 returns table (ok boolean, lives int, updated_at timestamptz, next_regen_at timestamptz)
 language plpgsql
 security definer
@@ -235,3 +238,6 @@ begin
   return next;
 end;
 $$;
+
+revoke all on function public.consume_reading_life() from public, anon;
+grant execute on function public.consume_reading_life() to authenticated;
