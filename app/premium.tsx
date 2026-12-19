@@ -1,0 +1,320 @@
+import React, { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { Wordmark } from '../components/quests/Guide';
+import {
+  Button,
+  Link,
+  Reveal,
+  choiceProps,
+  font,
+  ink,
+  u,
+  useReduced,
+  type Icon,
+} from '../components/quests/ui';
+import { useAppearance } from '../components/quests/useAppearance';
+import { useTrail } from '../store/useTrail';
+import { supabase } from '../lib/supabase';
+import { readAccount, type Account } from '../lib/lectorlab';
+import { accountAction, preview, type Period } from '../lib/subscriptionPreview';
+
+const benefits: [Icon, string, string][] = [
+  [
+    'book-outline',
+    'Cuatro misterios con Memo',
+    'Lee una escena, oculta el texto y resuelve el caso con las pistas que recuerdas.',
+  ],
+  [
+    'bulb-outline',
+    'Entiende cada respuesta',
+    'Memo te muestra qué detalles apoyan la solución y por qué importan.',
+  ],
+  [
+    'bookmark-outline',
+    'Retoma el siguiente caso',
+    'Cambia de dispositivo sin perder tu primer resultado. Practica sin promociones.',
+  ],
+];
+
+export default function Premium() {
+  const owner = useTrail((s) => (s.ready ? s.owner : null));
+  return owner ? <Plans key={owner} owner={owner} /> : <ActivityIndicator />;
+}
+
+function Plans({ owner }: { owner: string }) {
+  const guest = owner === 'local' || owner === 'guest';
+  const [account, setAccount] = useState<Account | null>(null);
+  const [loading, setLoading] = useState(!guest);
+  const [period, select] = useState<Period>('monthly');
+  const [details, expand] = useState(false);
+  const { accent, tint, paper } = useAppearance();
+  const reduced = useReduced();
+  const { width } = useWindowDimensions();
+  const wide = width >= 890;
+  const plan = preview(period);
+  const active = account && account.origin !== 'free';
+  const goToAccount = () => router.replace('/cuenta');
+  useFocusEffect(
+    useCallback(() => {
+      if (guest) return;
+      let version = 0;
+      async function check() {
+        const current = ++version;
+        const valid = () => current === version && useTrail.getState().owner === owner;
+        setLoading(true);
+        try {
+          const { data, error } = await supabase.rpc('lectorlab_account').single();
+          if (valid()) setAccount(error ? null : readAccount(data, owner));
+        } catch {
+          if (valid()) setAccount(null);
+        } finally {
+          if (valid()) setLoading(false);
+        }
+      }
+      void check();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void check();
+      });
+      return () => {
+        version++;
+        sub.remove();
+      };
+    }, [guest, owner]),
+  );
+
+  const header = (
+    <View style={{ gap: 16 }}>
+      <Image
+        source={require('../assets/quests/practice.jpg')}
+        resizeMode="cover"
+        style={[s.scene, { height: wide ? 172 : Math.min(174, Math.round(width * 0.3)) }]}
+        accessible={false}
+      />
+      <View style={{ gap: 8 }}>
+        <View style={u.row}>
+          <Ionicons name="sparkles" size={16} color="#A64622" />
+          <Text style={u.label}>LectorApp Premium</Text>
+        </View>
+        <Text accessibilityRole="header" style={[u.h1, wide ? s.headline : s.smallHeadline]}>
+          ¿Qué recuerdas al cerrar el libro?
+        </Text>
+      </View>
+    </View>
+  );
+  const features = (
+    <View style={{ gap: 17 }}>
+      {benefits.map(([icon, title, description]) => (
+        <View key={title} style={s.feature}>
+          <View style={[s.icon, { backgroundColor: tint }]}>
+            <Ionicons name={icon} size={21} color={accent} />
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={s.strong}>{title}</Text>
+            <Text style={u.note}>{description}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+      <ScrollView
+        contentContainerStyle={[s.wrap, { paddingHorizontal: wide ? 40 : width < 360 ? 12 : 18 }]}
+      >
+        <View style={u.between}>
+          <Wordmark />
+          <Link icon="arrow-back" label="Mi cuenta" run={goToAccount} />
+        </View>
+        <Reveal
+          reduced={reduced}
+          style={{
+            flexDirection: wide ? 'row' : 'column',
+            gap: wide ? 56 : 20,
+            alignItems: wide ? 'flex-start' : 'stretch',
+          }}
+        >
+          <View style={[wide && s.column, { gap: 24 }]}>
+            {header}
+            {wide && features}
+          </View>
+          <View
+            style={[
+              u.card,
+              s.panel,
+              wide && s.column,
+              wide && { padding: 28 },
+              width < 360 && { padding: 12 },
+            ]}
+          >
+            <View style={{ gap: 6 }}>
+              <Text style={u.h2}>Elige tu plan</Text>
+              <Text style={u.note}>Precios de ejemplo. Las compras aún están desactivadas.</Text>
+            </View>
+            <View style={{ gap: 10 }}>
+              {(['monthly', 'yearly'] as const).map((id) => {
+                const option = preview(id);
+                const selected = period === id;
+                const annual = id === 'yearly';
+                const note = annual
+                  ? 'Equivale a ' + option.equivalent + ' al mes'
+                  : 'Un pago cada mes';
+                return (
+                  <Pressable
+                    key={id}
+                    {...choiceProps(selected)}
+                    accessibilityLabel={
+                      option.title + ', ' + option.price + ' al ' + option.period + '. ' + note
+                    }
+                    onPress={() => select(id)}
+                    style={({ pressed }) => [
+                      s.option,
+                      {
+                        borderColor: selected ? accent : '#DBDFD7',
+                        backgroundColor: selected ? tint : '#FFFFFF',
+                        opacity: pressed ? 0.77 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={u.between}>
+                      <View style={[u.row, { flexShrink: 1, gap: width < 360 ? 5 : 9 }]}>
+                        <Ionicons
+                          name={selected ? 'radio-button-on' : 'radio-button-off'}
+                          size={21}
+                          color={selected ? accent : '#667871'}
+                        />
+                        <Text style={s.strong}>{option.title}</Text>
+                      </View>
+                      <Text style={s.price}>
+                        {option.price}
+                        <Text style={s.unit}> / {option.period}</Text>
+                      </Text>
+                    </View>
+                    <Text style={[u.note, { marginLeft: 30 }]}>{note}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View accessibilityLiveRegion="polite">
+              <Reveal key={period} reduced={reduced} style={{ gap: 8 }}>
+                <View style={u.between}>
+                  <Text style={s.strong}>Total en 12 meses</Text>
+                  <Text style={s.strong}>{plan.twelveMonths}</Text>
+                </View>
+                <Text style={s.saving}>
+                  {period === 'yearly'
+                    ? 'Ahorras ' + plan.saving + ' frente a 12 pagos mensuales.'
+                    : 'Con el plan anual ahorrarías ' + plan.saving + '.'}
+                </Text>
+              </Reveal>
+            </View>
+            <View style={s.rule} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: details }}
+              onPress={() => expand(!details)}
+              style={[u.between, { minHeight: 46 }]}
+            >
+              <Text style={[s.strong, { flex: 1 }]}>¿Cómo sería el cobro?</Text>
+              <Ionicons name={details ? 'chevron-up' : 'chevron-down'} size={20} color={ink} />
+            </Pressable>
+            {details && (
+              <Reveal reduced={reduced} style={{ gap: 8 }}>
+                <Text style={u.note} accessibilityLiveRegion="polite">
+                  {period === 'yearly'
+                    ? 'Pagarías ' +
+                      plan.price +
+                      ' en un único cobro anual. El importe mensual solo sirve para comparar.'
+                    : 'Pagarías ' +
+                      plan.price +
+                      ' cada mes mientras mantengas la suscripción.'}{' '}
+                  Seleccionar una opción aquí no genera ningún cargo.
+                </Text>
+                <Text style={u.note}>
+                  La prueba y los días incluidos con el libro terminan sin renovación automática.
+                </Text>
+              </Reveal>
+            )}
+            {loading ? (
+              <ActivityIndicator accessibilityLabel="Consultando beneficios" color={accent} />
+            ) : (
+              <>
+                {!!active && (
+                  <Text style={u.note}>
+                    Ya tienes Premium
+                    {account.expires_at
+                      ? ' hasta el ' + new Date(account.expires_at).toLocaleDateString('es-ES')
+                      : ''}
+                    . Puedes seguir practicando.
+                  </Text>
+                )}
+                {!guest && !account && (
+                  <Text style={u.note}>
+                    No se pudo verificar tu plan. Vuelve a Mi cuenta para intentarlo.
+                  </Text>
+                )}
+                <Button
+                  label={accountAction(account, guest)}
+                  run={goToAccount}
+                  icon={account?.book_available ? 'book-outline' : 'arrow-forward'}
+                />
+              </>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/(tabs)/ruta')}
+              style={s.exit}
+            >
+              <Text style={s.exitLabel}>
+                {active ? 'Seguir practicando' : 'Seguir con mi ruta'}
+              </Text>
+            </Pressable>
+          </View>
+          {!wide && features}
+        </Reveal>
+        <Text style={[u.note, { textAlign: 'center' }]}>
+          Con el plan gratuito conservas tu ruta, tus textos, tus monedas y todos los premios que
+          has ganado.
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: {
+    width: '100%',
+    maxWidth: 1110,
+    alignSelf: 'center',
+    paddingTop: 14,
+    paddingBottom: 46,
+    gap: 22,
+  },
+  scene: { width: '100%', borderRadius: 22 },
+  headline: { fontSize: 43, lineHeight: 48, letterSpacing: -1.55 },
+  smallHeadline: { fontSize: 30, lineHeight: 35, letterSpacing: -0.95 },
+  column: { flex: 1, minWidth: 0 },
+  feature: { flexDirection: 'row', gap: 13, alignItems: 'flex-start' },
+  icon: { alignItems: 'center', justifyContent: 'center', width: 40, height: 40, borderRadius: 14 },
+  panel: { gap: 14, borderRadius: 24 },
+  option: { paddingHorizontal: 13, paddingVertical: 13, borderWidth: 2, borderRadius: 16, gap: 4 },
+  strong: { fontFamily: font.bodyBold, color: ink, fontSize: 16, lineHeight: 22 },
+  price: { fontFamily: font.bodyBold, color: ink, fontSize: 19, letterSpacing: -0.6 },
+  unit: { fontFamily: font.bodyLight, color: ink, fontSize: 13 },
+  saving: { fontFamily: font.body, color: '#913C1C', fontSize: 14, lineHeight: 20 },
+  rule: { height: 1, backgroundColor: '#DFE4DD' },
+  exit: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  exitLabel: { fontFamily: font.headingBold, color: ink, fontSize: 15 },
+});

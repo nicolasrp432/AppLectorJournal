@@ -297,6 +297,11 @@ function Portal({ owner }: { owner: string }) {
                 </Text>
                 <Button label="Iniciar sesión" run={() => login(false)} />
                 <Button label="Crear una cuenta" secondary run={() => login(true)} />
+                <Link
+                  label="Comparar planes Premium"
+                  icon="sparkles-outline"
+                  run={() => router.push('/premium')}
+                />
                 <Link label="Seguir como invitado" run={() => router.replace('/(tabs)/ruta')} />
               </>
             ) : (
@@ -456,6 +461,11 @@ function Portal({ owner }: { owner: string }) {
                 ) : null}
                 {!lesson && (
                   <>
+                    <Link
+                      label="Comparar planes Premium"
+                      icon="sparkles-outline"
+                      run={() => router.push('/premium')}
+                    />
                     <Button
                       label="Ir al entrenamiento"
                       secondary={!!benefit || account?.origin !== 'free'}
