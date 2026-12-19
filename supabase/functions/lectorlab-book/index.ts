@@ -1,10 +1,12 @@
 import { receiveBook } from './receipt.mjs';
 
-// Deploy only this function with --no-verify-jwt. The shop signs the exact
+// The shop signs the exact
 // message and timestamp using an independent, environment-specific HMAC key.
+const mode = Deno.env.get('LECTORLAB_BOOK_MODE');
+const production = Deno.env.get('SUPABASE_URL') === 'https://bxrofvzuvjxefpjcplof.supabase.co';
 Deno.serve((req: Request) =>
   receiveBook(req, {
-    mode: Deno.env.get('LECTORLAB_BOOK_MODE'),
+    mode: production && mode !== 'live' ? undefined : mode,
     secret: Deno.env.get('LECTORLAB_BOOK_SECRET'),
     async record(receipt: { p_charge: string; p_buyer: string | null; p_revoked: boolean }) {
       const token = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');

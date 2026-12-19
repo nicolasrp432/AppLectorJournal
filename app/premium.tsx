@@ -77,17 +77,24 @@ function Plans({ owner }: { owner: string }) {
     useCallback(() => {
       if (guest) return;
       let version = 0;
-      async function check() {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      async function check(retry = 0) {
+        clearTimeout(timer);
         const current = ++version;
         const valid = () => current === version && useTrail.getState().owner === owner;
-        setLoading(true);
+        if (!retry) setLoading(true);
+        let next: Account | null = null;
         try {
           const { data, error } = await supabase.rpc('lectorlab_account').single();
-          if (valid()) setAccount(error ? null : readAccount(data, owner));
+          if (!error) next = readAccount(data, owner);
         } catch {
-          if (valid()) setAccount(null);
-        } finally {
-          if (valid()) setLoading(false);
+          // A redirect never grants access. Only the authenticated RPC can confirm it.
+        }
+        if (!valid()) return;
+        setAccount(next);
+        setLoading(false);
+        if (sandbox && ensayo === 'fin' && next?.origin === 'free' && retry < 4) {
+          timer = setTimeout(() => void check(retry + 1), 1500 * 2 ** retry);
         }
       }
       void check();
@@ -96,9 +103,10 @@ function Plans({ owner }: { owner: string }) {
       });
       return () => {
         version++;
+        clearTimeout(timer);
         sub.remove();
       };
-    }, [guest, owner]),
+    }, [guest, owner, sandbox, ensayo]),
   );
 
   async function beginTest() {
@@ -315,9 +323,10 @@ function Plans({ owner }: { owner: string }) {
                     No se pudo verificar tu plan. Vuelve a Mi cuenta para intentarlo.
                   </Text>
                 )}
-                {sandbox && ensayo === 'fin' && (
-                  <Text style={u.note}>
-                    Has vuelto del pago de prueba. La simulación no cambia tu plan.
+                {sandbox && ensayo === 'fin' && account?.origin === 'free' && (
+                  <Text accessibilityLiveRegion="polite" style={u.note}>
+                    La confirmación de Stripe puede tardar unos segundos. Si tu plan sigue igual,
+                    compruébalo en Mi cuenta antes de volver a intentarlo.
                   </Text>
                 )}
                 {sandbox && account?.verified && !active && !account.book_available && (
@@ -331,11 +340,13 @@ function Plans({ owner }: { owner: string }) {
                       icon="open-outline"
                     />
                     <Text style={u.note}>
-                      Usa solo datos de prueba. Este ensayo no activa Premium ni consume tus 7 días.
+                      Solo para cuentas de prueba autorizadas. Usa datos ficticios. El acceso de
+                      ensayo no consume tus 7 días.
                     </Text>
                     {problem && (
                       <Text accessibilityRole="alert" style={s.saving}>
-                        El pago de prueba no está disponible. Tu cuenta sigue igual.
+                        No se pudo abrir Stripe. Si ya abriste el otro plan, vuelve a él o espera
+                        una hora para cambiarlo.
                       </Text>
                     )}
                   </>

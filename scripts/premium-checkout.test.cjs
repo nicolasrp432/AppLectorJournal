@@ -83,6 +83,10 @@ test('server retrieves the chosen price and links both Checkout and subscription
       period,
       origin,
       key: 'rk_test_fixture',
+      reserve: async () => ({
+        nonce: 'bbbbbbbb-1111-4000-8000-000000000001',
+        expires: valid.expires_at,
+      }),
       request: async (url, init) => {
         calls.push({ url, init });
         if (init.method === 'GET')
@@ -101,7 +105,16 @@ test('server retrieves the chosen price and links both Checkout and subscription
     };
     await createSandboxSession(opts);
     const { body, headers } = calls[1].init;
-    assert.ok(headers['Idempotency-Key']);
+    assert.equal(headers['Idempotency-Key'], 'lectorlab-test-bbbbbbbb-1111-4000-8000-000000000001');
+    assert.equal(
+      body.get('subscription_data[metadata][lectorlab_attempt]'),
+      'bbbbbbbb-1111-4000-8000-000000000001',
+    );
+    assert.equal(body.get('expires_at'), String(valid.expires_at));
+    await assert.rejects(
+      createSandboxSession({ ...opts, reserve: async () => null }),
+      /unavailable/,
+    );
     assert.equal(body.get('client_reference_id'), owner);
     assert.equal(body.get('subscription_data[metadata][lectorlab_owner]'), owner);
     assert.equal(body.get('automatic_tax[enabled]'), 'true');
@@ -116,4 +129,22 @@ test('server retrieves the chosen price and links both Checkout and subscription
       /catalog/,
     );
   }
+});
+test('without an approved reservation the function makes no Stripe requests', async () => {
+  const { createSandboxSession } = await handler;
+  let calls = 0;
+  await assert.rejects(
+    createSandboxSession({
+      owner,
+      period: 'monthly',
+      origin,
+      key: 'rk_test_fixture',
+      reserve: async () => null,
+      request: async () => {
+        calls++;
+      },
+    }),
+    /unavailable/,
+  );
+  assert.equal(calls, 0);
 });

@@ -1,28 +1,27 @@
 // Test mode only. Neither Checkout creation nor the return redirect grants access.
-const catalog = new Map([
-  ['monthly', { id: 'price_1UoPSAHEDV8FYrLZel02I8HB', amount: 499, interval: 'month' }],
-  ['yearly', { id: 'price_1UoPSHHEDV8FYrLZNyz8ngKX', amount: 2999, interval: 'year' }],
-]);
-const product = 'prod_Vq5dhSVoTA1dkI';
+import { catalog, product } from '../_shared/lectorlab-catalog.mjs';
 const isTestOrigin = (origin) =>
   /^http:\/\/(localhost|127\.0\.0\.1):4220$/.test(origin) ||
   /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(origin);
 
-export async function createSandboxSession({ owner, period, origin, key, request = fetch }) {
+export async function createSandboxSession({
+  owner,
+  period,
+  origin,
+  key,
+  reserve,
+  request = fetch,
+}) {
   if (!/^([rs]k)_test_[a-zA-Z0-9]+$/.test(key) || !isTestOrigin(origin)) throw Error('disabled');
   const item = catalog.get(period);
   if (!item) throw Error('invalid plan');
+  const attempt = await reserve(owner, period);
+  if (!attempt || !/^[0-9a-f-]{36}$/.test(attempt.nonce) || !Number.isSafeInteger(attempt.expires))
+    throw Error('unavailable');
   const api = async (path, body) => {
     const headers = { Authorization: 'Bearer ' + key };
     if (body) {
-      // Same account, plan and half-hour share one Stripe request across devices.
-      headers['Idempotency-Key'] = [
-        'lectorlab-test',
-        owner,
-        item.id,
-        origin,
-        Math.floor(Date.now() / 1800000),
-      ].join(':');
+      headers['Idempotency-Key'] = 'lectorlab-test-' + attempt.nonce;
     }
     const result = await request('https://api.stripe.com/v1/' + path, {
       method: body ? 'POST' : 'GET',
@@ -59,6 +58,8 @@ export async function createSandboxSession({ owner, period, origin, key, request
       'line_items[0][price]': item.id,
       'line_items[0][quantity]': '1',
       client_reference_id: owner,
+      expires_at: String(attempt.expires),
+      'subscription_data[metadata][lectorlab_attempt]': attempt.nonce,
       'subscription_data[metadata][lectorlab_owner]': owner,
       'subscription_data[metadata][lectorlab_sku]': 'lectorapp_premium',
       success_url: origin + '/premium?ensayo=fin',
