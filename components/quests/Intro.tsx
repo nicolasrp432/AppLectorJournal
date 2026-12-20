@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { art } from './Valley';
@@ -20,6 +21,7 @@ export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
   const wide=width>=900;
   const reduced=useReduced();
   const look=useAppearance();
+  const installed = useInstall(s => s.status === 'installed' || s.status === 'accepted');
   const page=tour[step];
   return <SafeAreaView style={{flex:1,backgroundColor:look.paper}}>
     <ScrollView contentContainerStyle={{flexGrow:1,width:'100%',maxWidth:1260,alignSelf:'center',paddingHorizontal:wide?48:22,paddingBottom:24}}>
@@ -41,6 +43,7 @@ export function Intro({welcome,done}:{welcome:boolean;done:()=>void}){
             <View style={u.row}><Guide size={44}/><Text style={[u.note,{flex:1}]}>Tu primer paso dura unos 3 minutos.</Text></View>
             <Button label="Probar sin cuenta" run={()=>go(0)}/>
             <Link label="Crear una cuenta" icon="person-add-outline" run={()=>router.push('/(auth)/register')}/>
+            {!installed && <Link label="Instalar LectorApp" icon="download-outline" run={()=>router.push('/instalar')}/>}
           </View>:<>
             <View style={u.row}><Meter value={(step+1)/tour.length}/><Text style={u.note}>{step+1} de 3</Text></View>
             <Reveal key={step} reduced={reduced} style={{gap:18}}>

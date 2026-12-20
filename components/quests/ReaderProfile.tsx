@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
 import { useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { usePrefsStore } from '../../store/usePrefsStore';
@@ -147,6 +148,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
   const {coast,worlds,points,earned,valley:stats} = useAdventure();
   const name = profile?.name ?? local.name,
     bio = profile?.bio ?? local.bio;
+  const installed = useInstall(s => s.status === 'installed' || s.status === 'accepted');
   const [panel, set] = useState<Panel>();
   const [draft, edit] = useState({ name, bio, avatar });
   const [busy, wait] = useState(false);
@@ -380,6 +382,15 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
               run={() => router.navigate('/(tabs)/tienda')}
               color="#EEE5F6"
             />
+            {!installed && (
+              <Row
+                icon="download-outline"
+                title="Instalar LectorApp"
+                sub="Añadir a la pantalla de inicio"
+                color="#E4EED6"
+                run={() => router.push('/instalar')}
+              />
+            )}
             <Row
               icon="card-outline"
               title="Mi suscripción"

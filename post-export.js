@@ -48,7 +48,11 @@ if (fs.existsSync(src)) {
       '<link rel="icon" href="/favicon.ico" />',
       [
         '<link rel="icon" type="image/png" href="/lector.png" />',
-        '<link rel="apple-touch-icon" href="/lector.png" />',
+        '<link rel="manifest" href="/manifest.webmanifest" />',
+        '<link rel="apple-touch-icon" sizes="180x180" href="/install/apple-180.png" />',
+        '<meta name="apple-mobile-web-app-title" content="LectorApp" />',
+        '<meta name="apple-mobile-web-app-capable" content="yes" />',
+        '<meta name="mobile-web-app-capable" content="yes" />',
         '<meta name="theme-color" content="#123E34" />',
         ...[...preload].map(
           (file) =>
@@ -58,6 +62,8 @@ if (fs.existsSync(src)) {
         ),
       ].join('\n'),
     );
+  if (!html.includes('rel="manifest"') || !fs.existsSync(path.join(dist, 'manifest.webmanifest')))
+    throw Error('Missing LectorApp manifest');
   fs.writeFileSync(src, html);
   require('./scripts/public-supabase.cjs').verifyBundle(dist, process.env);
   fs.copyFileSync(src, dst);

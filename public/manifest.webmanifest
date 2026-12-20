@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "LectorApp",
+  "short_name": "LectorApp",
+  "description": "Practica lectura, atención y memoria con LectorLab.",
+  "lang": "es",
+  "start_url": "/welcome",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F9F8F2",
+  "theme_color": "#123E34",
+  "icons": [
+    { "src": "/install/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/install/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/install/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Sesión de hoy", "url": "/entrenamiento" },
+    { "name": "Ejercicios", "url": "/ejercicios" },
+    { "name": "Mi ruta", "url": "/ruta" }
+  ]
+}

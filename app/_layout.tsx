@@ -1,3 +1,4 @@
+import '../lib/install';
 import { afterLogin, accountLogin } from '../lib/lectorlab';
 import React, { useEffect, useRef } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
