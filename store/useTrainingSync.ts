@@ -1,3 +1,4 @@
+import { disconnected } from '../lib/offline';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
@@ -105,6 +106,7 @@ function useChannel<T>(owner: string | null, refresh: number, channel: Channel<T
       useReaderSettings.getState().readers[owner]?.trainingSync;
     const sync = async () => {
       if (!valid()) return;
+      if(disconnected()){channel.report({owner,status:'pending'});return;}
       controller = new AbortController();
       const request = controller;
       const timeout = setTimeout(() => request.abort(), 30000);

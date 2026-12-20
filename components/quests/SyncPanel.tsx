@@ -1,3 +1,5 @@
+import { useDevice } from '../../lib/offline';
+import { OfflineStatus } from './OfflineStatus';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,6 +42,7 @@ function statusText(status: SyncStatus, at?: number) {
 }
 function Panel({ owner }: { owner: string }) {
   const { ready, error, syncEnabled, syncStatus, syncedAt, sync, setSync, trail } = useTrail();
+  const online = useDevice((s) => s.online);
   const training = !!useReader().trainingSync;
   const failed = useReaderSettings((s) => s.failed);
   const save = useReaderSettings((s) => s.save);
@@ -75,6 +78,7 @@ function Panel({ owner }: { owner: string }) {
   const valleyStatus = error ? 'storage' : syncStatus;
   const accountStatus = account.owner === owner ? account.status : 'off';
   const complete =
+    online &&
     learningStatus === 'ok' &&
     detourStatus === 'ok' &&
     trainingStatus === 'ok' &&
@@ -103,16 +107,17 @@ function Panel({ owner }: { owner: string }) {
         <Text style={[u.h2, { flex: 1, fontSize: 21 }]}>Progreso en la nube</Text>
       </View>
       <Text style={u.note}>
-        Al iniciar sesión se recuperan tu progreso, XP, compras y biblioteca.
-        Puedes pausar los mundos en este dispositivo y reactivarlos cuando quieras.
+        Al iniciar sesión se recuperan tu progreso, XP, compras y biblioteca. Puedes pausar los
+        mundos en este dispositivo y reactivarlos cuando quieras.
       </Text>
+      {online && <OfflineStatus />}
       <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
         <Text style={u.note}>
           <Text style={{ fontFamily: font.bodyBold, color: ink }}>Cuenta y compras · </Text>
           {accountStatus === 'off'
             ? 'Por actualizar'
             : accountStatus === 'pending'
-              ? 'Actualización pendiente. Vuelve a intentarlo.'
+              ? 'Pendiente. Se reintentará automáticamente.'
               : statusText(accountStatus, account.syncedAt)}
         </Text>
         <Text style={u.note}>

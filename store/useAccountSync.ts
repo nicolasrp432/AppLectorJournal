@@ -2,7 +2,12 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
-import { dedupe, flushMutations, pendingMutationTables } from '../lib/taskQueue';
+import {
+  dedupe,
+  flushMutations,
+  pendingMutationCount,
+  pendingMutationTables,
+} from '../lib/taskQueue';
 import { useLibraryStore } from './useLibraryStore';
 import { usePrefsStore } from './usePrefsStore';
 import { useProfileStore } from './useProfileStore';
@@ -44,11 +49,11 @@ export async function refreshAccount(owner: string) {
     useAccountStatus.setState({ status: 'busy' });
     let ok = false;
     try {
-      if ((await supabase.auth.getSession()).data.session?.user.id !== owner || !active()) return;
       if (Platform.OS === 'web' && window.navigator.onLine === false) return;
+      if ((await supabase.auth.getSession()).data.session?.user.id !== owner || !active()) return;
       await flushMutations();
       // Keep optimistic edits when the server could not accept them yet.
-      const pending = await pendingMutationTables();
+      const pending = await pendingMutationTables(owner);
       if (!active()) return;
       const results = await Promise.allSettled([
         !pending.has('profiles') && useProfileStore.getState().fetchProfile(active),
@@ -60,7 +65,7 @@ export async function refreshAccount(owner: string) {
       // rights after refreshing that row so sync cannot erase an active bonus.
       if (active() && useProfileStore.getState().profile?.id === owner)
         await useProfileStore.getState().refreshEntitlement();
-      ok = results.every((r) => r.status === 'fulfilled' && r.value);
+      ok = pending.size === 0 && results.every((r) => r.status === 'fulfilled' && r.value);
     } catch {
       // Keep the last known data until the next focus, reconnect or manual retry.
     } finally {
@@ -78,6 +83,17 @@ export function useAccountSync() {
       const { owner } = useAccountStatus.getState();
       if (owner) void refreshAccount(owner);
     }
+    const retry = setInterval(async () => {
+      const { owner, status } = useAccountStatus.getState();
+      if (
+        !owner ||
+        status === 'busy' ||
+        AppState.currentState === 'background' ||
+        (Platform.OS === 'web' && !navigator.onLine)
+      )
+        return;
+      if (status === 'pending' || (await pendingMutationCount(owner))) refresh();
+    }, 30000);
     const listener = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
@@ -86,6 +102,7 @@ export function useAccountSync() {
       window.addEventListener('online', refresh);
     }
     return () => {
+      clearInterval(retry);
       listener.remove();
       if (Platform.OS === 'web') {
         window.removeEventListener('focus', refresh);

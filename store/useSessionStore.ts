@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
-import { enqueueMutation } from '../lib/taskQueue';
+import { enqueueMutation, mutationOwner } from '../lib/taskQueue';
 import type { Session, ExerciseId } from '../types/db';
 import { useDailyMissionStore } from './useDailyMissionStore';
 
@@ -61,12 +61,12 @@ export const useSessionStore = create<SessionState>()(
           console.warn('Failed to update daily mission progress inside session insert:', err);
         }
 
-        const { data: authSession } = await supabase.auth.getSession();
-        if (authSession.session) {
+        const owner = await mutationOwner();
+        if (owner) {
           await enqueueMutation({
             table: 'sessions',
             type: 'insert',
-            payload: { ...row, user_id: authSession.session.user.id },
+            payload: { ...row, user_id: owner },
           });
         }
         return row;

@@ -1,3 +1,4 @@
+import { disconnected } from '../lib/offline';
 import { useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
@@ -79,6 +80,7 @@ export function useLearningSync() {
       canonical(current(id)) === local;
     async function sync(user: string) {
       if (!valid()) return;
+      if(disconnected()){report({owner:user,status:'pending'});return;}
       report({ owner: user, status: 'busy' });
       const request = (controller = new AbortController());
       const timeout = setTimeout(() => request.abort(), 30000);

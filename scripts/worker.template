@@ -1,0 +1,49 @@
+const prefix = 'lectorapp-shell-';
+const version = prefix + 'BUILD_ID';
+const assets = new Set(BUILD_ASSETS);
+
+// Only public build artifacts. Never persist an API response, an OAuth URL or a reader's text.
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(version);
+  const files = Array.from(assets);
+  // A new release cannot replace the last usable copy until all downloads succeed.
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    while (files.length) {
+      const file = files.pop();
+      const response = await fetch(file, {cache: 'reload', credentials: 'omit'});
+      const html = /text\/html/i.test(response.headers.get('content-type') || '');
+      if (!response.ok || response.redirected || html !== (file === '/index.html'))
+        throw Error('Incomplete build: ' + file);
+      await cache.put(file, response);
+    }
+  }));
+  await self.skipWaiting();
+})()));
+
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await self.clients.claim();
+  await Promise.all((await caches.keys()).filter(key => key.startsWith(prefix) && key !== version)
+    .map(key => caches.delete(key)));
+})()));
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin ||
+      req.headers.has('authorization') || req.headers.has('range')) return;
+  if (req.mode === 'navigate' && !/^\/(api|auth|functions|_vercel)(\/|$)/.test(url.pathname)
+      && !/\.[^/]+$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      try {
+        const response = await Promise.race([
+          fetch(req),
+          new Promise((_,reject) => setTimeout(reject, 4000)),
+        ]);
+        if (response.status < 500) return response;
+      } catch {}
+      return (await (await caches.open(version)).match('/index.html')) || Response.error();
+    })());
+  } else if (!url.search && assets.has(url.pathname)) {
+    event.respondWith((async () => (await (await caches.open(version)).match(url.pathname)) || fetch(req))());
+  }
+});

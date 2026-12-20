@@ -1,3 +1,4 @@
+import { useDevice } from '../../lib/offline';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
@@ -133,17 +134,47 @@ export default function ReaderScreen() {
         ? (pages.length > 0 ? Math.min(1, (pageIdx + 1) / pages.length) : 0)
         : (rsvpWords.length > 0 ? Math.min(1, wordIdx / rsvpWords.length) : 0);
 
-  // La lista de biblioteca ya no incluye `content` (puede ser un libro entero);
-  // se carga bajo demanda al abrir el lector. Si ya está en memoria, es no-op.
-  useEffect(() => {
-    if (id) ensureContent(id);
-  }, [id]);
+  const online=useDevice(s=>s.online);
+  const [unavailable,missing]=useState(false);
+  const [retry,reload]=useState(0);
+  const target=book?.id;
+  useEffect(()=>{
+    if(!target)return;
+    let active=true;
+    missing(false);
+    ensureContent(target).then(text=>{if(active)missing(!text);}).catch(()=>{if(active)missing(true);});
+    return ()=>{active=false;};
+  },[target,online,retry,ensureContent]);
+
+  // A phone can suspend the tab without the reader tapping Back.
+  const cursor=useRef(0);
+  cursor.current=phase==='reading'?computeProgress():0;
+  useEffect(()=>{
+    if(!target||!words.length||typeof document==='undefined')return;
+    let last=-1;
+    const checkpoint=()=>{
+      if(useTrail.getState().owner!==owner)return;
+      const progress=studio?(position.current??0)/words.length:cursor.current;
+      if(progress<=0||progress===last)return;
+      last=progress;
+      void update(target,{progress:Math.min(1,progress),last_read_at:new Date().toISOString()});
+    };
+    const hidden=()=>{if(document.hidden)checkpoint();};
+    const timer=setInterval(checkpoint,15000);
+    document.addEventListener('visibilitychange',hidden);
+    window.addEventListener('pagehide',checkpoint);
+    return ()=>{
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',hidden);
+      window.removeEventListener('pagehide',checkpoint);
+    };
+  },[owner,studio,target,words.length,update]);
 
   // Modo solo-quiz: lanzar el quiz de comprensión sin leer primero (desde la
   // biblioteca, ?mode=quiz). Espera a que el contenido esté cargado.
   const quizOnlyStarted = useRef(false);
   useEffect(() => {
-    if (entryMode !== 'quiz' || quizOnlyStarted.current || !book?.content) return;
+    if (!online || entryMode !== 'quiz' || quizOnlyStarted.current || !book?.content) return;
     quizOnlyStarted.current = true;
     (async () => {
       setLoadingQuiz(true);
@@ -158,7 +189,7 @@ export default function ReaderScreen() {
         setLoadingQuiz(false);
       }
     })();
-  }, [entryMode, book?.content]);
+  }, [entryMode, book?.content,online]);
 
   // Resume RSVP from saved progress position
   const resumeWordIdx = React.useMemo(
@@ -211,7 +242,7 @@ export default function ReaderScreen() {
       });
     }
 
-    if (quizRequested && book && sliceWords >= 40) {
+    if (online && quizRequested && book && sliceWords >= 40) {
       setLoadingQuiz(true);
       setPhase('quiz');
       try {
@@ -321,6 +352,15 @@ export default function ReaderScreen() {
       </SafeAreaView>
     );
   }
+
+  if(!book.content)return <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
+    <View style={[styles.emptyCenter,{gap:16,padding:24}]}>
+      <Text style={u.h2}>{book.title}</Text>
+      <Text style={u.body}>{!unavailable?'Abriendo lectura…':online?'No se pudo abrir esta lectura. Comprueba tu conexión.':'Este libro no está descargado. Cuando tengas internet, descárgalo en Biblioteca.'}</Text>
+      {unavailable&&online&&<Button label="Intentar de nuevo" run={()=>reload(n=>n+1)}/>}
+      <Link icon="arrow-back" label="Biblioteca" run={()=>router.replace('/(tabs)/libros')}/>
+    </View>
+  </SafeAreaView>;
 
   if(studio && book.content && words.length>0){
     const savePosition=(complete=false)=>{

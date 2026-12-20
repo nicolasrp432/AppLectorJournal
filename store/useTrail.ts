@@ -1,3 +1,4 @@
+import { disconnected } from '../lib/offline';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
@@ -120,6 +121,7 @@ export const useTrail = create<State>((set,get) => {
         set({syncStatus:'paused'});
         return;
       }
+      if(disconnected()){set({syncStatus:'pending'});return;}
       const current = request = new AbortController();
       const timeout = setTimeout(()=>current.abort(),30000);
       set({syncStatus:'busy'});

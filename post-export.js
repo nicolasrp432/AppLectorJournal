@@ -66,6 +66,7 @@ if (fs.existsSync(src)) {
     throw Error('Missing LectorApp manifest');
   fs.writeFileSync(src, html);
   require('./scripts/public-supabase.cjs').verifyBundle(dist, process.env);
+  require('./scripts/offline.cjs')(dist, hashed);
   fs.copyFileSync(src, dst);
   console.log('✅ Copied index.html → 404.html (SPA fallback)');
 } else {

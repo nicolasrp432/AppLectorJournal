@@ -1,5 +1,6 @@
 import { InteractionManager } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { disconnected, localReader } from './offline';
 import { supabase } from './supabase';
 
 /**
@@ -29,7 +30,7 @@ export function runInBackground(fn: () => void | Promise<void>): void {
   InteractionManager.runAfterInteractions(() => {
     Promise.resolve()
       .then(fn)
-      .catch(err => console.warn('[taskQueue] tarea en segundo plano falló:', err));
+      .catch((err) => console.warn('[taskQueue] tarea en segundo plano falló:', err));
   });
 }
 
@@ -70,7 +71,7 @@ export function dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
 // ─────────────────────────────────────────────────────────────
 
 const QUEUE_KEY = 'lectorapp-mutation-queue';
-const MAX_ATTEMPTS = 5;
+const PREFIX = QUEUE_KEY + ':';
 
 export type MutationType = 'insert' | 'update' | 'upsert' | 'delete';
 
@@ -87,55 +88,62 @@ export interface Mutation {
   enqueuedAt: number;
 }
 
-let memQueue: Mutation[] | null = null;
 let flushing: Promise<void> | null = null;
-
-async function loadQueue(): Promise<Mutation[]> {
-  if (memQueue) return memQueue;
-  try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    memQueue = raw ? (JSON.parse(raw) as Mutation[]) : [];
-  } catch {
-    memQueue = [];
-  }
-  return memQueue;
+let revision = 0;
+function ownerOf(m: Mutation): string | undefined {
+  return m.table === 'profiles' ? m.match?.id : (m.match?.user_id ?? m.payload?.user_id);
 }
 
-async function saveQueue(q: Mutation[]): Promise<void> {
-  memQueue = q;
-  try {
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(q));
-  } catch {
-    /* noop */
+// Independent keys keep a flush from dropping changes written by a second
+// tab or an exercise that finished during a request. Preserve old event ids.
+async function loadQueue(owner?: string): Promise<Mutation[]> {
+  const legacy = await AsyncStorage.getItem(QUEUE_KEY);
+  if (legacy) {
+    const books =
+      JSON.parse((await AsyncStorage.getItem('lectorapp-library')) ?? '{}').state?.items ?? [];
+    for (const m of JSON.parse(legacy) as Mutation[]) {
+      if (!ownerOf(m) && m.table === 'library_items' && m.match) {
+        const uid = books.find((b: { id: string }) => b.id === m.match?.id)?.user_id;
+        if (uid) m.match.user_id = uid;
+      }
+      await AsyncStorage.setItem(PREFIX + m.id, JSON.stringify(m));
+    }
+    await AsyncStorage.removeItem(QUEUE_KEY);
   }
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX));
+  if (!keys.length) return [];
+  const values = await AsyncStorage.multiGet(keys);
+  return values
+    .flatMap(([, raw]) => (raw ? [JSON.parse(raw) as Mutation] : []))
+    .filter((m) => !owner || ownerOf(m) === owner)
+    .sort((a, b) => a.enqueuedAt - b.enqueuedAt);
 }
 
-/**
- * Encola una escritura a Supabase. El cambio local (optimista) lo hace el store;
- * esto sólo garantiza que la mutación remota se intente y se reintente hasta
- * confirmarse, incluso si la app se cierra o no hay red.
- *
- * Devuelve de inmediato y dispara el flush en segundo plano.
- */
+export async function mutationOwner() {
+  const local = localReader();
+  if (local || disconnected()) return local;
+  return (await supabase.auth.getSession()).data.session?.user.id;
+}
+
 export async function enqueueMutation(
   m: Omit<Mutation, 'id' | 'attempts' | 'enqueuedAt'>,
 ): Promise<void> {
-  const q = await loadQueue();
-  q.push({
-    ...m,
-    id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    attempts: 0,
-    enqueuedAt: Date.now(),
-  });
-  await saveQueue(q);
-  runInBackground(flushMutations);
+  const id = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+  await AsyncStorage.setItem(
+    PREFIX + id,
+    JSON.stringify({ ...m, id, attempts: 0, enqueuedAt: Date.now() }),
+  );
+  revision++;
+  if (!disconnected()) runInBackground(flushMutations);
 }
 
 async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean }> {
   try {
     if (m.table === 'profiles' && m.type === 'update' && m.xpDelta !== undefined) {
       const { error } = await supabase.rpc('credit_reader_activity', {
-        p_reader: m.match?.id, p_event: m.id, p_delta: m.xpDelta,
+        p_reader: m.match?.id,
+        p_event: m.id,
+        p_delta: m.xpDelta,
       });
       return { ok: !error, retry: !!error };
     }
@@ -146,7 +154,10 @@ async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean
         query = table.insert(m.payload ?? {});
         break;
       case 'upsert':
-        query = table.upsert(m.payload ?? {}, m.onConflict ? { onConflict: m.onConflict } : undefined);
+        query = table.upsert(
+          m.payload ?? {},
+          m.onConflict ? { onConflict: m.onConflict } : undefined,
+        );
         break;
       case 'update':
         query = table.update(m.payload ?? {});
@@ -159,6 +170,16 @@ async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean
       for (const [col, val] of Object.entries(m.match)) {
         query = query.eq(col, val);
       }
+    }
+    const at = m.payload?.last_read_at;
+    if (
+      m.table === 'library_items' &&
+      m.type === 'update' &&
+      typeof at === 'string' &&
+      Number.isFinite(Date.parse(at)) &&
+      Object.keys(m.payload ?? {}).every((k) => k === 'progress' || k === 'last_read_at')
+    ) {
+      query = query.or('last_read_at.is.null,last_read_at.lte.' + new Date(at).toISOString());
     }
     const { error } = await query;
     if (error) {
@@ -174,6 +195,8 @@ async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean
       }
       // Errores de validación/permiso (4xx lógicos) no se resuelven reintentando.
       const status = (error as any).code;
+      if (status === '23505' && m.table === 'sessions' && m.type === 'insert')
+        return { ok: true, retry: false };
       const permanent = typeof status === 'string' && /^(22|23|42)/.test(status);
       return { ok: false, retry: !permanent };
     }
@@ -184,35 +207,33 @@ async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean
   }
 }
 
-/**
- * Procesa la cola pendiente. Idempotente y seguro de llamar varias veces:
- * un sólo flush corre a la vez. Las mutaciones que agotan reintentos se
- * descartan (y se loguean) para no bloquear la cola indefinidamente.
- */
+// Never expire pending progress on transient failures. The authenticated user,
+// not the cached offline identity, is the only one allowed to send writes.
 export function flushMutations(): Promise<void> {
   if (flushing) return flushing;
+  if (disconnected()) return Promise.resolve();
+  const started = revision;
   flushing = (async () => {
-    const q = await loadQueue();
-    const remaining: Mutation[] = [];
-    for (const m of q) {
+    const owner = (await supabase.auth.getSession()).data.session?.user.id;
+    if (!owner) return;
+    for (const m of await loadQueue(owner)) {
+      if (disconnected() || (await supabase.auth.getSession()).data.session?.user.id !== owner)
+        break;
       const { ok, retry } = await applyMutation(m);
-      if (ok) continue;
-      if (retry && m.attempts + 1 < MAX_ATTEMPTS) {
-        remaining.push({ ...m, attempts: m.attempts + 1 });
-      } else {
-        console.warn(`[taskQueue] mutación descartada tras ${m.attempts + 1} intentos:`, m.table, m.type);
-      }
+      if (!ok && retry) break;
+      if (!ok) console.warn('[taskQueue] Cambio rechazado por el servidor:', m.table, m.type);
+      await AsyncStorage.removeItem(PREFIX + m.id);
     }
-    await saveQueue(remaining);
-  })().finally(() => { flushing = null; });
+  })().finally(() => {
+    flushing = null;
+    if (started !== revision && !disconnected()) runInBackground(flushMutations);
+  });
   return flushing;
 }
 
-/** Nº de mutaciones pendientes (para indicadores de "sincronizando…"). */
-export async function pendingMutationCount(): Promise<number> {
-  return (await loadQueue()).length;
+export async function pendingMutationCount(owner?: string) {
+  return (await loadQueue(owner)).length;
 }
-
-export async function pendingMutationTables(): Promise<Set<string>> {
-  return new Set((await loadQueue()).map(m => m.table));
+export async function pendingMutationTables(owner?: string) {
+  return new Set((await loadQueue(owner)).map((m) => m.table));
 }

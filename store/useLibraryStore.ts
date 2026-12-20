@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { bookKey, clearCopies, readCopy, writeCopy, webBooks } from '../lib/bookCopies';
+import { disconnected } from '../lib/offline';
 import { supabase } from '../lib/supabase';
 import { enqueueMutation } from '../lib/taskQueue';
 import type { LibraryItem } from '../types/db';
@@ -57,7 +59,10 @@ export const useLibraryStore = create<LibraryState>()(
       items: DEFAULT_LIBRARY,
       hasMore: true,
       isLoadingMore: false,
-      reset: () => set({ items: DEFAULT_LIBRARY, hasMore: true, isLoadingMore: false }),
+      reset: () => {
+        set({ items: DEFAULT_LIBRARY, hasMore: true, isLoadingMore: false });
+        void clearCopies();
+      },
 
       list: () => get().items,
 
@@ -70,32 +75,28 @@ export const useLibraryStore = create<LibraryState>()(
         const {error}=await supabase.from('library_items').insert(row).select('id').single();
         if(error || (await supabase.auth.getSession()).data.session?.user.id!==user.id) throw Error('No se pudo guardar el texto.');
         set(s=>({items:[row,...s.items.filter(x=>x.id!==row.id)]}));
+        if(row.content) await writeCopy(bookKey(row.user_id,row.id),row.content);
         return row;
       },
 
       update: async (id: string, patch: Partial<LibraryItem>) => {
+        const owner=get().get(id)?.user_id;
+        if(!owner)return;
         set(s => ({ items: s.items.map(b => b.id === id ? { ...b, ...patch } : b) }));
-        const { data: session } = await supabase.auth.getSession();
-        if (session.session) {
-          await enqueueMutation({
-            table: 'library_items',
-            type: 'update',
-            payload: patch,
-            match: { id },
-          });
-        }
+        if (patch.content !== undefined) void writeCopy(bookKey(owner,id),patch.content);
+        if(owner!=='local') await enqueueMutation({
+          table:'library_items',type:'update',payload:patch,match:{id,user_id:owner},
+        });
       },
 
       remove: async (id: string) => {
+        const owner=get().get(id)?.user_id;
+        if(!owner)return;
         set(s => ({ items: s.items.filter(b => b.id !== id) }));
-        const { data: session } = await supabase.auth.getSession();
-        if (session.session) {
-          await enqueueMutation({
-            table: 'library_items',
-            type: 'delete',
-            match: { id },
-          });
-        }
+        void writeCopy(bookKey(owner,id),null);
+        if(owner!=='local') await enqueueMutation({
+          table:'library_items',type:'delete',match:{id,user_id:owner},
+        });
       },
 
       fetchAll: async (userId, active = () => true) => {
@@ -117,6 +118,15 @@ export const useLibraryStore = create<LibraryState>()(
         if (!data || !active() || get().items !== before) return false;
         if (data.some(row => row.user_id !== userId)) return false;
         const prev = new Map(previous.map(b => [b.id, b]));
+        const current = new Map(data.map(row=>[row.id,row]));
+        for(const book of previous){
+          const remote=current.get(book.id);
+          // A moved page can still exist outside the fetched range.
+          if((!remote && data.length<limit) || (remote && remote.words!==book.words)){
+            prev.delete(book.id);
+            void writeCopy(bookKey(userId,book.id),null);
+          }
+        }
         set({
           items: data.map(row => ({
             ...row,
@@ -164,19 +174,35 @@ export const useLibraryStore = create<LibraryState>()(
 
       ensureContent: async (id: string) => {
         const item = get().items.find(b => b.id === id);
-        if (item && item.content != null) return item.content;
-        const { data } = await supabase
-          .from('library_items')
-          .select('content')
-          .eq('id', id)
-          .maybeSingle();
-        const content = (data as { content: string | null } | null)?.content ?? null;
-        if (content != null) {
-          set(s => ({ items: s.items.map(b => b.id === id ? { ...b, content } : b) }));
+        if(!item) return null;
+        const key=bookKey(item.user_id,id);
+        const current=()=>get().get(id)?.user_id===item.user_id;
+        const cached=await readCopy(key);
+        let content=item.content ?? cached;
+        if(!content && !disconnected() && current()) {
+          const {data}=await supabase.from('library_items').select('content')
+            .eq('user_id',item.user_id).eq('id',id).maybeSingle();
+          content=data?.content ?? null;
         }
-        return content;
+        if(!content || !current())return null;
+        const existing=get().get(id)?.content;
+        if(existing && existing!==content)return existing;
+        if(!existing)set(s=>({items:s.items.map(b=>b.id===id?{...b,content}:b)}));
+        if(cached!==content) await writeCopy(key,content);
+        return current()?content:null;
       },
     }),
-    { name: 'lectorapp-library', storage: createJSONStorage(() => AsyncStorage) },
+    { name: 'lectorapp-library', storage: createJSONStorage(() => AsyncStorage),
+      partialize: ({items,hasMore})=>({
+        items:webBooks?items.map(item=>({...item,content:null})):items,hasMore,
+      }),
+      // Move previously cached texts before the first metadata-only write.
+      merge: (raw,current)=>{
+        const stored=raw as Partial<LibraryState>|undefined;
+        if(webBooks) for(const b of stored?.items??[]) if(b.content)
+          void writeCopy(bookKey(b.user_id,b.id), b.content);
+        return {...current,...stored,isLoadingMore:false};
+      },
+    },
   ),
 );

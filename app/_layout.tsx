@@ -1,4 +1,5 @@
 import '../lib/install';
+import { disconnected, localReader } from '../lib/offline';
 import { afterLogin, accountLogin } from '../lib/lectorlab';
 import React, { useEffect, useRef } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -75,11 +76,12 @@ export default function RootLayout() {
     // Diferimos el trabajo de red para no competir con el primer render ni con la
     // animación de navegación. La UI ya está hidratada desde AsyncStorage.
     runInBackground(async () => {
-      if (useTrail.getState().owner !== userId) return;
+      if (useTrail.getState().owner !== userId || disconnected()) return;
       // Perfil, preferencias, biblioteca y tienda no comparten el TTL del
       // historial clásico. Se revalidan también en una sesión restaurada.
+      await refreshAccount(userId);
+      if (useTrail.getState().owner !== userId) return;
       await Promise.all([
-        refreshAccount(userId),
         swr(`progress:${userId}`,   TTL.USER_DATA, () => fetchAll(userId),        { force }),
         swr(`nodes:${userId}`,      TTL.SLOW,      () => fetchCompleted(userId),  { force }),
         swr(`achievements:${userId}`, TTL.SLOW,    () => fetchUnlocked(userId),   { force }),
@@ -114,16 +116,22 @@ export default function RootLayout() {
       startReaderSync(id);
       return opening;
     };
-    supabase.auth.getSession().then(({ data }) => {
+    const restore = () => localReader() ?? 'guest';
+    if(disconnected()) void open(restore());
+    supabase.auth.getSession().then(({ data, error }) => {
       if (!live || receivedAuthEvent) return;
-      void open(data.session?.user.id ?? 'guest');
+      void open(data.session?.user.id ?? (error || disconnected() ? restore() : 'guest'));
       if (data.session) syncUser(data.session.user.id);
-    }).catch(() => { if (live && !receivedAuthEvent) void open('guest'); });
+    }).catch(() => { if (live && !receivedAuthEvent) void open(restore()); });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!live) return;
       receivedAuthEvent = true;
       const previous = useTrail.getState().owner;
+      if(!session && event==='INITIAL_SESSION' && localReader()){
+        void open(restore());
+        return;
+      }
       void open(session?.user.id ?? 'guest');
       if (event === 'PASSWORD_RECOVERY') {
         router.replace('/(auth)/reset-password');
@@ -147,7 +155,21 @@ export default function RootLayout() {
       }
     });
 
-    return () => { live = false; subscription.unsubscribe(); };
+    const reconnect = async () => {
+      try {
+        const {data:{session}}=await supabase.auth.getSession();
+        if(live && session && session.user.id===useTrail.getState().owner)
+          syncUser(session.user.id,{force:true});
+      } catch {
+        // Account and learning channels keep their local queue until auth recovers.
+      }
+    };
+    if(Platform.OS==='web')window.addEventListener('online',reconnect);
+    return () => {
+      live = false;
+      subscription.unsubscribe();
+      if(Platform.OS==='web')window.removeEventListener('online',reconnect);
+    };
   }, [fontsLoaded, syncUser]);
 
   // On web, @expo-google-fonts uses CSS @font-face which may never resolve

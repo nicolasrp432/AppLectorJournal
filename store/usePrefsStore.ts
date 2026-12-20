@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
-import { enqueueMutation } from '../lib/taskQueue';
+import { enqueueMutation, mutationOwner } from '../lib/taskQueue';
 import type { UserPrefs } from '../types/db';
 
 const DEFAULT_PREFS: UserPrefs = {
@@ -38,12 +38,12 @@ export const usePrefsStore = create<PrefsState>()(
       update: async (patch: Partial<UserPrefs>) => {
         const updated = { ...get().prefs, ...patch, updated_at: new Date().toISOString() };
         set({ prefs: updated });
-        const { data: session } = await supabase.auth.getSession();
-        if (session.session && updated.user_id === session.session.user.id) {
+        const owner = await mutationOwner();
+        if (owner && updated.user_id === owner) {
           await enqueueMutation({
             table: 'user_prefs',
             type: 'upsert',
-            payload: { ...updated, user_id: session.session.user.id },
+            payload: { ...updated, user_id: owner },
           });
         }
       },

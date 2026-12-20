@@ -1,3 +1,4 @@
+import { OfflineStatus } from '../../components/quests/OfflineStatus';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, ActivityIndicator, Image, Modal, KeyboardAvoidingView, Platform, Dimensions, Animated, PanResponder, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,8 @@ import { searchCoverByTitle, uploadCover } from '../../lib/covers';
 import { COLORS } from '../../constants/colors';
 import { Dictation } from '../../components/ui/Dictation';
 import { AcademyLink } from '../../components/quests/AcademyLink';
+import { bookKey, useCopies, webBooks } from '../../lib/bookCopies';
+import { useDevice } from '../../lib/offline';
 import { GuestLibrary } from '../../components/quests/GuestLibrary';
 import { useTrail } from '../../store/useTrail';
 import { useAppearance } from '../../components/quests/useAppearance';
@@ -51,6 +54,7 @@ function AccountLibrary() {
   const fetchMore     = useLibraryStore(s => s.fetchMore);
   const userId        = useProfileStore(s => s.profile?.id);
   const owner=useTrail(s=>s.owner);
+  const connected=useDevice(s=>s.online);
   const books = list().filter(book=>book.user_id===owner);
   const {accent,paper}=useAppearance();
   const [query,setQuery]=useState('');
@@ -160,6 +164,7 @@ function AccountLibrary() {
               <Text style={styles.addBtnText}>+ Añadir</Text>
             </Pressable>
           </View>
+          {connected&&<OfflineStatus/>}
           <AcademyLink />
           {(wide||(books.length===0&&tab==='mybooks'&&!query.trim()))&&(
             <View style={{gap:14}}>
@@ -293,6 +298,20 @@ function BookCard({
   badge?: string;
   onMenu?: () => void;
 }) {
+  const key=bookKey(book.user_id??'', book.id??'');
+  const saved=useCopies(s=>s.saved.has(key));
+  const online=useDevice(s=>s.online);
+  const [downloading,download]=useState(false);
+  const [error,warn]=useState(false);
+  async function save(){
+    if(!book.id || downloading)return;
+    warn(false);
+    download(true);
+    try {
+      await useLibraryStore.getState().ensureContent(book.id);
+      warn(!useCopies.getState().saved.has(key));
+    } catch { warn(true); } finally { download(false); }
+  }
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={loading} style={styles.bookCard}>
       <Cover book={book} loading={loading} />
@@ -307,6 +326,17 @@ function BookCard({
         </View>
         {book.author && <Text style={styles.bookAuthor}>{book.author}</Text>}
         {book.words ? <Text style={styles.bookMeta}>{book.words.toLocaleString('es-ES')} palabras</Text> : null}
+        {book.user_id && webBooks && <View>
+          <Pressable accessibilityRole="button" disabled={saved||downloading||!online}
+            style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:44}}
+            onPress={e=>{e.stopPropagation();void save();}}>
+            <Ionicons name={saved?'checkmark-circle':'download-outline'} size={17} color="#17634E"/>
+            <Text accessibilityLiveRegion="polite" style={[styles.bookMeta,{color:'#17634E',flex:1}]}>
+              {saved?'Disponible sin conexión':downloading?'Descargando…':online?'Descargar para leer sin conexión':'Sin descargar'}
+            </Text>
+          </Pressable>
+          {error&&!saved&&<Text style={styles.bookMeta}>No se guardó. Comprueba la red y el espacio disponible.</Text>}
+        </View>}
         {book.progress !== undefined && book.progress > 0 && (
           <View style={{ marginTop: 8 }}>
             <ProgressBar value={book.progress} color={book.cover_color} height={6} />

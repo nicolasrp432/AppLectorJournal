@@ -5,6 +5,7 @@ import { accountPlan, plansPilot, type Plan } from '../../lib/learningPlan';
 import { readAccount } from '../../lib/lectorlab';
 import { useTrail } from '../../store/useTrail';
 import { supabase } from '../../lib/supabase';
+import { disconnected } from '../../lib/offline';
 import { Link, u } from './ui';
 import { useAppearance } from './useAppearance';
 
@@ -50,6 +51,7 @@ export function LearningPlan({ children }: React.PropsWithChildren) {
         setSnapshot({ id, plan: 'offline', end: Infinity });
         timer = setTimeout(refresh, 60_000);
       };
+      if(disconnected()) return offline();
       deadline = setTimeout(offline, 8000);
       try {
         const { data, error } = await supabase.rpc('lectorlab_account').single();
@@ -74,12 +76,14 @@ export function LearningPlan({ children }: React.PropsWithChildren) {
       }
     }
     void refresh();
+    if(typeof window!=='undefined') window.addEventListener?.('online',refresh);
     const listener = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refresh();
       else stop();
     });
     return () => {
       stop();
+      if(typeof window!=='undefined')window.removeEventListener?.('online',refresh);
       listener.remove();
     };
   }, [owner, billing, remote]);

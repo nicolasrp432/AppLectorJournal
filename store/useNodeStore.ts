@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
-import { enqueueMutation } from '../lib/taskQueue';
+import { enqueueMutation, mutationOwner } from '../lib/taskQueue';
 
 interface NodeState {
   completed: string[];
@@ -28,13 +28,13 @@ export const useNodeStore = create<NodeState>()(
         const updated = [...current, nodeId];
         set({ completed: updated, newlyCompletedNodeId: nodeId });
 
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
+        const owner = await mutationOwner();
+        if (owner) {
           await enqueueMutation({
             table: 'node_completions',
             type: 'upsert',
             payload: {
-              user_id: data.session.user.id,
+              user_id: owner,
               node_id: nodeId,
               completed_at: new Date().toISOString(),
             },

@@ -1,3 +1,4 @@
+import { OfflineStatus } from '../components/quests/OfflineStatus';
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -150,6 +151,7 @@ export default function InstallPage() {
                 </Text>
               </View>
             </View>
+            <OfflineStatus/>
             {done ? (
               <View accessibilityLiveRegion="polite" style={u.card}>
                 <Text style={u.body}>

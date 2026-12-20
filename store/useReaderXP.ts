@@ -1,3 +1,4 @@
+import { disconnected } from '../lib/offline';
 import { useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { flushMutations, pendingMutationTables } from '../lib/taskQueue';
@@ -13,9 +14,10 @@ export async function settleXP(owner: string) {
     owner === useProfileStore.getState().profile?.id &&
     owner !== 'guest' &&
     owner !== 'local';
+  if(disconnected())return false;
   if (!active()) return false;
   await flushMutations();
-  if ((await pendingMutationTables()).has('profiles') || !active()) return false;
+  if ((await pendingMutationTables(owner)).has('profiles') || !active()) return false;
   const before = useProfileStore.getState().profile!;
   const { data, error } = await supabase.rpc('sync_reader_xp', { p_reader: owner }).single();
   const result = data as Pick<typeof before, 'xp' | 'level' | 'route_xp'> | null;

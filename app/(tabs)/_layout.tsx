@@ -1,3 +1,4 @@
+import { OfflineStatus } from '../../components/quests/OfflineStatus';
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { useReduced } from '../../components/quests/ui';
@@ -11,6 +12,8 @@ export default function TabLayout() {
   const { accent, paper } = useAppearance();
   const reduced = useReduced();
   return (
+    <>
+    <OfflineStatus compact/>
     <Tabs
       initialRouteName="ruta"
       backBehavior="history"
@@ -37,5 +40,6 @@ export default function TabLayout() {
       <Tabs.Screen name="clasica" options={{ href: null }} />
       <Tabs.Screen name="historial" options={{ href: null }} />
     </Tabs>
+    </>
   );
 }
