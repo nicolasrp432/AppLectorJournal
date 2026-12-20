@@ -3,7 +3,15 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { migrateMemory, toLegacy, type Origin } from '../lib/cardScheduler';
-import { latestReviews, recordReview, removeReviews, type ReviewEvent } from '../lib/cardHistory';
+import { sourceCoordinates } from '../lib/readingCards';
+import {
+  latestReviews,
+  recordReview,
+  removeReviews,
+  restoreWindow,
+  reviewWindow,
+  type ReviewEvent,
+} from '../lib/cardHistory';
 import { reviewXP } from '../lib/cardSession';
 import { disconnected } from '../lib/offline';
 import { enqueueMutation, flushMutations, pendingMutationTables } from '../lib/taskQueue';
@@ -346,12 +354,30 @@ export const useFlashcardStore = create<FlashcardState>()(
                 .limit(1000);
               if (data && !error) {
                 const prior = new Map(local.map((c) => [c.id, c]));
-                source = [
-                  ...data
-                    .filter((c) => c.deck_id === deckId)
-                    .map((c) => ({ ...c, origin: prior.get(c.id)?.origin })),
-                  ...local.filter((c) => localCard(c.id)),
-                ];
+                const title = get().decks.find((d) => d.id === deckId)?.name;
+                const remote: Flashcard[] = [];
+                if (!unchanged()) return;
+                for (const row of data) {
+                  if (row.deck_id !== deckId) continue;
+                  const { memo_history, memo_origin, ...fields } = row;
+                  const coordinates = sourceCoordinates(memo_origin);
+                  const origin = coordinates
+                    ? { ...coordinates, title }
+                    : prior.get(row.id)?.origin;
+                  if (memo_history) {
+                    await restoreWindow(
+                      owner,
+                      row.id,
+                      deckId,
+                      Date.parse(row.next_due),
+                      memo_history,
+                      unchanged,
+                    );
+                    if (!unchanged()) return;
+                  }
+                  remote.push({ ...fields, origin });
+                }
+                source = [...remote, ...local.filter((c) => localCard(c.id))];
               }
             }
           }
@@ -483,6 +509,7 @@ export const useFlashcardStore = create<FlashcardState>()(
               front,
               back,
               hint,
+              memo_origin: sourceCoordinates(origin),
             })
             .select()
             .single();
@@ -580,7 +607,11 @@ export const useFlashcardStore = create<FlashcardState>()(
             table: 'flashcards',
             type: 'update',
             cardOwner: owner,
-            payload: patch,
+            payload: {
+              ...patch,
+              memo_history: await reviewWindow(owner, event),
+              memo_origin: sourceCoordinates(card.origin),
+            },
             match: { id: cardId, deck_id: deckId, next_due: card.next_due },
           });
         }

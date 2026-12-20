@@ -32,3 +32,22 @@ export function distinctCards(candidates: Draft[], existing: { front: string }[]
     })
     .slice(0, limit);
 }
+
+// No quote, title or free-form answer in the synchronized source metadata.
+export function sourceCoordinates(value: unknown): Origin | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { bookId, startWord, endWord, textHash } = value as Origin;
+  if (
+    typeof bookId !== 'string' ||
+    !bookId.length ||
+    bookId.length > 128 ||
+    !Number.isSafeInteger(startWord) ||
+    startWord < 0 ||
+    !Number.isSafeInteger(endWord) ||
+    endWord <= startWord ||
+    endWord - startWord > 600
+  )
+    return;
+  if (textHash != null && (typeof textHash !== 'string' || !/^h_\d{1,10}$/.test(textHash))) return;
+  return { bookId, startWord, endWord, ...(textHash ? { textHash } : {}) };
+}

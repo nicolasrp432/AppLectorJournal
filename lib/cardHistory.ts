@@ -205,3 +205,62 @@ export async function removeReviews(owner: string, cardId: string): Promise<void
   const name = key(owner, cardId);
   await mutate(name, () => AsyncStorage.removeItem(name));
 }
+
+// Upload only the compact scheduling data and the optional check result. The
+// previous due date is the optimistic lock on the entire row, including this log.
+const windowSize = 128;
+export async function reviewWindow(owner: string, event: ReviewEvent) {
+  const rows = await serial(async () =>
+    entries(await AsyncStorage.getItem(key(owner, event.cardId))),
+  );
+  const end = rows.findIndex((row) => row[0] === event.id);
+  if (end < 0 || rows[end][2] !== event.at) throw Error('Review changed');
+  return rows.slice(Math.max(0, end - windowSize + 1), end + 1);
+}
+
+// A stale browser must not combine two answers to the same scheduled review.
+// The server's accepted branch wins after the offline queue has drained.
+export async function restoreWindow(
+  owner: string,
+  cardId: string,
+  deckId: string,
+  due: number,
+  value: unknown,
+  active: () => boolean,
+) {
+  if (!Array.isArray(value) || !value.length || value.length > windowSize) return;
+  const remote: Entry[] = value;
+  try {
+    const ids = new Set<string>();
+    for (const row of remote) {
+      const event = decode(cardId, row);
+      if (
+        event.deckId !== deckId ||
+        event.after.lastReview !== event.at ||
+        event.id !== [cardId, event.before.due, event.before.reps].join(':') ||
+        ids.has(event.id) ||
+        event.after.due < event.at ||
+        event.after.difficulty < 0 ||
+        event.after.difficulty > 10 ||
+        event.after.stability < 0 ||
+        event.after.reps < 0
+      )
+        return;
+      ids.add(event.id);
+    }
+    if (remote[remote.length - 1][6][8] !== due) return;
+  } catch {
+    return;
+  }
+  const name = key(owner, cardId);
+  await mutate(name, async () => {
+    if (!active()) return;
+    const local = entries(await AsyncStorage.getItem(name));
+    const start = local.findIndex((row) => row[0] === remote[0][0]);
+    // Keep older local history when it precedes the authoritative window.
+    const prefix = start > 0 && remote.length === windowSize ? local.slice(0, start) : [];
+    const combined = [...prefix, ...remote];
+    if (active() && JSON.stringify(local) !== JSON.stringify(combined))
+      await AsyncStorage.setItem(name, JSON.stringify(combined));
+  });
+}

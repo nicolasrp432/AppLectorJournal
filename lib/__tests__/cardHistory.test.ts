@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   latestReviews,
+  reviewWindow,
+  restoreWindow,
   reviewEvidence,
   readReviews,
   recordReview,
@@ -133,4 +135,20 @@ it('lee registros anteriores junto a retos nuevos sin incluir texto ni mezclar p
     'respuesta privada',
   );
   expect((await reviewEvidence('b', ['c'])).size).toBe(0);
+});
+
+it('reconcilia respuestas simultáneas con el historial aceptado, sin mezclar tarjetas o sesiones', async () => {
+  const e = review('c:0:0', 100);
+  await recordReview('a', e);
+  const remote = await reviewWindow('a', e);
+  const due = e.after.due;
+  await removeReviews('a', 'c');
+  await restoreWindow('a', 'c', 'd', due, remote, () => false);
+  await restoreWindow('a', 'c', 'd', due + 1, remote, () => true);
+  await restoreWindow('a', 'c', 'e', due, remote, () => true);
+  await restoreWindow('a', 'c', 'd', due, [['malformed']], () => true);
+  expect(await readReviews('a', 'c')).toEqual([]);
+  await recordReview('a', { ...e, grade: 2, at: 101, after: { ...e.after, lastReview: 101 } });
+  await restoreWindow('a', 'c', 'd', due, remote, () => true);
+  expect(await readReviews('a', 'c')).toEqual([e]);
 });

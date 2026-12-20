@@ -103,7 +103,7 @@ export function SourcePassage({ owner, origin }: { owner: string; origin: Origin
   );
 }
 
-function Retention({ history }: { history: History }) {
+function Retention({ history, owner }: { history: History; owner: string }) {
   const [open, toggle] = useState(false);
   const stats = longTerm(history, Date.now());
   if (!stats.attempts) return null;
@@ -116,7 +116,9 @@ function Retention({ history }: { history: History }) {
       />
       {open && (
         <>
-          <Text style={u.label}>Últimos 30 días · Este dispositivo</Text>
+          <Text style={u.label}>
+            Últimos 30 días · {owner === 'guest' ? 'Este dispositivo' : 'Este mazo'}
+          </Text>
           <Text style={u.note}>
             Repasos con al menos tres días desde la valoración anterior de la misma tarjeta.
           </Text>
@@ -152,7 +154,8 @@ export function MemoInsight({
   const { tint } = useAppearance();
   const reduced = useReduced();
   const focus = history && focusIdea(cards, history);
-  if (!focus?.card.origin) return history && !summary ? <Retention history={history} /> : null;
+  if (!focus?.card.origin)
+    return history && !summary ? <Retention history={history} owner={owner} /> : null;
   const { card, status, misses } = focus;
   const origin = focus.card.origin;
   const waiting =
@@ -203,7 +206,7 @@ export function MemoInsight({
       ) : (
         <SourcePassage key={card.id} owner={owner} origin={origin} />
       )}
-      {history && !summary && <Retention history={history} />}
+      {history && !summary && <Retention history={history} owner={owner} />}
     </Reveal>
   );
 }

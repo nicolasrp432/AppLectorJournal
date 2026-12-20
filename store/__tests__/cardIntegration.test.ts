@@ -165,3 +165,56 @@ it('conserva el título, la edición y la fecha de repaso de invitado sin subir 
   expect(await pendingMutationCount()).toBe(0);
   expect(supabase.from).not.toHaveBeenCalled();
 });
+
+it('restaura en un segundo dispositivo el calendario exacto, el reto y la posición sin enviar el fragmento', async () => {
+  const source = { bookId: 'book', startWord: 7, endWord: 55, textHash: 'h_123' };
+  const c = {
+    ...state().flashcards.d[0],
+    origin: { ...source, title: 'Nombre privado', excerpt: 'Texto privado' },
+  };
+  useFlashcardStore.setState({ flashcards: { d: [c] } });
+  const step = answerCard({ ...c, memory: c.memory! }, 'd', 3, false, at);
+  await state().updateFlashcardReview(owner, step);
+  const event = {
+    ...answerCard(
+      { ...c, memory: step.after },
+      'd',
+      2,
+      false,
+      Math.max(step.after.due, at + 4 * 86400000),
+    ),
+    check: 'missed' as const,
+  };
+  await state().updateFlashcardReview(owner, event);
+  (disconnected as jest.Mock).mockReturnValue(false);
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({
+    data: { session: { user: { id: owner } } },
+  });
+  const query = {
+    eq: jest.fn().mockReturnThis(),
+    update: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    order: jest.fn().mockReturnThis(),
+    limit: jest.fn(),
+  };
+  (supabase.from as jest.Mock).mockReturnValue(query);
+  await flushMutations();
+  const updates = query.update.mock.calls;
+  expect(updates).toHaveLength(2);
+  const payload = updates[1][0];
+  expect(payload.memo_history).toHaveLength(2);
+  expect(payload.memo_origin).toEqual(source);
+  expect(JSON.stringify(payload)).not.toMatch(/Texto privado|Nombre privado|pregunta|respuesta/);
+  // New device with only the deck. No local review records.
+  await AsyncStorage.clear();
+  useFlashcardStore.setState({ flashcards: { d: [] } });
+  query.limit.mockResolvedValue({ data: [{ ...row, ...payload }], error: null });
+  await state().fetchCards('d');
+  await state().fetchCards('d');
+  const restored = state().flashcards.d[0];
+  expect(restored.memory).toEqual(event.after);
+  expect(restored.origin).toMatchObject(source);
+  expect(restored).not.toHaveProperty('memo_history');
+  expect(await readReviews(owner, c.id)).toEqual([step, event]);
+  expect(await readReviews('otro', c.id)).toEqual([]);
+});

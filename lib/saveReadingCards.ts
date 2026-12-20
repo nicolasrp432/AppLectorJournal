@@ -6,7 +6,7 @@ import { useTrail } from '../store/useTrail';
 import type { Deck } from '../types/db';
 import type { Origin } from './cardScheduler';
 import { guestCardKey, personalCard, readCards } from './personalCards';
-import { distinctCards } from './readingCards';
+import { distinctCards, sourceCoordinates } from './readingCards';
 import { enqueueMutation } from './taskQueue';
 
 type Pair = { front: string; back: string };
@@ -74,7 +74,10 @@ export async function saveReadingCards(
     type: 'insert',
     table: 'flashcards',
     cardOwner: owner,
-    readingBatch: { deck: { ...deck }, cards },
+    readingBatch: {
+      deck: { ...deck },
+      cards: cards.map((c) => ({ ...c, memo_origin: sourceCoordinates(origin) })),
+    },
   });
   check();
   useFlashcardStore.setState((s) => {
