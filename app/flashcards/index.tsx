@@ -20,18 +20,20 @@ import { useFlashcardStore } from '../../store/useFlashcardStore';
 import {
   personalCard,
   pendingCards,
-  rateCard,
+  withMemory,
   readCards,
   type PersonalCard,
 } from '../../lib/personalCards';
-import FlashCard from '../../components/flashcards/FlashCard';
+import { ReviewSession } from '../../components/flashcards/ReviewSession';
+import { migrateMemory } from '../../lib/cardScheduler';
+import { recordReview, removeReviews, latestReviews } from '../../lib/cardHistory';
+import { nextReviewText } from '../../lib/cardSession';
 import { Guide } from '../../components/quests/Guide';
 import { useAppearance } from '../../components/quests/useAppearance';
 import {
   Button,
   Link,
   Reveal,
-  Meter,
   choiceProps,
   font,
   ink,
@@ -123,17 +125,24 @@ function Shell({
 
 function AccountDecks({ owner }: { owner: string }) {
   const { decks, flashcards, isLoading, fetchDecks, fetchCards } = useFlashcardStore();
+  const [unavailable, fail] = useState(false);
   const { accent } = useAppearance();
   const tick = useNow();
   useEffect(() => {
     let live = true;
-    void fetchDecks().then(() => {
-      if (live && useTrail.getState().owner === owner)
-        useFlashcardStore
-          .getState()
-          .decks.filter((d) => d.user_id === owner)
-          .forEach((d) => void fetchCards(d.id));
-    });
+    void fetchDecks()
+      .then(async () => {
+        if (live && useTrail.getState().owner === owner)
+          await Promise.all(
+            useFlashcardStore
+              .getState()
+              .decks.filter((d) => d.user_id === owner)
+              .map((d) => fetchCards(d.id)),
+          );
+      })
+      .catch(() => {
+        if (live) fail(true);
+      });
     return () => {
       live = false;
     };
@@ -142,9 +151,26 @@ function AccountDecks({ owner }: { owner: string }) {
   const due = (id: string) =>
     (flashcards[id] ?? []).filter((c) => Date.parse(c.next_due) <= Math.max(tick, Date.now()))
       .length;
-  const first = list.find((d) => due(d.id) > 0);
+  const oldest = (id: string) =>
+    Math.min(...(flashcards[id] ?? []).map((c) => Date.parse(c.next_due)));
+  const first = list
+    .filter((d) => due(d.id) > 0)
+    .sort(
+      (a, b) =>
+        Number(a.id.startsWith('deck-starter-')) - Number(b.id.startsWith('deck-starter-')) ||
+        oldest(a.id) - oldest(b.id),
+    )[0];
+  const next = Math.min(...list.map((d) => oldest(d.id)));
   return (
     <Shell title="Mis tarjetas">
+      {unavailable && (
+        <Text accessibilityRole="alert" style={u.note}>
+          No se pudieron actualizar los mazos. Vuelve a abrir la biblioteca.
+        </Text>
+      )}
+      {!first && Number.isFinite(next) && !isLoading && (
+        <Text style={u.body}>Estás al día. Próximo repaso · {nextReviewText(next, tick)}</Text>
+      )}
       {first && (
         <Button
           label={'Repasar · ' + first.name}
@@ -186,8 +212,7 @@ function LocalCards() {
   const [all, filter] = useState(false);
   const [error, warn] = useState('');
   const [queue, start] = useState<string[]>();
-  const [index, move] = useState(0);
-  const [answer, show] = useState(false);
+  const [free, practice] = useState(false);
   const [editing, edit] = useState(false);
   const [front, ask] = useState('');
   const [reverse, reply] = useState('');
@@ -200,8 +225,13 @@ function LocalCards() {
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(key)
-      .then((raw) => {
-        if (live) load(readCards(raw));
+      .then(async (raw) => {
+        const saved = readCards(raw);
+        const logs = await latestReviews(
+          'guest',
+          saved.map((c) => c.id),
+        );
+        if (live) load(saved.map((c) => (logs[c.id] ? withMemory(c, logs[c.id].after) : c)));
       })
       .catch(() => {
         if (live) warn('No se pudieron abrir las tarjetas guardadas.');
@@ -233,9 +263,8 @@ function LocalCards() {
       </Shell>
     );
   const pending = pendingCards(cards, Math.max(Date.now(), tick));
-  const begin = (items: PersonalCard[]) => {
-    move(0);
-    show(false);
+  const begin = (items: PersonalCard[], isFree = false) => {
+    practice(isFree);
     start(items.map((c) => c.id));
   };
   const exit = () => {
@@ -296,88 +325,25 @@ function LocalCards() {
       </Shell>
     );
   if (queue) {
-    const card = cards.find((c) => c.id === queue[index]);
-    if (!card)
-      return (
-        <Shell title="Repaso terminado" go={exit}>
-          <Text style={u.body}>
-            {index === 1 ? 'Has revisado una tarjeta.' : 'Has revisado ' + index + ' tarjetas.'}{' '}
-            Puedes consultar la próxima fecha en «Todas».
-          </Text>
-          <Button label="Volver a mis tarjetas" run={exit} />
-        </Shell>
-      );
+    const items = cards
+      .filter((c) => queue.includes(c.id))
+      .map((c) => ({ ...c, memory: c.memory ?? migrateMemory(c, Date.now()) }));
     return (
-      <Shell title="Repaso" go={exit}>
-        <View style={u.row}>
-          <Meter value={index / queue.length} />
-          <Text style={u.note}>
-            {index + 1} de {queue.length}
-          </Text>
-        </View>
-        <FlashCard
-          key={card.id}
-          front={card.front}
-          back={card.back}
-          isFlipped={answer}
-          disabled={busy}
-          onFlip={() => show(!answer)}
-        />
-        {alert}
-        {!answer ? (
-          <Button label="Ver respuesta" run={() => show(true)} />
-        ) : (
-          <>
-            <Text style={[u.body, { fontFamily: font.bodyBold }]}>¿Cuánto recordaste?</Text>
-            <View style={[u.row, { flexWrap: 'wrap' }]}>
-              {(
-                [
-                  ['Nada', 1],
-                  ['Con esfuerzo', 3],
-                  ['Con facilidad', 5],
-                ] as const
-              ).map(([label, score]) => (
-                <Pressable
-                  key={score}
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={() =>
-                    save(
-                      cards.map((c) => (c.id === card.id ? rateCard(c, score) : c)),
-                      () => {
-                        move(index + 1);
-                        show(false);
-                      },
-                    )
-                  }
-                  style={({ pressed }) => ({
-                    flex: 1,
-                    minWidth: 90,
-                    padding: 12,
-                    borderRadius: 15,
-                    minHeight: 60,
-                    justifyContent: 'center',
-                    backgroundColor: pressed ? tint : accent,
-                  })}
-                >
-                  {({ pressed }) => (
-                    <Text
-                      style={{
-                        textAlign: 'center',
-                        fontFamily: font.bodyBold,
-                        fontSize: 14,
-                        color: pressed ? ink : 'white',
-                      }}
-                    >
-                      {label}
-                    </Text>
-                  )}
-                </Pressable>
-              ))}
-            </View>
-          </>
-        )}
-      </Shell>
+      <ReviewSession
+        deckId="guest"
+        title={free ? 'Práctica libre' : 'Repaso de hoy'}
+        items={items}
+        free={free}
+        exit={exit}
+        save={async (event) => {
+          await recordReview('guest', event);
+          const updated = cards.map((c) =>
+            c.id === event.cardId ? withMemory(c, event.after) : c,
+          );
+          await AsyncStorage.setItem(key, JSON.stringify(updated));
+          load(updated);
+        }}
+      />
     );
   }
   return (
@@ -408,7 +374,10 @@ function LocalCards() {
           </View>
           {!all && !pending.length && (
             <Text style={u.body}>
-              Estás al día. En «Todas» puedes consultar las próximas fechas.
+              Estás al día.{' '}
+              {cards.length
+                ? 'Próximo repaso · ' + nextReviewText(Math.min(...cards.map((c) => c.due)), tick)
+                : 'Crea una tarjeta cuando quieras.'}
             </Text>
           )}
           {!cards.length && all && (
@@ -422,7 +391,7 @@ function LocalCards() {
               <View style={u.row}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => begin([c])}
+                  onPress={() => begin([c], all)}
                   style={[u.row, { flex: 1 }]}
                 >
                   <Guide still size={43} name={i % 2 ? 'loci' : 'memo'} />
@@ -453,7 +422,10 @@ function LocalCards() {
                     run={() =>
                       save(
                         cards.filter((x) => x.id !== c.id),
-                        () => confirm(undefined),
+                        () => {
+                          confirm(undefined);
+                          void removeReviews('guest', c.id);
+                        },
                       )
                     }
                   />
@@ -477,6 +449,14 @@ function LocalCards() {
                 'Repasar ' + pending.length + (pending.length === 1 ? ' tarjeta' : ' tarjetas')
               }
               run={() => begin(pending)}
+            />
+          )}
+          {!!cards.length && (
+            <Button
+              label="Práctica libre"
+              secondary
+              icon="shuffle-outline"
+              run={() => begin(cards, true)}
             />
           )}
           <Button

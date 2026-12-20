@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
 import { useLibraryStore } from '../../store/useLibraryStore';
 import { useProfileStore } from '../../store/useProfileStore';
-import { useQuizCacheStore } from '../../store/useQuizCacheStore';
+import { passageAtBookmark,distinctCards } from '../../lib/readingCards';
 import { useFlashcardStore } from '../../store/useFlashcardStore';
 import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
 import { searchCoverByTitle, uploadCover } from '../../lib/covers';
@@ -118,31 +118,42 @@ function AccountLibrary() {
     }
   };
 
+  const generating=React.useRef(false);
   const handleAddToFlashcards = async (item: LibraryItem) => {
     setMenuItem(null);
-    flash('Preparando flashcards…');
+    if(generating.current || !owner || item.user_id!==owner)return;
+    const active=()=>useTrail.getState().owner===owner && useProfileStore.getState().profile?.id===owner;
+    if(!active() || !connected){flash('Conéctate para generar tarjetas con IA.');return;}
+    generating.current=true;
     try {
-      const content = await ensureBookContent(item);
-      const slice = quizSliceFromContent(content);
-      // Asegura que existan preguntas (reusa caché o genera una vez).
-      let questions = await ensureQuizForText(item.id, slice, 5);
-      if (!questions.length) {
-        // Reúne cualquier quiz previo cacheado para este libro.
-        const cached = useQuizCacheStore.getState().quizzes[item.id] || [];
-        questions = cached.flatMap(c => c.questions);
+      const passage=passageAtBookmark(item.id,await ensureBookContent(item),item.progress);
+      if(!passage){flash('Lee al menos 40 palabras y guarda tu posición primero.');return;}
+      if(!active())return;
+      flash('Preparando tarjetas hasta tu marcador…');
+      const fc=useFlashcardStore.getState;
+      await fc().fetchDecks();
+      if(!active())return;
+      const description='Lectura · '+item.id;
+      let deck=fc().decks.find(d=>d.user_id===owner&&d.is_ai_generated&&d.description===description);
+      if(deck)await fc().fetchCards(deck.id);
+      if(!active())return;
+      const prior=deck?fc().flashcards[deck.id]??[]:[];
+      if(prior.some(c=>c.origin?.bookId===item.id&&c.origin.endWord===passage.origin.endWord)){
+        flash('Ya hay tarjetas de este fragmento.');return;
       }
-      if (!questions.length) { flash('Aún no hay preguntas para convertir'); return; }
-
-      const fc = useFlashcardStore.getState();
-      const deck = await fc.createDeck(item.title, `Comprensión · ${item.title}`, item.cover_color, true);
-      if (!deck) { flash('No se pudo crear el mazo'); return; }
-      for (const q of questions) {
-        await fc.createFlashcard(deck.id, q.q, q.opts[q.correct] ?? '', 'Pregunta de comprensión generada con IA');
+      const questions=await ensureQuizForText(item.id,passage.text,5);
+      const drafts=distinctCards(questions.map(q=>({front:q.q,back:q.opts?.[q.correct]})),prior,5);
+      if(!drafts.length){flash('No hay preguntas nuevas para este fragmento.');return;}
+      if(!active())return;
+      if(!deck)deck=await fc().createDeck(item.title,description,item.cover_color,true)??undefined;
+      if(!deck)throw Error();
+      for(const card of drafts){
+        if(!active())return;
+        await fc().createFlashcard(deck.id,card.front,card.back,'',passage.origin);
       }
-      flash(`✓ ${questions.length} tarjetas añadidas a "${item.title}"`);
-    } catch {
-      flash('No se pudieron crear las flashcards');
-    }
+      flash(drafts.length===1?'Una tarjeta nueva en «Tarjetas».':drafts.length+' tarjetas nuevas en «Tarjetas».');
+    }catch{flash('No se pudo completar la generación. Revisa tu conexión.');}
+    finally{generating.current=false;}
   };
 
   const handleDelete = async (item: LibraryItem) => {
@@ -390,7 +401,7 @@ function BookActionSheet({
               <Item icon="sparkles-outline" label="Analizar con IA (generar preguntas)" onPress={onAnalyze} />
               <Item icon="help-circle-outline" label="Quiz de comprensión" onPress={onQuiz} />
               <Item icon="refresh-outline" label="Regenerar preguntas" onPress={onRegenerate} />
-              <Item icon="albums-outline" label="Añadir a flashcards" onPress={onFlashcards} />
+              <Item icon="albums-outline" label="Crear tarjetas con IA hasta mi marcador" onPress={onFlashcards} />
               <Item icon="trash-outline" label="Eliminar" onPress={() => setConfirmDelete(true)} danger />
             </>
           )}

@@ -13,6 +13,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import {useTrail} from '../../../store/useTrail';
+import {useProfileStore} from '../../../store/useProfileStore';
 import { useFlashcardStore } from '../../../store/useFlashcardStore';
 import { FONTS, FONT_SIZE } from '../../../constants/typography';
 import { COLORS, darken } from '../../../constants/colors';
@@ -25,10 +27,13 @@ export default function EditCard() {
   const decks = useFlashcardStore((s) => s.decks);
   const flashcards = useFlashcardStore((s) => s.flashcards);
   const createCard = useFlashcardStore((s) => s.createFlashcard);
+  const editCard=useFlashcardStore(s=>s.editFlashcard);
   const deleteCard = useFlashcardStore((s) => s.deleteFlashcard);
 
-  const deck = decks.find((d) => d.id === deckId);
-  const cards = flashcards[deckId] || [];
+  const owner=useTrail(s=>s.owner);
+  const reader=useProfileStore(s=>s.profile?.id);
+  const deck = owner && owner===reader && owner!=='local' ? decks.find(d=>d.id===deckId&&(d.user_id===owner||d.id.startsWith('deck-starter-'))) : undefined;
+  const cards = deck?flashcards[deckId] || []:[];
   const cardToEdit = cardId ? cards.find((c) => c.id === cardId) : null;
 
   const [front, setFront] = useState('');
@@ -65,10 +70,7 @@ export default function EditCard() {
     try {
       setIsSaving(true);
       if (cardToEdit) {
-        // Edit mode (Note: standard createFlashcard will update or we can delete and recreate if we want,
-        // but let's delete the old one and create a new one to be fully robust without changing too many interfaces)
-        await deleteCard(deck.id, cardToEdit.id);
-        await createCard(deck.id, front, back, hint);
+        await editCard(deck.id,cardToEdit.id,front,back,hint);
       } else {
         // Add mode
         await createCard(deck.id, front, back, hint);

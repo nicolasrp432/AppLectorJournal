@@ -1,4 +1,6 @@
 export const COLORS = {
+  // Small marks on dark surfaces. Never use as body text on paper.
+  readerLime: '#D7FF3F',
   // Exercise / mascot primaries
   focus:   '#22C55E',
   calm:    '#3B82F6',

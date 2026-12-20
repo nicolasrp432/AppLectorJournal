@@ -18,7 +18,8 @@ import { Dictation } from '../../components/ui/Dictation';
 import { useFlashcardStore } from '../../store/useFlashcardStore';
 import { FONTS, FONT_SIZE } from '../../constants/typography';
 import { COLORS } from '../../constants/colors';
-import { supabase, invokeEdgeFunction } from '../../lib/supabase';
+import { distinctCards } from '../../lib/readingCards';
+import { invokeEdgeFunction } from '../../lib/supabase';
 
 const { width } = Dimensions.get('window');
 
@@ -43,6 +44,7 @@ export default function CreateDeck() {
   // AI mode fields
   const [sourceText, setSourceText] = useState('');
   const [cardCount, setCardCount] = useState(5);
+  const [generationError,setError]=useState('');
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handleCreate = async () => {
@@ -52,6 +54,7 @@ export default function CreateDeck() {
     }
 
     try {
+      setError('');
       setIsGenerating(true);
 
       if (mode === 'manual') {
@@ -70,63 +73,18 @@ export default function CreateDeck() {
           return;
         }
 
-        // Create the deck first
-        const newDeck = await createDeck(
-          name,
-          description || 'Generado automáticamente por Inteligencia Artificial.',
-          selectedColor,
-          true
-        );
-
-        if (newDeck) {
-          try {
-            const { data, error } = await invokeEdgeFunction<{ flashcards: any[] }>('ai-flashcards', {
-              text: sourceText,
-            });
-
-            if (error || !data || !data.flashcards) {
-              throw new Error(error?.message || 'Error al generar tarjetas');
-            }
-
-            const cards = data.flashcards;
-            for (const card of cards) {
-              await createCard(newDeck.id, card.front, card.back, card.hint || '');
-            }
-
-            setIsGenerating(false);
-            router.replace(`/flashcards/${newDeck.id}` as any);
-          } catch (err: any) {
-            console.warn('Gemini extraction failed, using fallback:', err);
-            // Smart local parser: splits by key paragraphs or common punctuation to form logical question/answers
-            const sentences = sourceText
-              .replace(/([.?!])\s*(?=[A-Z])/g, "$1|")
-              .split("|")
-              .map((s) => s.trim())
-              .filter((s) => s.length > 20);
-
-            const cardsToCreate = Math.min(cardCount, Math.ceil(sentences.length / 2));
-            
-            if (cardsToCreate > 0) {
-              for (let i = 0; i < cardsToCreate; i++) {
-                const front = `¿Qué concepto se describe como: "${sentences[i * 2]?.substring(0, 80)}..."?`;
-                const back = sentences[i * 2 + 1] || sentences[i * 2] || 'Concepto clave extraído del material de lectura.';
-                const hint = 'Información del texto original';
-                await createCard(newDeck.id, front, back, hint);
-              }
-            } else {
-              // If it's short, just add default cards based on the name
-              await createCard(
-                newDeck.id,
-                `¿Cuál es el concepto principal de ${name}?`,
-                `Es la idea central y fundamental explicada en el texto base.`,
-                'Concepto general'
-              );
-            }
-
-            setIsGenerating(false);
-            router.replace(`/flashcards/${newDeck.id}` as any);
-          }
+        const {data,error}=await invokeEdgeFunction<{flashcards:{front:string;back:string;hint?:string}[]}>('ai-flashcards',{text:sourceText});
+        const cards=distinctCards(data?.flashcards??[],[],cardCount);
+        if(error||!cards.length){
+          setError('No se pudieron generar tarjetas. Conservamos tu texto para que vuelvas a intentarlo.');
+          setIsGenerating(false);
+          return;
         }
+        const deck=await createDeck(name,description||'Ideas de tu lectura',selectedColor,true);
+        if(!deck)throw Error();
+        for(const card of cards)await createCard(deck.id,card.front,card.back,typeof card.hint==='string'?card.hint:'');
+        setIsGenerating(false);
+        router.replace(('/flashcards/'+deck.id) as never);
       }
     } catch (error) {
       setIsGenerating(false);
@@ -148,6 +106,7 @@ export default function CreateDeck() {
         <View style={{ width: 40 }} />
       </View>
 
+      {!!generationError&&<Text accessibilityRole="alert" style={{padding:18,color:COLORS.ink}}>{generationError}</Text>}
       {isGenerating ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#8B5CF6" />
@@ -256,9 +215,9 @@ export default function CreateDeck() {
               />
               <Dictation value={sourceText} onChangeText={setSourceText} />
 
-              <Text style={styles.inputLabel}>Cantidad de tarjetas: {cardCount}</Text>
+              <Text style={styles.inputLabel}>Hasta {cardCount} tarjetas</Text>
               <View style={styles.sliderMock}>
-                {[5, 10, 15].map((num) => (
+                {[3, 5, 10].map((num) => (
                   <TouchableOpacity
                     key={num}
                     activeOpacity={0.8}

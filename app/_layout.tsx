@@ -23,6 +23,7 @@ import {
 } from '@expo-google-fonts/lexend';
 import { supabase } from '../lib/supabase';
 import {useLearningSync} from '../store/useLearningSync';
+import { useFlashcardStore } from '../store/useFlashcardStore';
 import { useReaderXP } from '../store/useReaderXP';
 import { startReaderSync } from '../store/useReaderSettings';
 import {useTrainingSync} from '../store/useTrainingSync';
@@ -112,6 +113,16 @@ export default function RootLayout() {
     let receivedAuthEvent = false;
     const open = (id: string) => {
       bindAccount(id);
+      const cards=useFlashcardStore;
+      if(id!=='guest' && id!=='local'){
+        if(cards.persist.hasHydrated())cards.getState().bindReader(id);
+        else {
+          const release=cards.persist.onFinishHydration(()=>{
+            release();
+            if(useTrail.getState().owner===id)cards.getState().bindReader(id);
+          });
+        }
+      }
       const opening = useTrail.getState().open(id);
       startReaderSync(id);
       return opening;

@@ -81,6 +81,8 @@ export interface Mutation {
   type: MutationType;
   payload?: Record<string, any>;
   xpDelta?: number;
+  // Flashcards inherit their owner through the deck (no user_id column).
+  cardOwner?: string;
   /** Filtro de igualdad para update/delete: { columna: valor }. */
   match?: Record<string, any>;
   onConflict?: string;
@@ -91,6 +93,7 @@ export interface Mutation {
 let flushing: Promise<void> | null = null;
 let revision = 0;
 function ownerOf(m: Mutation): string | undefined {
+  if(m.table==='flashcards')return m.cardOwner;
   return m.table === 'profiles' ? m.match?.id : (m.match?.user_id ?? m.payload?.user_id);
 }
 

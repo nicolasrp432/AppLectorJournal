@@ -2,7 +2,11 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
-import { calculateSM2 } from '../lib/sm2';
+import { migrateMemory, toLegacy, type Origin } from '../lib/cardScheduler';
+import { latestReviews, recordReview, removeReviews, type ReviewEvent } from '../lib/cardHistory';
+import { reviewXP } from '../lib/cardSession';
+import { disconnected } from '../lib/offline';
+import { enqueueMutation, flushMutations, pendingMutationTables } from '../lib/taskQueue';
 import { useProfileStore } from './useProfileStore';
 import { useDailyMissionStore } from './useDailyMissionStore';
 import type { Deck, Flashcard } from '../types/db';
@@ -14,16 +18,36 @@ interface FlashcardState {
 
   fetchDecks: () => Promise<void>;
   fetchCards: (deckId: string) => Promise<void>;
-  
-  createDeck: (name: string, description: string, color: string, isAIGenerated?: boolean) => Promise<Deck | null>;
+
+  createDeck: (
+    name: string,
+    description: string,
+    color: string,
+    isAIGenerated?: boolean,
+  ) => Promise<Deck | null>;
   deleteDeck: (deckId: string) => Promise<void>;
-  
-  createFlashcard: (deckId: string, front: string, back: string, hint?: string) => Promise<Flashcard | null>;
+
+  createFlashcard: (
+    deckId: string,
+    front: string,
+    back: string,
+    hint?: string,
+    origin?: Origin,
+  ) => Promise<Flashcard | null>;
   deleteFlashcard: (deckId: string, cardId: string) => Promise<void>;
-  
-  updateFlashcardReview: (deckId: string, cardId: string, quality: number) => Promise<void>;
-  finishSession: (deckId: string, cardsReviewed: number) => Promise<number>; // returns XP earned
-  
+
+  editFlashcard: (
+    deckId: string,
+    cardId: string,
+    front: string,
+    back: string,
+    hint: string,
+  ) => Promise<void>;
+  updateFlashcardReview: (owner: string, event: ReviewEvent) => Promise<void>;
+  finishSession: (owner: string, deckId: string, events: ReviewEvent[]) => Promise<number>;
+  readerId?: string;
+  bindReader: (owner: string) => void;
+
   reset: () => void;
 }
 
@@ -63,7 +87,7 @@ const STARTER_DECKS: Deck[] = [
     color: '#F59E0B',
     is_ai_generated: false,
     created_at: new Date().toISOString(),
-  }
+  },
 ];
 
 const STARTER_CARDS: Record<string, Flashcard[]> = {
@@ -72,7 +96,7 @@ const STARTER_CARDS: Record<string, Flashcard[]> = {
       id: 'card-r1',
       deck_id: 'deck-starter-reading',
       front: '¿Qué es la regresión en lectura?',
-      back: 'El hábito inconsciente de releer palabras o frases previas, reduciendo drásticamente la velocidad lectora.',
+      back: 'Volver a una palabra o frase anterior. Puede ser útil para aclarar una idea difícil.',
       hint: 'Hábito visual común',
       interval: 0,
       repetitions: 0,
@@ -96,14 +120,14 @@ const STARTER_CARDS: Record<string, Flashcard[]> = {
       id: 'card-r3',
       deck_id: 'deck-starter-reading',
       front: '¿Cómo ayuda el Schulte Grid?',
-      back: 'Expande el campo visual periférico para capturar múltiples palabras a la vez sin mover los ojos.',
+      back: 'Permite practicar la búsqueda visual ordenada de números. La mejora en lectura se mide por separado.',
       hint: 'Entrenamiento ocular',
       interval: 0,
       repetitions: 0,
       ease_factor: 2.5,
       next_due: new Date().toISOString(),
       created_at: new Date().toISOString(),
-    }
+    },
   ],
   'deck-starter-memory': [
     {
@@ -129,7 +153,7 @@ const STARTER_CARDS: Record<string, Flashcard[]> = {
       ease_factor: 2.5,
       next_due: new Date().toISOString(),
       created_at: new Date().toISOString(),
-    }
+    },
   ],
   'deck-starter-focus': [
     {
@@ -167,7 +191,7 @@ const STARTER_CARDS: Record<string, Flashcard[]> = {
       ease_factor: 2.5,
       next_due: new Date().toISOString(),
       created_at: new Date().toISOString(),
-    }
+    },
   ],
   'deck-starter-learning': [
     {
@@ -205,9 +229,37 @@ const STARTER_CARDS: Record<string, Flashcard[]> = {
       ease_factor: 2.5,
       next_due: new Date().toISOString(),
       created_at: new Date().toISOString(),
-    }
-  ]
+    },
+  ],
 };
+
+const activeOwner = () => useProfileStore.getState().profile?.id;
+const localCard = (id: string) => id.startsWith('card-');
+const localDeck = (id: string) => id.startsWith('deck-');
+
+async function restore(owner: string, cards: Flashcard[], local: boolean) {
+  const logs = await latestReviews(
+    owner,
+    cards.map((c) => c.id),
+  );
+  const now = Date.now();
+  return cards.map((c) => {
+    const log = logs[c.id];
+    const due = Date.parse(c.next_due);
+    const memory =
+      log && (local || log.after.due === due)
+        ? log.after
+        : c.memory?.due === due
+          ? c.memory
+          : migrateMemory(c, now);
+    // Preserve fractional seconds from Postgres for the guarded first write.
+    return {
+      ...c,
+      memory,
+      next_due: due === memory.due ? c.next_due : new Date(memory.due).toISOString(),
+    };
+  });
+}
 
 export const useFlashcardStore = create<FlashcardState>()(
   persist(
@@ -216,109 +268,96 @@ export const useFlashcardStore = create<FlashcardState>()(
       flashcards: STARTER_CARDS,
       isLoading: false,
 
-      fetchDecks: async () => {
-        const profile = useProfileStore.getState().profile;
-        if (!profile || profile.id === 'local') {
-          // If local, keep default or offline decks
-          if (get().decks.length === 0) {
-            set({ decks: STARTER_DECKS });
-          }
-          return;
-        }
+      bindReader: (owner) => {
+        const state = get();
+        if (state.readerId === owner) return;
+        // Pre-FSRS installations have no readerId. Retain the reader's existing
+        // decks on the first opening, never another reader's private cards.
+        if (state.readerId || state.decks.some((d) => d.user_id !== 'local' && d.user_id !== owner))
+          state.reset();
+        set({ readerId: owner });
+      },
 
+      fetchDecks: async () => {
+        const owner = activeOwner();
+        if (!owner || owner === 'local') return;
+        get().bindReader(owner);
+        const active = () => activeOwner() === owner && get().readerId === owner;
         set({ isLoading: true });
         try {
+          const source = get().flashcards;
+          const starters = Object.fromEntries(
+            await Promise.all(
+              STARTER_DECKS.map(
+                async (d) => [d.id, await restore(owner, source[d.id] ?? [], true)] as const,
+              ),
+            ),
+          );
+          if (!active()) return;
+          if (get().flashcards === source) set({ flashcards: { ...source, ...starters } });
+          if (disconnected()) return;
+          const before = get().decks;
           const { data, error } = await supabase
             .from('decks')
             .select('*')
+            .eq('user_id', owner)
             .order('created_at', { ascending: false })
-            .limit(200); // guardrail: evita traer un histórico ilimitado
-
-          if (!error && data) {
-            // Merge local starter decks with Supabase decks if desired
-            const remoteDecks = data.map(d => ({
-              id: d.id,
-              user_id: d.user_id,
-              name: d.name,
-              description: d.description,
-              color: d.color,
-              is_ai_generated: d.is_ai_generated,
-              created_at: d.created_at
-            }));
-            
-            set({ decks: [...STARTER_DECKS, ...remoteDecks] });
-          }
-        } catch (err) {
-          console.warn('Error fetching decks from Supabase:', err);
+            .limit(200);
+          if (error || !data || !active() || get().decks !== before) return;
+          set({
+            decks: [
+              ...before.filter((d) => localDeck(d.id)),
+              ...data.filter((d) => d.user_id === owner),
+            ],
+          });
         } finally {
-          set({ isLoading: false });
+          if (active()) set({ isLoading: false });
         }
       },
 
-      fetchCards: async (deckId: string) => {
-        // Skip for starter decks
-        if (deckId.startsWith('deck-starter-')) return;
-
-        // If local profile or local deck, avoid Supabase and initialize local array
-        const profile = useProfileStore.getState().profile;
-        if (!profile || profile.id === 'local' || deckId.startsWith('deck-local-')) {
-          set(state => ({
-            flashcards: {
-              ...state.flashcards,
-              [deckId]: state.flashcards[deckId] || [],
-            }
-          }));
-          return;
-        }
-
+      fetchCards: async (deckId) => {
+        const owner = activeOwner();
+        if (!owner || owner === 'local') return;
+        get().bindReader(owner);
+        const active = () =>
+          activeOwner() === owner &&
+          get().readerId === owner &&
+          get().decks.some(
+            (d) => d.id === deckId && (d.user_id === owner || d.id.startsWith('deck-starter-')),
+          );
+        if (!active()) return;
+        const before = get().flashcards[deckId];
+        const unchanged = () => active() && get().flashcards[deckId] === before;
+        const local = before ?? [];
         set({ isLoading: true });
         try {
-          const { data, error } = await supabase
-            .from('flashcards')
-            .select('*')
-            .eq('deck_id', deckId)
-            .order('created_at', { ascending: true })
-            .limit(1000); // guardrail: mazos enormes no descargan sin límite
-
-          if (!error && data) {
-            const cards = data.map(c => ({
-              id: c.id,
-              deck_id: c.deck_id,
-              front: c.front,
-              back: c.back,
-              hint: c.hint,
-              interval: c.interval,
-              repetitions: c.repetitions,
-              ease_factor: c.ease_factor,
-              next_due: c.next_due,
-              created_at: c.created_at
-            }));
-
-            set(state => ({
-              flashcards: {
-                ...state.flashcards,
-                [deckId]: cards,
+          let source = local;
+          if (!localDeck(deckId) && !disconnected()) {
+            await flushMutations();
+            if (!unchanged()) return;
+            if (!(await pendingMutationTables(owner)).has('flashcards')) {
+              const { data, error } = await supabase
+                .from('flashcards')
+                .select('*')
+                .eq('deck_id', deckId)
+                .order('created_at', { ascending: true })
+                .limit(1000);
+              if (data && !error) {
+                const prior = new Map(local.map((c) => [c.id, c]));
+                source = [
+                  ...data
+                    .filter((c) => c.deck_id === deckId)
+                    .map((c) => ({ ...c, origin: prior.get(c.id)?.origin })),
+                  ...local.filter((c) => localCard(c.id)),
+                ];
               }
-            }));
-          } else {
-            // Fallback to empty array if error to prevent undefined stuck states
-            set(state => ({
-              flashcards: {
-                ...state.flashcards,
-                [deckId]: state.flashcards[deckId] || [],
-              }
-            }));
-          }
-        } catch (err) {
-          console.warn('Error fetching flashcards from Supabase:', err);
-          set(state => ({
-            flashcards: {
-              ...state.flashcards,
-              [deckId]: state.flashcards[deckId] || [],
             }
-          }));
+          }
+          if (!unchanged()) return;
+          const cards = await restore(owner, source, source === local);
+          if (unchanged()) set((s) => ({ flashcards: { ...s.flashcards, [deckId]: cards } }));
         } finally {
-          set({ isLoading: false });
+          if (active()) set({ isLoading: false });
         }
       },
 
@@ -336,9 +375,9 @@ export const useFlashcardStore = create<FlashcardState>()(
         };
 
         // Add to local state
-        set(state => ({
+        set((state) => ({
           decks: [newDeck, ...state.decks],
-          flashcards: { ...state.flashcards, [localId]: [] }
+          flashcards: { ...state.flashcards, [localId]: [] },
         }));
 
         if (profile && profile.id !== 'local') {
@@ -350,11 +389,12 @@ export const useFlashcardStore = create<FlashcardState>()(
               description,
               color,
               is_ai_generated: isAIGenerated,
-              user_id: profile.id
+              user_id: profile.id,
             })
             .select()
             .single();
 
+          if (activeOwner() !== profile.id) return null;
           if (!error && data) {
             // Replace local ID with DB ID
             const dbDeck: Deck = {
@@ -364,17 +404,17 @@ export const useFlashcardStore = create<FlashcardState>()(
               description: data.description,
               color: data.color,
               is_ai_generated: data.is_ai_generated,
-              created_at: data.created_at
+              created_at: data.created_at,
             };
 
-            set(state => ({
-              decks: state.decks.map(d => d.id === localId ? dbDeck : d),
+            set((state) => ({
+              decks: state.decks.map((d) => (d.id === localId ? dbDeck : d)),
               flashcards: {
                 ...state.flashcards,
                 [data.id]: state.flashcards[localId] || [],
-              }
+              },
             }));
-            
+
             // Delete temp key
             const updatedFC = { ...get().flashcards };
             delete updatedFC[localId];
@@ -388,9 +428,12 @@ export const useFlashcardStore = create<FlashcardState>()(
       },
 
       deleteDeck: async (deckId: string) => {
-        set(state => ({
-          decks: state.decks.filter(d => d.id !== deckId),
-        }));
+        const owner = get().readerId;
+        const flashcards = { ...get().flashcards };
+        const removed = flashcards[deckId] ?? [];
+        delete flashcards[deckId];
+        set((state) => ({ flashcards, decks: state.decks.filter((d) => d.id !== deckId) }));
+        if (owner) await Promise.all(removed.map((c) => removeReviews(owner, c.id)));
 
         const profile = useProfileStore.getState().profile;
         if (profile && profile.id !== 'local' && !deckId.startsWith('deck-starter-')) {
@@ -398,10 +441,18 @@ export const useFlashcardStore = create<FlashcardState>()(
         }
       },
 
-      createFlashcard: async (deckId, front, back, hint = '') => {
+      createFlashcard: async (deckId, front, back, hint = '', origin) => {
+        if (
+          !get().decks.some(
+            (d) =>
+              d.id === deckId && (d.user_id === activeOwner() || d.id.startsWith('deck-starter-')),
+          )
+        )
+          throw Error('Reader changed');
         const localId = 'card-local-' + Math.random().toString(36).substring(2, 9);
         const newCard: Flashcard = {
           id: localId,
+          origin,
           deck_id: deckId,
           front,
           back,
@@ -413,15 +464,16 @@ export const useFlashcardStore = create<FlashcardState>()(
           created_at: new Date().toISOString(),
         };
 
-        set(state => ({
+        set((state) => ({
           flashcards: {
             ...state.flashcards,
-            [deckId]: [...(state.flashcards[deckId] || []), newCard]
-          }
+            [deckId]: [...(state.flashcards[deckId] || []), newCard],
+          },
         }));
 
         const profile = useProfileStore.getState().profile;
         if (profile && profile.id !== 'local' && !deckId.startsWith('deck-starter-')) {
+          if (localDeck(deckId)) return newCard;
           const { data, error } = await supabase
             .from('flashcards')
             .insert({
@@ -433,9 +485,12 @@ export const useFlashcardStore = create<FlashcardState>()(
             .select()
             .single();
 
+          if (activeOwner() !== profile.id || !get().decks.some((d) => d.id === deckId))
+            return null;
           if (!error && data) {
             const dbCard: Flashcard = {
               id: data.id,
+              origin,
               deck_id: data.deck_id,
               front: data.front,
               back: data.back,
@@ -444,14 +499,16 @@ export const useFlashcardStore = create<FlashcardState>()(
               repetitions: data.repetitions,
               ease_factor: data.ease_factor,
               next_due: data.next_due,
-              created_at: data.created_at
+              created_at: data.created_at,
             };
 
-            set(state => ({
+            set((state) => ({
               flashcards: {
                 ...state.flashcards,
-                [deckId]: (state.flashcards[deckId] || []).map(c => c.id === localId ? dbCard : c)
-              }
+                [deckId]: (state.flashcards[deckId] || []).map((c) =>
+                  c.id === localId ? dbCard : c,
+                ),
+              },
             }));
 
             return dbCard;
@@ -462,14 +519,21 @@ export const useFlashcardStore = create<FlashcardState>()(
       },
 
       deleteFlashcard: async (deckId: string, cardId: string) => {
-        set(state => ({
+        const owner = get().readerId;
+        if (owner) await removeReviews(owner, cardId);
+        if (owner !== get().readerId) return;
+        set((state) => ({
           flashcards: {
             ...state.flashcards,
-            [deckId]: (state.flashcards[deckId] || []).filter(c => c.id !== cardId)
-          }
+            [deckId]: (state.flashcards[deckId] || []).filter((c) => c.id !== cardId),
+          },
         }));
 
-        if (deckId.startsWith('deck-starter-') || cardId.startsWith('card-') || cardId.startsWith('card-local-')) {
+        if (
+          deckId.startsWith('deck-starter-') ||
+          cardId.startsWith('card-') ||
+          cardId.startsWith('card-local-')
+        ) {
           return; // Operación estrictamente local, no invocar Supabase
         }
 
@@ -479,85 +543,90 @@ export const useFlashcardStore = create<FlashcardState>()(
         }
       },
 
-      updateFlashcardReview: async (deckId: string, cardId: string, quality: number) => {
-        const cards = get().flashcards[deckId] || [];
-        const cardIndex = cards.findIndex(c => c.id === cardId);
-        if (cardIndex === -1) return;
-
-        const card = cards[cardIndex];
-        const { interval, repetitions, easeFactor, nextDue } = calculateSM2(
-          quality,
-          card.interval,
-          card.repetitions,
-          card.ease_factor
-        );
-
-        const updatedCard: Flashcard = {
-          ...card,
-          interval,
-          repetitions,
-          ease_factor: easeFactor,
-          next_due: nextDue.toISOString(),
-        };
-
-        // Update local state
-        const updatedDeckCards = [...cards];
-        updatedDeckCards[cardIndex] = updatedCard;
-
-        set(state => ({
+      editFlashcard: async (deckId, cardId, front, back, hint) => {
+        const owner = activeOwner();
+        if (!owner || owner !== get().readerId) throw Error('Reader changed');
+        const patch = { front: front.trim(), back: back.trim(), hint: hint.trim() };
+        if (!localCard(cardId))
+          await enqueueMutation({
+            table: 'flashcards',
+            type: 'update',
+            cardOwner: owner,
+            match: { id: cardId, deck_id: deckId },
+            payload: patch,
+          });
+        if (owner !== get().readerId) return;
+        set((s) => ({
           flashcards: {
-            ...state.flashcards,
-            [deckId]: updatedDeckCards,
-          }
+            ...s.flashcards,
+            [deckId]: s.flashcards[deckId].map((c) => (c.id === cardId ? { ...c, ...patch } : c)),
+          },
         }));
-
-        if (deckId.startsWith('deck-starter-') || cardId.startsWith('card-') || cardId.startsWith('card-local-')) {
-          return; // No llamar a Supabase
-        }
-
-        // Persist to Supabase if not a starter card and profile is not local
-        const profile = useProfileStore.getState().profile;
-        if (profile && profile.id !== 'local') {
-          await supabase
-            .from('flashcards')
-            .update({
-              interval,
-              repetitions,
-              ease_factor: easeFactor,
-              next_due: nextDue.toISOString(),
-            })
-            .eq('id', cardId);
-        }
       },
 
-      finishSession: async (deckId: string, cardsReviewed: number) => {
-        if (!Number.isInteger(cardsReviewed) || cardsReviewed < 1) return 0;
-        const xpEarned = 30;
-        await useProfileStore.getState().addXP(xpEarned);
-
-        const profile = useProfileStore.getState().profile;
-        if (profile && profile.id !== 'local' && !deckId.startsWith('deck-starter-')) {
-          // Log session to Supabase
-          await supabase.from('flashcard_sessions').insert({
-            user_id: profile.id,
-            deck_id: deckId,
-            cards_reviewed: cardsReviewed,
-            xp_earned: xpEarned,
+      updateFlashcardReview: async (owner, event) => {
+        const { deckId, cardId } = event;
+        const active = () => activeOwner() === owner && owner === get().readerId;
+        const card = get().flashcards[deckId]?.find((c) => c.id === cardId);
+        if (!active() || !card || event.before.due !== Date.parse(card.next_due))
+          throw Error('Card changed');
+        await recordReview(owner, event);
+        if (!active()) return;
+        const patch = toLegacy(event.after);
+        if (!localCard(cardId) && !localDeck(deckId)) {
+          await enqueueMutation({
+            table: 'flashcards',
+            type: 'update',
+            cardOwner: owner,
+            payload: patch,
+            match: { id: cardId, deck_id: deckId, next_due: card.next_due },
           });
         }
-
-        // No escribir en sessions: una autoevaluación de tarjetas no mide
-        // comprensión de un texto ni cronometra la lectura. Conservar su misión.
-        useDailyMissionStore.getState().incrementProgress('flashcards_review', { exerciseId: 'flashcards' });
-
-        return xpEarned;
+        if (!active()) return;
+        set((s) => ({
+          flashcards: {
+            ...s.flashcards,
+            [deckId]: s.flashcards[deckId].map((c) =>
+              c.id === cardId ? { ...c, ...patch, memory: event.after } : c,
+            ),
+          },
+        }));
       },
 
-      reset: () => set({ decks: STARTER_DECKS, flashcards: STARTER_CARDS }),
+      finishSession: async (owner, deckId, events) => {
+        if (!events.length || owner !== activeOwner() || get().readerId !== owner) return 0;
+        const xp = reviewXP(events);
+        if (xp) await useProfileStore.getState().addXP(xp);
+        if (!localDeck(deckId))
+          await enqueueMutation({
+            table: 'flashcard_sessions',
+            type: 'insert',
+            payload: {
+              user_id: owner,
+              deck_id: deckId,
+              cards_reviewed: events.length,
+              xp_earned: xp,
+              finished_at: new Date().toISOString(),
+            },
+          });
+        if (owner === activeOwner())
+          useDailyMissionStore
+            .getState()
+            .incrementProgress('flashcards_review', { exerciseId: 'flashcards' });
+        return xp;
+      },
+
+      reset: () =>
+        set({
+          readerId: undefined,
+          decks: STARTER_DECKS,
+          flashcards: STARTER_CARDS,
+          isLoading: false,
+        }),
     }),
     {
       name: 'lectorapp-flashcards',
       storage: createJSONStorage(() => AsyncStorage),
-    }
-  )
+    },
+  ),
 );

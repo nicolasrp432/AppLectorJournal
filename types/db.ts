@@ -100,6 +100,8 @@ export interface Deck {
 }
 
 export interface Flashcard {
+  memory?: import('../lib/cardScheduler').Memory;
+  origin?: import('../lib/cardScheduler').Origin;
   id: string;
   deck_id: string;
   front: string;

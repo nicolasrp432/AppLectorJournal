@@ -1,4 +1,4 @@
-import { calculateSM2 } from './sm2';
+import { migrateMemory, toLegacy, type Memory, type Origin } from './cardScheduler';
 
 export type PersonalCard = {
   id: string;
@@ -8,6 +8,8 @@ export type PersonalCard = {
   repetitions: number;
   ease: number;
   due: number;
+  memory?: Memory;
+  origin?: Origin;
 };
 
 export function personalCard(id: string, front: string, back: string): PersonalCard {
@@ -49,18 +51,15 @@ export function readCards(raw: string | null): PersonalCard[] {
     )
   )
     throw new Error('Invalid local cards');
-  return cards;
+  return cards.map((c: PersonalCard) => ({
+    ...c,
+    memory: c.memory ?? migrateMemory(c, Date.now()),
+  }));
 }
 
-export function rateCard(c: PersonalCard, quality: 1 | 3 | 5): PersonalCard {
-  const result = calculateSM2(quality, c.interval, c.repetitions, c.ease);
-  return {
-    ...c,
-    interval: result.interval,
-    repetitions: result.repetitions,
-    ease: result.easeFactor,
-    due: result.nextDue.getTime(),
-  };
+export function withMemory(c: PersonalCard, memory: Memory): PersonalCard {
+  const { interval, repetitions, ease_factor } = toLegacy(memory);
+  return { ...c, memory, interval, repetitions, ease: ease_factor, due: memory.due };
 }
 
 export const pendingCards = (cards: PersonalCard[], now: number) =>
