@@ -462,6 +462,11 @@ function Portal({ owner }: { owner: string }) {
                 {!lesson && (
                   <>
                     <Link
+                      label="Mi suscripción"
+                      icon="card-outline"
+                      run={() => router.push('/suscripcion')}
+                    />
+                    <Link
                       label="Comparar planes Premium"
                       icon="sparkles-outline"
                       run={() => router.push('/premium')}

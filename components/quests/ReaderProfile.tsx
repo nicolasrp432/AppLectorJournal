@@ -386,6 +386,13 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
               color="#EEE5F6"
             />
             <Row
+              icon="card-outline"
+              title="Mi suscripción"
+              sub="Plan, facturas y renovación"
+              color="#F6E8CA"
+              run={() => router.push('/suscripcion')}
+            />
+            <Row
               icon="albums-outline"
               title="Mis tarjetas"
               color="#F8DFD9"

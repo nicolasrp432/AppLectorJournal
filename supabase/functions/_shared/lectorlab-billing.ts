@@ -1,5 +1,5 @@
 export async function billingRpc(
-  name: 'lectorlab_checkout_attempt' | 'lectorlab_sync_billing',
+  name: 'lectorlab_checkout_attempt' | 'lectorlab_sync_billing' | 'lectorlab_portal_accounts',
   args: Record<string, unknown>,
 ) {
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');

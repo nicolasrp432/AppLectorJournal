@@ -44,6 +44,31 @@ async function signedEvent(req, secret) {
       return JSON.parse(new TextDecoder().decode(raw.subarray(prefix.length, n)));
   }
 }
+// A paid switch can credit unused days. Require the exact new price, the
+// subscription line and a settled balance before recognizing that credit.
+function settled(bill, item, amount, until) {
+  if (bill.amount_paid === amount && (bill.amount_remaining ?? 0) === 0) return true;
+  return (
+    bill.billing_reason === 'subscription_update' &&
+    bill.amount_remaining === 0 &&
+    Number.isSafeInteger(bill.amount_paid) &&
+    bill.amount_paid >= 0 &&
+    bill.amount_paid < amount &&
+    bill.amount_due === bill.amount_paid &&
+    bill.lines?.data?.some(
+      (line) =>
+        (line.pricing?.price_details?.price ?? line.price?.id) === item.price.id &&
+        (line.parent?.subscription_item_details?.subscription_item ?? line.subscription_item) ===
+          item.id &&
+        !!item.id &&
+        line.quantity === 1 &&
+        line.amount > 0 &&
+        line.currency === 'eur' &&
+        line.period?.end === until,
+    )
+  );
+}
+
 export async function receiveBilling(req, { secret, key, record, request = fetch }) {
   const end = (status) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
   if (req.method !== 'POST') return end(405);
@@ -110,7 +135,7 @@ export async function receiveBilling(req, { secret, key, record, request = fetch
       bill?.status === 'paid' &&
       bill.customer === s.customer &&
       bill.currency === 'eur' &&
-      bill.amount_paid === entry[1].amount &&
+      settled(bill, item, entry[1].amount, until) &&
       bill.livemode === false &&
       Number.isSafeInteger(until) &&
       (bill.parent?.subscription_details?.subscription ?? bill.subscription) === s.id;

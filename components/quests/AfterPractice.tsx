@@ -67,7 +67,9 @@ export function AfterPractice({ owner }: { owner: string }) {
       }}
     >
       <View style={u.between}>
-        <Text style={[u.label, { color: '#783813', flex: 1 }]}>Promoción de LectorLab</Text>
+        <Text style={[u.label, { color: '#783813', flex: 1 }]}>
+          LectorApp · {book ? 'Tu beneficio' : 'Promoción'}
+        </Text>
         <Pressable
           onPress={() => show(null)}
           accessibilityLabel="Cerrar promoción"
@@ -80,11 +82,11 @@ export function AfterPractice({ owner }: { owner: string }) {
       <View style={u.row}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={[u.h2, { fontSize: 21, lineHeight: 26 }]}>
-            {book ? 'Tu libro incluye 30 días' : '¿Qué pista se te escapó?'}
+            {book ? 'Tienes 30 días de Premium' : '¿Qué pista se te escapó?'}
           </Text>
           <Text style={u.body}>
             {book
-              ? 'Activa tu mes cuando quieras. Tu compra ya está verificada.'
+              ? 'Tu libro incluye un mes en LectorApp. Actívalo cuando quieras, sin renovación.'
               : 'Resuelve cuatro misterios con Memo. Prueba Premium 7 días sin tarjeta.'}
           </Text>
         </View>

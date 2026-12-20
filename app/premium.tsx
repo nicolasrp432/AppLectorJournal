@@ -358,8 +358,16 @@ function Plans({ owner }: { owner: string }) {
                 )}
                 <Button
                   secondary={sandbox && !!account?.verified && !active && !account.book_available}
-                  label={accountAction(account, guest)}
-                  run={goToAccount}
+                  label={
+                    account?.origin === 'subscription'
+                      ? 'Mi suscripción'
+                      : accountAction(account, guest)
+                  }
+                  run={
+                    account?.origin === 'subscription'
+                      ? () => router.replace('/suscripcion')
+                      : goToAccount
+                  }
                   icon={account?.book_available ? 'book-outline' : 'arrow-forward'}
                 />
               </>

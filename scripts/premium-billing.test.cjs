@@ -146,3 +146,37 @@ test('asks Stripe for redelivery after transport or database failure', async () 
     503,
   );
 });
+test('a paid prorated switch must include the new subscription item and price through expiry', async () => {
+  const subscription = structuredClone(annual);
+  const item = subscription.items.data[0];
+  item.id = 'si_test';
+  const line = {
+    pricing: { price_details: { price: item.price.id } },
+    parent: { subscription_item_details: { subscription_item: item.id } },
+    period: { end: item.current_period_end },
+    currency: 'eur',
+    amount: 2999,
+    quantity: 1,
+  };
+  Object.assign(subscription.latest_invoice, {
+    billing_reason: 'subscription_update',
+    amount_due: 2500,
+    amount_paid: 2500,
+    amount_remaining: 0,
+    lines: { data: [line] },
+  });
+  assert.ok((await send({ subscription })).records[0].p_until);
+  for (const patch of [
+    { amount_remaining: 2 },
+    { amount_due: 2501 },
+    { billing_reason: 'subscription_create' },
+    { lines: { data: [{ ...line, pricing: {} }] } },
+    { lines: { data: [{ ...line, period: { end: 1 } }] } },
+  ]) {
+    const latest_invoice = { ...subscription.latest_invoice, ...patch };
+    assert.equal(
+      (await send({ subscription: { ...subscription, latest_invoice } })).records[0].p_until,
+      null,
+    );
+  }
+});

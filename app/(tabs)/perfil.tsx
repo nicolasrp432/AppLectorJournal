@@ -570,13 +570,13 @@ function AccountProfile() {
 
           <Pressable
             style={({ pressed }) => [styles.settingsRow, pressed && { backgroundColor: COLORS.surface }]}
-            onPress={() => router.push('/cuenta')}
+            onPress={() => router.push('/suscripcion')}
           >
             <View style={[styles.settingIconWrap, { backgroundColor: '#EAB3081A' }]}>
               <Ionicons name="trophy" size={18} color="#EAB308" />
             </View>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.settingsLabel}>Plan actual</Text>
+              <Text style={styles.settingsLabel}>Mi suscripción</Text>
               {isPremium && (
                 <View style={styles.proBadge}>
                   <Text style={styles.proBadgeText}>PRO</Text>

@@ -49,7 +49,7 @@ El producto de suscripción en LectorLab es independiente del pago único del li
 
 - Ejecutar `node --test scripts/*.test.cjs` y los tres scripts de SQL en una base desechable.
 - Para ensayar dos sesiones independientes, ejecutar `node scripts/billing-local.cjs` con `QA_ADMIN` y `QA_ANON` exclusivamente locales. Requiere Auth y PostgREST en 127.0.0.1 puerto 56434, PostgreSQL desechable en el puerto 56432 y psql en PATH. Crea un lector sintético. Se simulan las respuestas de Stripe y la firma. Se comprueban reserva, duplicados, renovación, impago, recuperación, baja, reenvíos y acceso de ambos dispositivos a los casos.
-- Antes de abrir ventas, repetir el recorrido desde la interfaz móvil en una vista previa, habilitar la gestión de cancelación para el lector y revisar reembolsos, disputas y cambios de plan. Separar datos, catálogo, secretos y destinos de producción. La implementación actual rechaza credenciales y eventos de pago real.
+- Antes de abrir ventas, repetir el recorrido desde la interfaz móvil en una vista previa, verificar la configuración comercial del portal y revisar reembolsos, disputas y cambios de plan. Separar datos, catálogo, secretos y destinos de producción. La implementación actual rechaza credenciales y eventos de pago real.
 
 ### Comprobación del 20 de diciembre de 2026
 
@@ -59,3 +59,19 @@ Se usaron una cuenta temporal autorizada en AppLector_Journal y dos sesiones ind
 - Se corrigió el secreto del destino de Premium tras recibir HTTP 401. Al reenviar desde Stripe la factura mensual y después el alta, ambas devolvieron HTTP 204. Las dos sesiones pudieron abrir un caso de Memo. La baja programada conservó el beneficio y la inmediata lo retiró.
 - El alta y la factura anual llegaron automáticamente. Las dos sesiones recuperaron el acceso de pago y volvieron al plan gratuito al cancelar. Ambos ensayos quedaron cancelados.
 - Ante una entrega fallida, revisar en Stripe Workbench el destino que termina en `/lectorlab-billing`. Comprobar la firma de ese destino y el modo de prueba antes de reenviar el evento original. El destino del libro tiene otra firma. Verificar tanto el estado de la factura como el acceso efectivo en `lectorlab_account` y `lectorlab_case`. Una respuesta HTTP 204 por sí sola puede corresponder a un evento descartado.
+
+## Mi suscripción
+
+Perfil → Mi suscripción abre `/suscripcion`. También hay accesos desde Cuenta LectorLab y el comparador. El plan de la cuenta se consulta con `lectorlab_account`. Los accesos por canje y los de prueba terminan sin renovación automática. El historial de cada suscripción de Stripe se conserva aunque caduque el acceso.
+
+### Configuración
+
+- Aplicar después de billing la migración `20261220021000_lectorlab_portal.sql` (versión remota `20261220002933`). Verificarla solo en una base desechable con `supabase/tests/lectorlab_portal.sql`. Desplegar `lectorlab-portal` con JWT y actualizar `lectorlab-billing` para reconocer las facturas prorrateadas de un cambio de modalidad.
+- El piloto web usa el mismo origen exacto y el mismo indicador de compilación que Checkout. El navegador recibe referencias aleatorias. El servidor comprueba la sesión y la cuenta confirmada y resuelve el cliente de Stripe mediante una función reservada al servidor. Antes de abrir cualquier gestión vuelve a comprobar en Stripe el propietario, el producto, el precio y el modo de prueba.
+- Configuración de pruebas `bpc_1UoXvvHEDV8FYrLZSF9kFx61`. Fue la primera configuración de este entorno y Stripe la marcó como predeterminada. Se pasa explícitamente en cada solicitud. Mantener el acceso por enlace público desactivado. La clave restringida requiere además crear sesiones de portal de cliente. No registrar ni guardar los enlaces de factura o portal en el almacenamiento de la app.
+- En la cuenta mensual, Stripe calcula el ajuste por tiempo sin consumir y muestra el total antes de confirmar. La vuelta de anual a mensual se programa al final del periodo. Si existe un cambio pendiente, la baja se gestiona desde el plan activo en el portal. La cancelación mantiene el acceso al periodo ya pagado. Una URL de regreso nunca concede acceso.
+- Las promociones propias están limitadas al final de la práctica, como máximo una por día UTC y tres en siete días. El interruptor de campañas sigue apagado. El ensayo local comprueba que tampoco se muestren durante una baja programada con días pagados pendientes.
+
+### Prueba del 20 de diciembre de 2026
+
+Desde la compilación web local, con una cuenta temporal, se verificaron la consulta de la factura mensual, las opciones de descarga en Stripe y el cambio al plan anual con ajuste de 25,00 €. Se comprobó el retorno automático, se programó la vuelta al plan mensual y se canceló la renovación desde el plan activo. Ambos inicios de sesión mantuvieron el acceso hasta que se finalizó la suscripción de ensayo. Después, el plan gratuito conservó las dos facturas. Se retiraron la cuenta y sus sesiones de Supabase. Se probó el ancho de 390 píxeles en navegador. Quedan la validación en teléfono físico, la revisión de permisos mínimos y la configuración independiente para cobros reales.
