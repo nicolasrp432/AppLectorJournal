@@ -22,6 +22,8 @@ import { Button, Link, font, u, ink, useNow, useReduced, Reveal } from '../compo
 import { Guide } from '../components/quests/Guide';
 import { useAppearance } from '../components/quests/useAppearance';
 import { Practice } from '../components/quests/Practice';
+import { extended } from '../lib/learningPlan';
+import { usePlan, PlanLink } from '../components/quests/LearningPlan';
 import { openSeries } from '../components/quests/SerialLink';
 
 const date = (at: number) =>
@@ -42,7 +44,8 @@ function Dashboard({ owner }: { owner: string }) {
   const now = Math.max(useNow(), Date.now());
   const { weeks, ready, due, latest, results, probe, unlock } = checkups(attempts, checks, now);
   const load = readingLoad(attempts, checks, now);
-  const bands = intervals(journal, now);
+  const personal = extended(usePlan());
+  const bands = personal ? intervals(journal, now) : [];
   const [activity, play] = useState<string>();
   const [quiz, start] = useState<Probe>();
   const [more, expand] = useState(false);
@@ -100,10 +103,12 @@ function Dashboard({ owner }: { owner: string }) {
                         ? latest
                           ? 'Diagnóstico semanal'
                           : 'Tu punto de partida'
-                        : load.pace +
-                          ' ppm · ' +
-                          load.span +
-                          (load.span === 1 ? ' palabra' : ' palabras')}
+                        : !personal
+                          ? 'Ritmo de lectura'
+                          : load.pace +
+                            ' ppm · ' +
+                            load.span +
+                            (load.span === 1 ? ' palabra' : ' palabras')}
                   </Text>
                 </View>
                 <Guide
@@ -121,7 +126,7 @@ function Dashboard({ owner }: { owner: string }) {
                     '». Intenta responder sin volver al texto.'
                   : ready
                     ? 'Lee a tu ritmo y contesta tres preguntas. En siete días verás dos preguntas nuevas sobre esa lectura, sin releerla.'
-                    : coachHints === false
+                    : !personal || coachHints === false
                       ? 'Puedes cambiar el ritmo y el tamaño de los bloques.'
                       : load.why}
               </Text>
@@ -243,103 +248,119 @@ function Dashboard({ owner }: { owner: string }) {
                 Mide qué detalles reconoces entre opciones sin releer. Está disponible desde el día
                 7 hasta antes del día 21. Si repites el texto, se retira la prueba pendiente.
               </Text>
-              <View style={{ borderTopWidth: 1, borderColor: '#DBDFD5', paddingTop: 15, gap: 9 }}>
-                <Text style={[u.label, { color: '#704585' }]}>Historias · Entre repasos</Text>
-                {bands.map((b) => (
-                  <View key={b.label} style={{ gap: 4 }}>
-                    <View style={u.between}>
-                      <Text style={u.body}>{b.label}</Text>
-                      <Text style={[u.note, { fontFamily: font.bodyBold }]}>
-                        {b.total ? b.solo + ' de ' + b.total + ' sin mirar' : 'Sin datos'}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        height: 7,
-                        borderRadius: 5,
-                        overflow: 'hidden',
-                        flexDirection: 'row',
-                        backgroundColor: '#EAE7E1',
-                      }}
-                    >
-                      {b.total > 0 && (
-                        <>
-                          <View style={{ backgroundColor: '#704585', flex: b.solo }} />
-                          <View style={{ backgroundColor: '#E8AE49', flex: b.hint }} />
-                          <View style={{ backgroundColor: '#B9BEC5', flex: b.miss }} />
-                        </>
+              {personal && (
+                <View style={{ borderTopWidth: 1, borderColor: '#DBDFD5', paddingTop: 15, gap: 9 }}>
+                  <Text style={[u.label, { color: '#704585' }]}>Historias · Entre repasos</Text>
+                  {bands.map((b) => (
+                    <View key={b.label} style={{ gap: 4 }}>
+                      <View style={u.between}>
+                        <Text style={u.body}>{b.label}</Text>
+                        <Text style={[u.note, { fontFamily: font.bodyBold }]}>
+                          {b.total ? b.solo + ' de ' + b.total + ' sin mirar' : 'Sin datos'}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          height: 7,
+                          borderRadius: 5,
+                          overflow: 'hidden',
+                          flexDirection: 'row',
+                          backgroundColor: '#EAE7E1',
+                        }}
+                      >
+                        {b.total > 0 && (
+                          <>
+                            <View style={{ backgroundColor: '#704585', flex: b.solo }} />
+                            <View style={{ backgroundColor: '#E8AE49', flex: b.hint }} />
+                            <View style={{ backgroundColor: '#B9BEC5', flex: b.miss }} />
+                          </>
+                        )}
+                      </View>
+                      {!!b.total && (
+                        <Text style={u.note}>
+                          {b.hint} con relectura · {b.miss} sin acertar
+                        </Text>
                       )}
                     </View>
-                    {!!b.total && (
-                      <Text style={u.note}>
-                        {b.hint} con relectura · {b.miss} sin acertar
-                      </Text>
-                    )}
-                  </View>
-                ))}
-                <Text style={u.note}>
-                  Último repaso por pregunta, según los días completos desde el intento anterior. Se
-                  excluyen los casos con el texto visible y los intervalos menores de 24 horas.
-                </Text>
+                  ))}
+                  <Text style={u.note}>
+                    Último repaso por pregunta, según los días completos desde el intento anterior.
+                    Se excluyen los casos con el texto visible y los intervalos menores de 24 horas.
+                  </Text>
+                  <Link
+                    label={first ? 'Ver mis repasos' : 'Leer una historia'}
+                    run={() => openSeries(first?.world ?? 1)}
+                    icon="book-outline"
+                  />
+                </View>
+              )}
+              {!personal && (
                 <Link
                   label={first ? 'Ver mis repasos' : 'Leer una historia'}
                   run={() => openSeries(first?.world ?? 1)}
                   icon="book-outline"
                 />
-              </View>
+              )}
             </View>
-            <View style={[u.card, { gap: 9 }]}>
-              <View style={[u.between, { flexWrap: 'wrap' }]}>
-                <Text style={u.h2}>Dificultad sugerida</Text>
-                <Link
-                  label="Mis guías"
-                  run={() => router.push('/guias')}
-                  icon="chatbubbles-outline"
-                />
+            {personal ? (
+              <View style={[u.card, { gap: 9 }]}>
+                <View style={[u.between, { flexWrap: 'wrap' }]}>
+                  <Text style={u.h2}>Dificultad sugerida</Text>
+                  <Link
+                    label="Mis guías"
+                    run={() => router.push('/guias')}
+                    icon="chatbubbles-outline"
+                  />
+                </View>
+                <Text style={u.note}>
+                  Puedes cambiarla al practicar. Tus ajustes del modo libre se guardan por separado.
+                </Text>
+                {(['rhythm', 'shapes', 'center'] as const).map((id, i) => {
+                  const focus = id === 'rhythm' ? null : focusLevel(attempts, id, now);
+                  return (
+                    <Pressable
+                      key={id}
+                      onPress={() => play(id)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        u.between,
+                        { minHeight: 56, opacity: pressed ? 0.6 : 1 },
+                      ]}
+                    >
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text style={[u.body, { fontFamily: font.bodyBold }]}>
+                          {['Guía de lectura', 'Buscar figuras', 'Punto central'][i]}
+                        </Text>
+                        <Text style={[u.note, { color: accent }]}>
+                          {focus
+                            ? 'Nivel ' + (focus.level + 1)
+                            : load.pace +
+                              ' ppm · ' +
+                              load.span +
+                              (load.span === 1 ? ' palabra' : ' palabras')}
+                        </Text>
+                        {coachHints !== false && (
+                          <Text style={u.note}>{focus?.why ?? load.why}</Text>
+                        )}
+                      </View>
+                      <Ionicons name="play-circle-outline" size={26} color={accent} />
+                    </Pressable>
+                  );
+                })}
               </View>
-              <Text style={u.note}>
-                Puedes cambiarla al practicar. Tus ajustes del modo libre se guardan por separado.
-              </Text>
-              {(['rhythm', 'shapes', 'center'] as const).map((id, i) => {
-                const focus = id === 'rhythm' ? null : focusLevel(attempts, id, now);
-                return (
-                  <Pressable
-                    key={id}
-                    onPress={() => play(id)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      u.between,
-                      { minHeight: 56, opacity: pressed ? 0.6 : 1 },
-                    ]}
-                  >
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={[u.body, { fontFamily: font.bodyBold }]}>
-                        {['Guía de lectura', 'Buscar figuras', 'Punto central'][i]}
-                      </Text>
-                      <Text style={[u.note, { color: accent }]}>
-                        {focus
-                          ? 'Nivel ' + (focus.level + 1)
-                          : load.pace +
-                            ' ppm · ' +
-                            load.span +
-                            (load.span === 1 ? ' palabra' : ' palabras')}
-                      </Text>
-                      {coachHints !== false && <Text style={u.note}>{focus?.why ?? load.why}</Text>}
-                    </View>
-                    <Ionicons name="play-circle-outline" size={26} color={accent} />
-                  </Pressable>
-                );
-              })}
-            </View>
+            ) : (
+              <PlanLink label="Comparar el recuerdo por intervalos y ajustar la dificultad" />
+            )}
           </View>
         </Reveal>
         <Text style={u.note}>
-          Para compartir tus diagnósticos y repasos, inicia sesión y activa los mundos en Progreso en cada dispositivo.
+          Para compartir tus diagnósticos y repasos, inicia sesión y activa los mundos en Progreso
+          en cada dispositivo.
         </Text>
       </ScrollView>
       {activity && (
         <Practice
-          adaptive
+          adaptive={personal}
           initial={activity}
           origin="Mi aprendizaje"
           onClose={() => play(undefined)}

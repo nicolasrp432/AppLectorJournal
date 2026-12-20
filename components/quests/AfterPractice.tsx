@@ -12,7 +12,7 @@ import { ink, Link, Reveal, u, useReduced } from './ui';
 // This component mounts only once the results are visible. An unverified
 // plan, a slow response or lost focus must never interrupt the session.
 export function AfterPractice({ owner }: { owner: string }) {
-  const [offer, show] = useState<Benefit | null>(null);
+  const [offer, show] = useState<Benefit | 'premium' | null>(null);
   const reduced = useReduced();
   const focused = useIsFocused();
   useEffect(() => {
@@ -34,7 +34,7 @@ export function AfterPractice({ owner }: { owner: string }) {
           live &&
           !error &&
           owner === useTrail.getState().owner &&
-          (data === 'trial' || data === 'book')
+          (data === 'trial' || data === 'book' || data === 'premium')
         )
           show(data);
       } catch {
@@ -54,6 +54,7 @@ export function AfterPractice({ owner }: { owner: string }) {
   }, [focused, owner]);
   if (!offer || !focused) return null;
   const book = offer === 'book';
+  const premium = offer === 'premium';
   return (
     <Reveal
       reduced={reduced}
@@ -68,7 +69,7 @@ export function AfterPractice({ owner }: { owner: string }) {
     >
       <View style={u.between}>
         <Text style={[u.label, { color: '#783813', flex: 1 }]}>
-          LectorApp · {book ? 'Tu beneficio' : 'Promoción'}
+          LectorLab · {book ? 'Tu beneficio' : 'Promoción'}
         </Text>
         <Pressable
           onPress={() => show(null)}
@@ -82,22 +83,28 @@ export function AfterPractice({ owner }: { owner: string }) {
       <View style={u.row}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={[u.h2, { fontSize: 21, lineHeight: 26 }]}>
-            {book ? 'Tienes 30 días de Premium' : '¿Qué pista se te escapó?'}
+            {book
+              ? 'Tienes 30 días de Premium'
+              : premium
+                ? '¿Seguimos con la historia?'
+                : '¿Qué pista se te escapó?'}
           </Text>
           <Text style={u.body}>
             {book
               ? 'Tu libro incluye un mes en LectorApp. Actívalo cuando quieras, sin renovación.'
-              : 'Resuelve cuatro misterios con Memo. Prueba Premium 7 días sin tarjeta.'}
+              : premium
+                ? 'Explora las seis series completas con Premium y prepara tu próxima sesión a tu ritmo.'
+                : 'Resuelve cuatro misterios con Memo. Prueba Premium 7 días sin tarjeta.'}
           </Text>
         </View>
         <Guide name="memo" size={60} mood="think" still={reduced} />
       </View>
       <Link
-        label={book ? 'Ver mi beneficio' : 'Conocer la prueba'}
+        label={book ? 'Ver mi beneficio' : premium ? 'Ver planes' : 'Conocer la prueba'}
         icon="arrow-forward"
         run={() => {
           show(null);
-          router.push('/cuenta');
+          router.push(premium ? '/premium' : '/cuenta');
         }}
       />
     </Reveal>

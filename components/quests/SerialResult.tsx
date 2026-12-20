@@ -36,12 +36,14 @@ export function SerialResult({
   practice,
   retried,
   onClose,
+  limited = false,
   onLaunch,
 }: {
   result: Outcome;
   practice: boolean;
   retried: boolean;
   onClose: () => void;
+  limited?: boolean;
   onLaunch: (item: Action) => void;
 }) {
   const { journal, coachHints } = useReader();
@@ -109,11 +111,13 @@ export function SerialResult({
     ? () => onLaunch({ kind: 'lab', world, stage: result.stage })
     : review && due
       ? () => story(due.number, due.indices, 'review')
-      : nextLab
-        ? () => onLaunch({ kind: 'lab', world, stage: nextLab })
-        : next
-          ? () => story(next)
-          : undefined;
+      : limited
+        ? undefined
+        : nextLab
+          ? () => onLaunch({ kind: 'lab', world, stage: nextLab })
+          : next
+            ? () => story(next)
+            : undefined;
   const action = retry
     ? 'Volver a intentarlo'
     : review && due

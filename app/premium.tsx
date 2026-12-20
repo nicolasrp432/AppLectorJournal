@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { plansPilot } from '../lib/learningPlan';
 import { Wordmark } from '../components/quests/Guide';
 import {
   Button,
@@ -32,23 +33,46 @@ import { supabase } from '../lib/supabase';
 import { readAccount, type Account } from '../lib/lectorlab';
 import { accountAction, preview, testCheckoutUrl, type Period } from '../lib/subscriptionPreview';
 
-const benefits: [Icon, string, string][] = [
-  [
-    'book-outline',
-    'Cuatro misterios con Memo',
-    'Lee una escena, oculta el texto y resuelve el caso con las pistas que recuerdas.',
-  ],
-  [
-    'bulb-outline',
-    'Entiende cada respuesta',
-    'Memo te muestra qué detalles apoyan la solución y por qué importan.',
-  ],
-  [
-    'bookmark-outline',
-    'Retoma el siguiente caso',
-    'Cambia de dispositivo sin perder tu primer resultado. Practica sin promociones.',
-  ],
-];
+const benefits: [Icon, string, string][] = plansPilot
+  ? [
+      [
+        'compass-outline',
+        'Las seis series completas',
+        '48 episodios, 24 retos de dominio y cuatro misterios extra con Memo.',
+      ],
+      [
+        'timer-outline',
+        'Una sesión a tu medida',
+        'Elige un objetivo y 5, 10 o 15 minutos. Tu sesión prioriza los repasos pendientes y los detalles que más te cuestan.',
+      ],
+      [
+        'pulse-outline',
+        'Descubre qué recuerdas',
+        'Compara tus resultados según los días entre repasos y ajusta la dificultad.',
+      ],
+      [
+        'chatbubbles-outline',
+        'Tutor con IA y práctica sin anuncios',
+        'Hasta 10 consultas al día. El cupo se renueva a las 00:00 UTC.',
+      ],
+    ]
+  : [
+      [
+        'book-outline',
+        'Cuatro misterios con Memo',
+        'Lee una escena, oculta el texto y resuelve el caso con las pistas que recuerdas.',
+      ],
+      [
+        'bulb-outline',
+        'Entiende cada respuesta',
+        'Memo te muestra qué detalles apoyan la solución y por qué importan.',
+      ],
+      [
+        'bookmark-outline',
+        'Retoma el siguiente caso',
+        'Cambia de dispositivo sin perder tu primer resultado. Practica sin promociones.',
+      ],
+    ];
 
 export default function Premium() {
   const owner = useTrail((s) => (s.ready ? s.owner : null));
@@ -163,13 +187,27 @@ function Plans({ owner }: { owner: string }) {
           <Text style={u.label}>LectorApp Premium</Text>
         </View>
         <Text accessibilityRole="header" style={[u.h1, wide ? s.headline : s.smallHeadline]}>
-          ¿Qué recuerdas al cerrar el libro?
+          {plansPilot ? 'Entrena a tu ritmo' : '¿Qué recuerdas al cerrar el libro?'}
         </Text>
       </View>
     </View>
   );
   const features = (
     <View style={{ gap: 17 }}>
+      {plansPilot && (
+        <View style={{ backgroundColor: tint, padding: 16, borderRadius: 18, gap: 6 }}>
+          <Text style={[u.label, { color: accent }]}>Siempre gratis</Text>
+          <Text style={u.body}>
+            Reto diario de 5 minutos, ejercicios libres, diagnóstico semanal y repasos. Una serie
+            completa y el primer tramo de las demás.
+          </Text>
+          <Text style={u.note}>
+            18 episodios y 9 retos. Conservas tus textos, XP, monedas y premios. Solo verás
+            promociones de LectorLab al acabar la sesión.
+          </Text>
+        </View>
+      )}
+      {plansPilot && <Text style={u.h2}>Premium añade</Text>}
       {benefits.map(([icon, title, description]) => (
         <View key={title} style={s.feature}>
           <View style={[s.icon, { backgroundColor: tint }]}>
@@ -202,7 +240,7 @@ function Plans({ owner }: { owner: string }) {
         >
           <View style={[wide && s.column, { gap: 24 }]}>
             {header}
-            {wide && features}
+            {(wide || plansPilot) && features}
           </View>
           <View
             style={[
@@ -382,12 +420,14 @@ function Plans({ owner }: { owner: string }) {
               </Text>
             </Pressable>
           </View>
-          {!wide && features}
+          {!wide && !plansPilot && features}
         </Reveal>
-        <Text style={[u.note, { textAlign: 'center' }]}>
-          Con el plan gratuito conservas tu ruta, tus textos, tus monedas y todos los premios que
-          has ganado.
-        </Text>
+        {!plansPilot && (
+          <Text style={[u.note, { textAlign: 'center' }]}>
+            Con el plan gratuito conservas tu ruta, tus textos, tus monedas y todos los premios que
+            has ganado.
+          </Text>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

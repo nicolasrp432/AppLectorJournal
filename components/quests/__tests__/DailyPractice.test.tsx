@@ -2,6 +2,7 @@ import React from 'react';
 import { router } from 'expo-router';
 import { DailyPractice } from '../DailyPractice';
 
+jest.mock('../LearningPlan', () => ({ usePlan: () => 'free' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../useAppearance', () => ({

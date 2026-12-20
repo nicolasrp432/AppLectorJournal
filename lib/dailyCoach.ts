@@ -111,14 +111,26 @@ function build(data: Data, now: number, goal: Goal): DayPlan {
   if (!probe && (due || goal === 'Ritmo')) [steps[0], steps[1]] = [steps[1], steps[0]];
   return { day, goal, steps };
 }
-export function dailyCoach(data: Data, now: number) {
+// A rotating pair independent of history. An attempt made in free practice
+// counts too. Never overwrite a reader's saved personal plan on downgrade.
+function dailyPair(day: number): DayPlan {
+  const quick = ['schulte', 'wordspan', 'shapes', 'loci', 'center'] as const;
+  const reading = ['rhythm', 'freereading'] as const;
+  return {
+    day,
+    goal: 'Equilibrio',
+    steps: [task(quick[day % quick.length], 2), task(reading[day % reading.length], 3)],
+  };
+}
+
+export function dailyCoach(data: Data, now: number, personal = true) {
   const { attempts = [], checks = [], journal, coach } = data;
   const day = calendarDay(now);
-  const minutes = coach?.minutes ?? 5;
-  const goal = coach?.goal ?? 'Equilibrio';
+  const minutes = personal ? (coach?.minutes ?? 5) : 5;
+  const goal = personal ? (coach?.goal ?? 'Equilibrio') : 'Equilibrio';
   const saved = coach?.plan;
-  const started = saved?.day === day && saved.goal === goal;
-  const plan = started ? saved : build(data, now, goal);
+  const savedToday = personal && saved?.day === day && saved.goal === goal;
+  const plan = !personal ? dailyPair(day) : savedToday ? saved : build(data, now, goal);
   const today = new Map<string, Attempt>();
   for (const a of attempts) {
     if (a.at > now || calendarDay(a.at) !== day) continue;
@@ -163,7 +175,7 @@ export function dailyCoach(data: Data, now: number) {
     goal,
     day,
     plan,
-    started,
+    started: personal ? savedToday : count > 0,
     steps,
     count,
     total: steps.filter((s) => !s.unavailable).length,
@@ -193,4 +205,18 @@ function describe(a: Attempt) {
     case 'practice':
       return 'Nivel ' + (a.level + 1) + ' completado';
   }
+}
+
+// A rolling goal, independent of consecutive-day streaks and paid access.
+export function practiceWeek(attempts: readonly Attempt[], now: number) {
+  const day = calendarDay(now);
+  const practiced = new Set<number>();
+  for (const attempt of attempts) {
+    if (attempt.at <= now && attempt.at > 0) practiced.add(calendarDay(attempt.at));
+  }
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    day: day - 6 + i,
+    done: practiced.has(day - 6 + i),
+  }));
+  return { days, count: days.filter((d) => d.done).length };
 }

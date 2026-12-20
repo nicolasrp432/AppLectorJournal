@@ -30,11 +30,11 @@ serve(async (req) => {
 
     // Una sola cuota antes de contactar al proveedor. Si falla el contador,
     // conservar la guía local en lugar de consumir peticiones sin límite.
-    const { data: allowed, error } = await auth.supabase.rpc('consume_ai_quota', {
-      p_fn: 'ai-chat', p_limit: 40, p_window_sec: 3600,
-    });
-    if (error || typeof allowed !== 'boolean') return fail(503, 'No se pudo verificar el cupo.');
-    if (!allowed) return fail(429, 'Límite horario de consultas alcanzado.');
+    const { data: access, error } = await auth.supabase.rpc('lectorlab_tutor_access');
+    if (!error && access === 'denied') return fail(402, 'El tutor requiere Premium.');
+    if (!error && access === 'hour') return fail(429, 'Límite horario de consultas alcanzado.');
+    if (!error && access === 'day') return fail(429, 'Límite diario de consultas alcanzado.');
+    if (error || access !== 'ok') return fail(503, 'No se pudo verificar el cupo.');
 
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,

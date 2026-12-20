@@ -1,4 +1,4 @@
-import { dailyCoach, durations, goals } from '../dailyCoach';
+import { dailyCoach, durations, goals, practiceWeek } from '../dailyCoach';
 import { baseline, type Attempt } from '../training';
 import { record, type ReadingResult } from '../serials';
 
@@ -68,4 +68,43 @@ it('skips a check invalidated by a later reread without giving credit', () => {
   );
   expect(result.steps[0]).toMatchObject({ unavailable: true, done: false });
   expect(result.next?.id).not.toBe('check');
+});
+
+it('rotates ten free pairs, counts free practice, preserves personal settings', () => {
+  const coach = { minutes: 15, goal: 'Memoria' } as const;
+  const data = {
+    journal,
+    attempts: [test],
+    coach: { ...coach, plan: dailyCoach({ coach, journal }, now).plan },
+  };
+  const pairs = new Set<string>();
+  for (let i = 0; i < 10; i++) {
+    const at = now + i * day;
+    const free = dailyCoach(data, at, false);
+    expect(free.steps).toEqual(dailyCoach({}, at, false).steps);
+    expect(free).toMatchObject({ total: 2, remaining: 5, minutes: 5, started: false });
+    const ids = free.steps.map((s) => s.id);
+    pairs.add(ids.join(','));
+    const attempts: Attempt[] = ids.map((exercise) => ({
+      kind: 'practice',
+      exercise,
+      level: 0,
+      at,
+    }));
+    expect(dailyCoach({ attempts: [...attempts, ...attempts] }, at, false)).toMatchObject({
+      count: 2,
+      next: undefined,
+      started: true,
+      remaining: 0,
+    });
+  }
+  expect(pairs.size).toBe(10);
+  expect(dailyCoach(data, now, true)).toMatchObject({ ...coach, plan: data.coach.plan });
+});
+
+it('counts only distinct practice dates in the last seven local days', () => {
+  const attempts = [0, 0, 2, 6, 7, -1].map((n) => ({ ...test, at: now - n * day }));
+  const week = practiceWeek(attempts, now);
+  expect(week.count).toBe(3);
+  expect(week.days.map((d) => d.done)).toEqual([true, false, false, false, true, false, true]);
 });

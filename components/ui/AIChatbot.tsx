@@ -4,6 +4,8 @@ import {
   ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { extended } from '../../lib/learningPlan';
+import { usePlan } from '../quests/LearningPlan';
 import { EXERCISES } from '../../constants/exercises';
 import { questionLimit, strategies, tutorError, tutorRequest, type TutorTurn } from '../../lib/tutor';
 import { invokeEdgeFunction } from '../../lib/supabase';
@@ -39,6 +41,8 @@ export function AIChatbot(props: Props) {
 }
 
 function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
+  const plan = usePlan();
+  const localOnly = guest || !extended(plan);
   const exercise = exerciseId ? EXERCISES[exerciseId] : undefined;
   const skill = mission?.skill ?? exercise?.title ?? 'Lectura y memoria';
   const stage = mission?.stage ?? exercise?.category ?? 'Práctica';
@@ -65,7 +69,7 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
 
   const send = async () => {
     const question = input.trim();
-    if (busy.current || guest || !question) return;
+    if (busy.current || localOnly || !question) return;
     busy.current = true;
     setError('');
     setActive(undefined);
@@ -137,14 +141,14 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
               {active === 'technique' ? technique : active === 'example' ? example : check}
             </Text>}
           </View>
-          {guest ? <View style={u.card}>
+          {localOnly ? <View style={u.card}>
             <Text style={u.label}>Tutor con IA</Text>
-            <Text style={u.body}>Para conversar con el tutor, inicia sesión desde la pantalla de inicio. La guía y el ejemplo están disponibles sin cuenta.</Text>
+            <Text style={u.body}>{plan === 'pending' ? 'Comprobando tu plan…' : plan === 'offline' ? 'No pudimos comprobar tu plan. Las pistas y los ejemplos siguen disponibles.' : plan === 'legacy' ? 'Para conversar con el tutor, inicia sesión desde la pantalla de inicio. La guía y el ejemplo están disponibles sin cuenta.' : 'Las pistas y los ejemplos son gratuitos. Con Premium también puedes hacer hasta 10 consultas al día al tutor.'}</Text>
             {onClose && <Pressable onPress={onClose} accessibilityRole="button" style={styles.send}>
               <Text style={styles.sendText}>Volver a la actividad</Text>
             </Pressable>}
           </View> : <>
-            {!turns.length && !pending && <Text style={u.note}>Puedes pedir una estrategia o un ejemplo diferente. La IA puede equivocarse. Comprueba sus pistas con el texto.</Text>}
+            {!turns.length && !pending && <Text style={u.note}>{plan === 'premium' ? 'Hasta 10 consultas al día. El cupo se renueva a las 00:00 UTC.' : 'Puedes pedir una estrategia o un ejemplo diferente.'} La IA puede equivocarse. Comprueba sus pistas con el texto.</Text>}
             {turns.map((turn, i) => <View key={i} style={styles.turn}>
               <Text selectable style={[u.body, styles.question]}>{turn.question}</Text>
               <View style={u.card}>
@@ -171,7 +175,7 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
           </>}
         </ScrollView>
 
-        {!guest && <View style={styles.composer}>
+        {!localOnly && <View style={styles.composer}>
           <Text style={u.note}>Al enviar, compartes con Gemini tu pregunta, hasta tres intercambios del chat y el tema del ejercicio. Evita datos privados.</Text>
           <TextInput value={input} onChangeText={setInput} maxLength={questionLimit} multiline
             placeholder="¿Cómo puedo abordar este reto?" placeholderTextColor="#596b62"

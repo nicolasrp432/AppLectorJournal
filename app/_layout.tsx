@@ -22,6 +22,7 @@ import {
 import { supabase } from '../lib/supabase';
 import {useLearningSync} from '../store/useLearningSync';
 import {useTrainingSync} from '../store/useTrainingSync';
+import { LearningPlan } from '../components/quests/LearningPlan';
 import { useTrail } from '../store/useTrail';
 import { bindAccount, refreshAccount, useAccountSync } from '../store/useAccountSync';
 import { useProgressStore } from '../store/useProgressStore';
@@ -150,6 +151,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
+      <LearningPlan>
       <Stack screenOptions={{ headerShown: false, contentStyle:{backgroundColor:paper}, animation:reduced?'none':'fade' }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
@@ -162,6 +164,7 @@ export default function RootLayout() {
           options={{ presentation: 'fullScreenModal', animation: reduced?'none':'slide_from_bottom' }}
         />
       </Stack>
+      </LearningPlan>
       <Opening/>
     </GestureHandlerRootView>
   );

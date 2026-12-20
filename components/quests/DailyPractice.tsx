@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { usePlan } from './LearningPlan';
+import { extended } from '../../lib/learningPlan';
 import { dailyCoach, stepTitle } from '../../lib/dailyCoach';
 import { useReader } from '../../store/useReaderSettings';
 import { useAppearance } from './useAppearance';
@@ -9,7 +11,11 @@ import { font, u, useNow } from './ui';
 
 export function DailyPractice() {
   const { accent, tint } = useAppearance();
-  const { minutes, count, total, next } = dailyCoach(useReader(), Math.max(useNow(), Date.now()));
+  const { minutes, count, total, next } = dailyCoach(
+    useReader(),
+    Math.max(useNow(), Date.now()),
+    extended(usePlan()),
+  );
   return (
     <Pressable
       accessibilityRole="button"

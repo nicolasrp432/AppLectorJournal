@@ -14,6 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { extended, included } from '../lib/learningPlan';
+import { usePlan, PlanLink } from '../components/quests/LearningPlan';
 import { serials } from '../constants/serials';
 import { calendarDay } from '../lib/activity';
 import {
@@ -94,6 +96,12 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
   const scroll = useRef<ScrollView>(null);
   const current = season(journal, world);
   const { completed, nextLab, next, sealed } = progress(current);
+  const access = usePlan();
+  const full = extended(access);
+  const canRead = (n: number) => included(access, world, n, !!current.stories[n]);
+  const canPlay = (stage: Stage) =>
+    included(access, world, stage * 2, stage <= current.seals || !!current.stories[stage * 2]);
+  const limit = nextLab ? !canPlay(nextLab) : !!next && !canRead(next);
   const series = serials[world];
   const theme = themes[world];
   const due = schedule(journal, world);
@@ -112,6 +120,10 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
     pageTop();
   }
   function launch(item: Launch) {
+    if (item.kind === 'reading' ? !canRead(item.session.number) : !canPlay(item.stage)) {
+      close();
+      return;
+    }
     saved.current = false;
     setScreen(item);
   }
@@ -194,28 +206,50 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
           </Text>
         </View>
       </View>
-      <Text style={u.body}>
-        {sealed
-          ? 'Has conseguido los cuatro sellos. Puedes repetir cualquier episodio o continuar en otro mundo.'
-          : nextLab
-            ? 'Pon a prueba lo que aprendiste en un caso nuevo. Resuélvelo para ganar el sello de este tramo.'
-            : completed
-              ? 'Episodio ' + next + ' · ' + series.episodes[next! - 1].title
-              : series.hook}
-      </Text>
-      <Button
-        icon={sealed ? 'albums-outline' : nextLab ? 'ribbon-outline' : 'arrow-forward'}
-        label={
-          sealed
-            ? 'Explorar otras series'
-            : nextLab
-              ? (current.retries ? 'Reintentar reto' : 'Reto de dominio') + ' · ' + nextLab + '/4'
-              : completed
-                ? 'Leer episodio ' + next
-                : 'Leer el primer episodio'
-        }
-        run={sealed ? toggle : nextLab ? () => lab(nextLab) : () => read(next!)}
-      />
+      {limit ? (
+        <>
+          <Text style={u.body}>
+            Has completado el tramo incluido. Puedes volver a leer tus episodios o seguir en otro
+            mundo.
+          </Text>
+          <Button label="Explorar otras series" icon="albums-outline" run={toggle} />
+          <PlanLink
+            label={
+              next
+                ? 'Continuar con «' + series.episodes[next - 1].title + '»'
+                : 'Continuar la serie'
+            }
+          />
+        </>
+      ) : (
+        <>
+          <Text style={u.body}>
+            {sealed
+              ? 'Has conseguido los cuatro sellos. Puedes repetir cualquier episodio o continuar en otro mundo.'
+              : nextLab
+                ? 'Pon a prueba lo que aprendiste en un caso nuevo. Resuélvelo para ganar el sello de este tramo.'
+                : completed
+                  ? 'Episodio ' + next + ' · ' + series.episodes[next! - 1].title
+                  : series.hook}
+          </Text>
+          <Button
+            icon={sealed ? 'albums-outline' : nextLab ? 'ribbon-outline' : 'arrow-forward'}
+            label={
+              sealed
+                ? 'Explorar otras series'
+                : nextLab
+                  ? (current.retries ? 'Reintentar reto' : 'Reto de dominio') +
+                    ' · ' +
+                    nextLab +
+                    '/4'
+                  : completed
+                    ? 'Leer episodio ' + next
+                    : 'Leer el primer episodio'
+            }
+            run={sealed ? toggle : nextLab ? () => lab(nextLab) : () => read(next!)}
+          />
+        </>
+      )}
     </View>
   );
   const revisit = (
@@ -263,19 +297,25 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
       )}
     </View>
   );
+  const visibleStages = stages.filter((stage) => canRead(stage * 2 - 1) || canPlay(stage));
   const path = (
     <View style={{ gap: 12 }}>
-      <Text style={u.h2}>Los cuatro tramos</Text>
+      <Text style={u.h2}>{visibleStages.length === 4 ? 'Los cuatro tramos' : 'Tu recorrido'}</Text>
       <Text style={u.note}>
-        Cada dos episodios encontrarás un reto de dominio. Superarlo abre el siguiente tramo.
+        {full
+          ? 'Cada dos episodios encontrarás un reto de dominio. Superarlo abre el siguiente tramo.'
+          : world === 1
+            ? 'Serie completa incluida. Gana un sello cada dos episodios.'
+            : 'El primer tramo incluye dos episodios y un reto. Conservas los que ya completaste.'}
       </Text>
-      {stages.map((stage) => {
+      {visibleStages.map((stage) => {
         const unlocked = stage <= current.seals + 1;
         return (
           <View key={stage} style={s.segment}>
             {[stage * 2 - 1, stage * 2].map((n) => {
               const item = series.episodes[n - 1];
               const done = !!current.stories[n];
+              if (!canRead(n)) return null;
               const available = done || next === n;
               return (
                 <Stop
@@ -289,17 +329,28 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
                 />
               );
             })}
-            <Stop
-              color="#8C510D"
-              eyebrow={'Dominio ' + stage + (stage <= current.seals ? ' · Sello ganado' : '')}
-              title={kinds[Math.floor((world - 1) / 2)]}
-              enabled={unlocked && completed >= stage * 2}
-              icon={stage <= current.seals ? 'ribbon' : 'ribbon-outline'}
-              run={() => lab(stage)}
-            />
+            {canPlay(stage) && (
+              <Stop
+                color="#8C510D"
+                eyebrow={'Dominio ' + stage + (stage <= current.seals ? ' · Sello ganado' : '')}
+                title={kinds[Math.floor((world - 1) / 2)]}
+                enabled={unlocked && completed >= stage * 2}
+                icon={stage <= current.seals ? 'ribbon' : 'ribbon-outline'}
+                run={() => lab(stage)}
+              />
+            )}
           </View>
         );
       })}
+      {!limit && visibleStages.length < 4 && access === 'free' && (
+        <Text style={u.note}>
+          Premium incluye los tres tramos siguientes. Puedes completar gratis los cuatro del mundo
+          1.
+        </Text>
+      )}
+      {!full && world !== 1 && (
+        <Link icon="book-outline" label="Ir a la serie completa del mundo 1" run={() => go(1)} />
+      )}
     </View>
   );
   const stats = (
@@ -311,12 +362,16 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
           : all.week + ' de 3 episodios esta semana'}
       </Text>
       <Text style={u.note}>
-        A tres episodios por semana, las seis series duran unas 16 semanas. Puedes ir a tu ritmo.
+        {full
+          ? 'A tres episodios por semana, las seis series duran unas 16 semanas. Puedes ir a tu ritmo.'
+          : 'Tienes 18 episodios y 9 retos incluidos. Completa la primera serie y prueba un tramo en cada uno de los otros cinco mundos.'}
       </Text>
       <Text style={[u.note, { fontFamily: font.bodyBold }]}>
         {all.completed}/48 episodios · {all.seals}/24 sellos
       </Text>
-      <Text style={u.note}>Para retomar tus historias en otro dispositivo, activa los mundos en Progreso.</Text>
+      <Text style={u.note}>
+        Para retomar tus historias en otro dispositivo, activa los mundos en Progreso.
+      </Text>
     </View>
   );
   return (
@@ -382,6 +437,11 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
                           0{w} · {themes[w].title}
                         </Text>
                         <Text style={s.bold}>{serials[w].name}</Text>
+                        {!full && (
+                          <Text style={[u.note, { color: accent }]}>
+                            {w === 1 ? 'Serie completa incluida' : 'Primer tramo incluido'}
+                          </Text>
+                        )}
                         <Text style={u.note}>
                           {reading.completed}/8 episodios ·{' '}
                           {review ? 'Repasar hoy' : seriesState.seals + '/4 sellos'}
@@ -443,7 +503,7 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
                 onFinish={(passed) => finish({ ...screen, passed })}
               />
             ) : (
-              <SerialResult {...screen} onClose={close} onLaunch={launch} />
+              <SerialResult limited={limit} {...screen} onClose={close} onLaunch={launch} />
             )}
           </SafeAreaView>
         </Modal>

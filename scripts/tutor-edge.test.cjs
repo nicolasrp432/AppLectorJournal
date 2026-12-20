@@ -13,7 +13,7 @@ function runtime() {
     SUPABASE_URL: 'https://test.invalid', SUPABASE_ANON_KEY: 'public-test',
     GEMINI_API_KEY: 'private-test', ALLOWED_ORIGINS: 'https://app.invalid',
   };
-  const state = {quota:true, calls:0, reservations:0, status:200, env};
+  const state = {quota:'ok', calls:0, reservations:0, status:200, env};
   const userToken = 'session-test';
   const client = (_url, _key, options) => ({
     auth: {getUser: async token => {
@@ -84,17 +84,20 @@ test('el tutor autentica antes de procesar preguntas y medir cuota', async () =>
 
 test('la cuota falla de forma segura, sin filtrar errores de Gemini ni volver a cobrar',async()=>{
   const s=runtime();
-  s.quota=false; await s.run(429);
+  s.quota='denied'; await s.run(402);
+  s.quota='day'; assert.match(await s.run(429),/diario/);
+  s.quota=true; await s.run(503);
+  s.quota='hour'; await s.run(429);
   s.quota=null; await s.run(503);
   assert.equal(s.calls,0);
-  s.quota=true;
+  s.quota='ok';
   s.status=500; await s.run(503);
   s.status=0; await s.run(503);
   s.status=200;
   assert.deepEqual(JSON.parse(await s.run(200)),{text:'¿Qué ha cambiado?'});
-  assert.equal(s.reservations,5);
+  assert.equal(s.reservations,8);
   assert.equal(s.calls,3);
-  assert.deepEqual(s.rpc,['consume_ai_quota',{p_fn:'ai-chat',p_limit:40,p_window_sec:3600}]);
+  assert.deepEqual(s.rpc,['lectorlab_tutor_access',undefined]);
   assert.ok(!s.model.url.includes(s.env.GEMINI_API_KEY));
   assert.equal(s.model.headers['x-goog-api-key'],s.env.GEMINI_API_KEY);
   assert.match(s.model.payload.systemInstruction.parts[0].text,/Práctica adicional/);

@@ -88,3 +88,19 @@ it.each(['slow', 'owner'])('ignores a stale response (%s)', async (mode) => {
   await act(async () => finish());
   expect(shown()).toBe(false);
 });
+it('limits the LectorLab plan campaign to the internal plan screen', async () => {
+  rpc.mockResolvedValueOnce({ data: 'premium' });
+  await mount();
+  await act(async () => tree.root.findByProps({ label: 'Ver planes' }).props.run());
+  expect(router.push).toHaveBeenCalledWith('/premium');
+  expect(shown()).toBe(false);
+});
+it.each(['https://external.invalid', { url: 'https://external.invalid' }, 'partner'])(
+  'rejects unknown creatives %j',
+  async (data) => {
+    rpc.mockResolvedValueOnce({ data });
+    await mount();
+    expect(shown()).toBe(false);
+    expect(router.push).not.toHaveBeenCalled();
+  },
+);

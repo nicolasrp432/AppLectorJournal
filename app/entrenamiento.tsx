@@ -17,6 +17,7 @@ import { useReader, useReaderSettings } from '../store/useReaderSettings';
 import { saveOutcome } from '../store/serialProgress';
 import {
   dailyCoach,
+  practiceWeek,
   durations,
   goals,
   stepTitle,
@@ -24,9 +25,11 @@ import {
   type CoachSettings,
 } from '../lib/dailyCoach';
 import { activities } from '../lib/dailyPractice';
-import { calendarDay } from '../lib/activity';
+import { asLocalDate, calendarDay } from '../lib/activity';
 import { diagnostics } from '../lib/training';
 import { serials } from '../constants/serials';
+import { extended } from '../lib/learningPlan';
+import { usePlan, PlanLink } from '../components/quests/LearningPlan';
 import { AfterPractice } from '../components/quests/AfterPractice';
 import { Guide } from '../components/quests/Guide';
 import { Segment, voices } from '../components/quests/Coach';
@@ -67,12 +70,16 @@ export default function Training() {
 
 function Session({ owner }: { owner: string }) {
   const reader = useReader();
+  const access = usePlan();
+  const personal = extended(access);
+  const participated = useRef<number | undefined>(undefined);
   React.useEffect(() => {
     if (reader.trainingSync) refreshTraining();
   }, [reader.trainingSync]);
   const now = Math.max(useNow(), Date.now());
   const { goal, minutes, steps, plan, started, count, total, next, day, probe, remaining } =
-    dailyCoach(reader, now);
+    dailyCoach(reader, now, personal);
+  const week = practiceWeek(reader.attempts ?? [], now);
   const { paper, accent, tint } = useAppearance();
   const failed = useReaderSettings((s) => s.failed);
   const [open, launch] = useState<Open>();
@@ -83,11 +90,12 @@ function Session({ owner }: { owner: string }) {
   const [editing, edit] = useState(false);
   const save = (value: CoachSettings) => {
     if (useTrail.getState().owner !== owner || day !== calendarDay(Date.now())) return false;
-    useReaderSettings.getState().save(owner, { coach: value });
+    if (personal) useReaderSettings.getState().save(owner, { coach: value });
     return true;
   };
   const run = (step: CoachStep) => {
     if (step.done || step.unavailable || !save({ minutes, goal, plan })) return;
+    participated.current = day;
     launch({ step, probe, at: Date.now() });
   };
   const close = () => {
@@ -105,60 +113,73 @@ function Session({ owner }: { owner: string }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/ruta'));
   const profile = (
     <View style={{ gap: 14, flex: wide ? 1 : undefined }}>
-      <Segment
-        values={durations.map((m) => m + ' min')}
-        selected={durations.indexOf(minutes)}
-        onChange={(i) => save({ goal, minutes: durations[i], plan: started ? plan : undefined })}
-      />
-      <View style={[u.between, { flexWrap: 'wrap' }]}>
-        <Text style={u.body}>Objetivo</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: editing }}
-          onPress={() => edit(!editing)}
-          style={[u.row, { minHeight: 44, paddingHorizontal: 10 }]}
-        >
-          <Text style={[u.body, { color: accent, fontFamily: font.bodyBold }]}>{goal}</Text>
-          <Ionicons name={editing ? 'chevron-up' : 'chevron-down'} size={17} color={accent} />
-        </Pressable>
-      </View>
-      {editing && (
-        <Reveal reduced={reduced} style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {goals.map((g) => (
-              <Pressable
-                key={g}
-                accessibilityRole="button"
-                accessibilityState={{ selected: goal === g }}
-                onPress={() => {
-                  if (g !== goal) save({ minutes, goal: g });
-                  edit(false);
-                }}
-                style={{
-                  backgroundColor: g === goal ? accent : tint,
-                  borderRadius: 14,
-                  minHeight: 44,
-                  width: '48%',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <Text
-                  style={[
-                    u.body,
-                    { fontFamily: font.bodyBold, color: g === goal ? 'white' : accent },
-                  ]}
-                >
-                  {g}
-                </Text>
-              </Pressable>
-            ))}
+      {personal ? (
+        <>
+          <Segment
+            values={durations.map((m) => m + ' min')}
+            selected={durations.indexOf(minutes)}
+            onChange={(i) =>
+              save({ goal, minutes: durations[i], plan: started ? plan : undefined })
+            }
+          />
+          <View style={[u.between, { flexWrap: 'wrap' }]}>
+            <Text style={u.body}>Objetivo</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: editing }}
+              onPress={() => edit(!editing)}
+              style={[u.row, { minHeight: 44, paddingHorizontal: 10 }]}
+            >
+              <Text style={[u.body, { color: accent, fontFamily: font.bodyBold }]}>{goal}</Text>
+              <Ionicons name={editing ? 'chevron-up' : 'chevron-down'} size={17} color={accent} />
+            </Pressable>
           </View>
-          <Text style={u.note}>
-            Cambiar el objetivo reorganiza el plan. Tu actividad de hoy se conserva y los repasos
-            pendientes tienen prioridad.
+          {editing && (
+            <Reveal reduced={reduced} style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {goals.map((g) => (
+                  <Pressable
+                    key={g}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: goal === g }}
+                    onPress={() => {
+                      if (g !== goal) save({ minutes, goal: g });
+                      edit(false);
+                    }}
+                    style={{
+                      backgroundColor: g === goal ? accent : tint,
+                      borderRadius: 14,
+                      minHeight: 44,
+                      width: '48%',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text
+                      style={[
+                        u.body,
+                        { fontFamily: font.bodyBold, color: g === goal ? 'white' : accent },
+                      ]}
+                    >
+                      {g}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={u.note}>
+                Cambiar el objetivo reorganiza el plan. Tu actividad de hoy se conserva y los
+                repasos pendientes tienen prioridad.
+              </Text>
+            </Reveal>
+          )}
+        </>
+      ) : (
+        <View style={{ gap: 6 }}>
+          <Text style={[u.label, { color: accent }]}>Reto diario · 5 min</Text>
+          <Text style={u.body}>
+            Dos ejercicios distintos cada día. También cuentan si los haces en modo libre.
           </Text>
-        </Reveal>
+        </View>
       )}
       <Reveal
         key={next?.id ?? 'end'}
@@ -186,7 +207,9 @@ function Session({ owner }: { owner: string }) {
           {hint ??
             'Has completado ' +
               count +
-              ' actividades. Mañana tendrás una sesión nueva según tus resultados.'}
+              (personal
+                ? ' actividades. Mañana tendrás una sesión nueva según tus resultados.'
+                : ' actividades. Mañana te espera otra combinación.')}
         </Text>
         {next ? (
           <Button
@@ -198,9 +221,21 @@ function Session({ owner }: { owner: string }) {
           <Button secondary label="Ver mi aprendizaje" run={() => router.push('/aprendizaje')} />
         )}
       </Reveal>
-      {!failed && !open && !next && started && count > 0 && count === total && (
-        <AfterPractice key={day} owner={owner} />
+      {!personal && (
+        <Link
+          icon="grid-outline"
+          label="Practicar sin límite"
+          run={() => router.navigate('/(tabs)/ejercicios')}
+        />
       )}
+      {(access === 'free' || access === 'legacy') &&
+        participated.current === day &&
+        !failed &&
+        !open &&
+        !next &&
+        started &&
+        count > 0 &&
+        count === total && <AfterPractice key={day} owner={owner} />}
       {failed && (
         <Text accessibilityRole="alert" style={u.body}>
           No se pudo guardar la sesión en este dispositivo.
@@ -333,8 +368,75 @@ function Session({ owner }: { owner: string }) {
               />
             )}
             <Text style={u.note}>
-              Los tiempos son aproximados. Puedes ampliar la sesión o retomarla hoy. Cada ejercicio terminado cuenta una vez.
+              Los tiempos son aproximados. Puedes retomar la sesión hoy. Cada ejercicio terminado
+              cuenta una vez.
             </Text>
+            {access !== 'legacy' && (
+              <View style={{ gap: 10 }}>
+                <View style={[u.between, { flexWrap: 'wrap' }]}>
+                  <Text style={[u.label, { color: accent }]}>Últimos 7 días</Text>
+                  <Text
+                    style={[u.note, { fontFamily: font.bodyBold, color: accent }]}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {week.count >= 3
+                      ? 'Meta lograda · ' + week.count + ' días'
+                      : week.count + ' de 3 días'}
+                  </Text>
+                </View>
+                <View style={u.between}>
+                  {week.days.map((d) => {
+                    const date = asLocalDate(d.day);
+                    return (
+                      <View
+                        key={d.day}
+                        accessible
+                        accessibilityLabel={
+                          date.toLocaleDateString('es-ES', {
+                            weekday: 'long',
+                            day: 'numeric',
+                            month: 'long',
+                          }) + (d.done ? ', con práctica' : ', sin práctica')
+                        }
+                        style={{ gap: 5, alignItems: 'center', flex: 1 }}
+                      >
+                        <Text style={u.note}>
+                          {d.day === day
+                            ? 'Hoy'
+                            : ['D', 'L', 'M', 'X', 'J', 'V', 'S'][date.getDay()]}
+                        </Text>
+                        <View
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: 14,
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            backgroundColor: d.done ? accent : tint,
+                            borderWidth: d.day === day ? 1 : 0,
+                            borderColor: accent,
+                          }}
+                        >
+                          {d.done ? (
+                            <Ionicons name="checkmark" size={18} color="white" />
+                          ) : (
+                            <Text style={[u.note, { color: accent }]}>{date.getDate()}</Text>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+                <Text style={u.note}>
+                  {week.count >= 3
+                    ? 'Has alcanzado tu meta de práctica. Puedes descansar o explorar una historia.'
+                    : 'Completa un ejercicio en tres días distintos. No hace falta que sean seguidos.'}
+                </Text>
+              </View>
+            )}
+            {!personal && next && (
+              <PlanLink label="Elegir objetivo, duración y repasos personalizados" />
+            )}
           </View>
         </View>
       </ScrollView>
@@ -376,7 +478,7 @@ function Session({ owner }: { owner: string }) {
           <Practice
             key={current.id}
             initial={current.id}
-            adaptive
+            adaptive={personal}
             origin="Mi sesión"
             sessionRound={
               reader.attempts?.filter(
