@@ -18,7 +18,7 @@ interface Props {
   exerciseId?: string;
   onClose?: () => void;
   guest?: boolean;
-  mission?: { id: string; step: string; skill: string; stage: string; hint: string; example?: string };
+  mission?: { id: string; step: string; skill: string; stage: string; hint: string; technique?: string; check?: string; example?: string };
 }
 
 const examples: Record<string, string> = {
@@ -47,7 +47,9 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
   const skill = mission?.skill ?? exercise?.title ?? 'Lectura y memoria';
   const stage = mission?.stage ?? exercise?.category ?? 'Práctica';
   const id = mission?.id ?? exercise?.id ?? 'general';
-  const [technique, check] = strategies[id] ?? strategies.general;
+  const [fallbackTip, fallbackCheck] = strategies[id] ?? strategies.general;
+  const technique = mission?.technique ?? fallbackTip;
+  const check = mission?.check ?? fallbackCheck;
   const hint = mission?.hint ?? technique;
   const example = mission?.example ?? examples[exerciseId ?? ''] ?? 'Imagina que preparas una charla sobre el tema. ¿Qué idea quieres que recuerden al salir y qué ejemplo podrías usar?';
   const [active, setActive] = useState<'example' | 'check' | 'technique'>();
@@ -127,7 +129,7 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
             <Text style={u.body}>{hint}</Text>
             <View style={[u.row, {flexWrap:'wrap', gap:8}]}>
               {(['technique', 'example', 'check'] as const).map(key => {
-                if (key === 'technique' && !mission) return null;
+                if (key === 'technique' && (!mission || technique === hint)) return null;
                 const label = key === 'technique' ? 'Una pista' : key === 'example' ? 'Ver otro ejemplo' : 'Cómo comprobarlo';
                 const selected = active === key;
                 return <Pressable key={key} accessibilityRole="button" accessibilityState={{expanded:selected}}

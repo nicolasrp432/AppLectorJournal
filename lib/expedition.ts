@@ -1,7 +1,6 @@
 import type { Mode } from './trail';
 
-// A diferencia del saldo de la ruta clásica, estos XP son acumulativos.
-// Se calculan tras la fusión de intentos sin escribir incrementos en el perfil.
+// El servidor acredita solo la diferencia tras fusionar los intentos.
 export const xpFor = (mode:Mode) => mode==='new'?50:mode==='review'?25:0;
 export const expeditionXP = ({completed,reviewed}:{completed:number;reviewed:number}) =>
   completed*xpFor('new') + reviewed*xpFor('review');

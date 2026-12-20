@@ -78,6 +78,23 @@ export const useReaderSettings = create<DeviceSettings>()(
   ),
 );
 
+// Never overwrite an explicit pause, even if storage finishes loading after auth.
+export function startReaderSync(owner: string) {
+  const start = () => {
+    const { readers, save, failed } = useReaderSettings.getState();
+    if (owner && owner !== 'guest' && owner !== 'local' && !failed &&
+        useTrail.getState().owner === owner && readers[owner]?.trainingSync === undefined)
+      save(owner, { trainingSync: true });
+  };
+  if (useReaderSettings.persist.hasHydrated()) start();
+  else {
+    const stop = useReaderSettings.persist.onFinishHydration(() => {
+      stop();
+      start();
+    });
+  }
+}
+
 export function useReader() {
   const owner = useTrail((s) => s.owner) ?? 'guest';
   return useReaderSettings((s) => s.readers[owner] ?? defaults);

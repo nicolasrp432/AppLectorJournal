@@ -8,6 +8,9 @@ import {
   type CoastChapter,
 } from '../../lib/coastChallenges';
 import { useReader } from '../../store/useReaderSettings';
+import { routeTutor } from '../../lib/practiceTutor';
+import { coastSteps } from './coastSteps';
+import { AIChatbot } from '../ui/AIChatbot';
 import { Coach } from './Coach';
 import { Button, choiceProps, font, ink, Link, Meter, Reveal, serif, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
@@ -21,7 +24,8 @@ export function CoastChallenge(props: Props) {
 }
 
 function Chapter({ step, onClose, onSuccess, chapter }: Props & { chapter: CoastChapter }) {
-  const { accent, tint, paper } = useAppearance();
+  const { accent, tint, paper, guest } = useAppearance();
+  const [tutor, show] = useState(false);
   const reduced = useReduced();
   const { size, spaced } = useReader();
   const [started, start] = useState(false);
@@ -63,6 +67,15 @@ function Chapter({ step, onClose, onSuccess, chapter }: Props & { chapter: Coast
       prev.includes(choice) ? prev.filter((n) => n !== choice) : [...prev, choice],
     );
   };
+  if (tutor)
+    return (
+      <AIChatbot
+        mode="modal"
+        guest={guest}
+        onClose={() => show(false)}
+        mission={routeTutor(1, step, coastSteps[step - 1])}
+      />
+    );
   return (
     <View style={{ flex: 1, backgroundColor: paper }}>
       <View
@@ -78,6 +91,7 @@ function Chapter({ step, onClose, onSuccess, chapter }: Props & { chapter: Coast
         ]}
       >
         <Link label="Ruta" icon="arrow-back" run={onClose} />
+        <Link label="Tutor" icon="chatbubble-ellipses-outline" run={() => show(true)} />
         <Text style={[u.label, { color: accent, flexShrink: 1, textAlign: 'right' }]}>
           Paso {step.toString().padStart(2, '0')} · {chapter.skill}
         </Text>

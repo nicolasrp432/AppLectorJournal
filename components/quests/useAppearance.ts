@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { coastState } from '../../lib/coast';
 import { extraWorlds, worldStates } from '../../lib/worlds';
+import { readerXP } from '../../lib/readerXP';
 import { expeditionXP } from '../../lib/expedition';
 import { summary } from '../../lib/trail';
 import { useReader } from '../../store/useReaderSettings';
@@ -49,8 +50,6 @@ export function useAppearance(){
   };
 }
 
-// Adventure rewards are derived from this reader's results. Never credit them to the
-// classic purchase balance, and never write them again after a sync or a replay.
 export function useAdventure() {
   const attempts = useReader().attempts;
   const trail = useTrail((s) => s.trail);
@@ -59,5 +58,10 @@ export function useAdventure() {
   const valleyXP = expeditionXP(valley);
   const worlds = useMemo(() => worldStates(attempts ?? []), [attempts]);
   const extraXP = extraWorlds.reduce((sum, id) => sum + worlds[id].xp, 0);
-  return { coast, valley, valleyXP, worlds, extraXP, points: coast.xp + valleyXP + extraXP };
+  const owner = useTrail(s => s.owner);
+  const profile = useProfileStore(s => s.profile?.id === owner ? s.profile : null);
+  const owned = useRewardsStore(s => s.owner === owner ? s.owned : undefined);
+  const spent = useMemo(() => owned?.reduce((sum, id) => sum + (lookup(id)?.cost ?? 0), 0) ?? 0, [owned]);
+  const wallet = readerXP(coast.xp + valleyXP + extraXP, profile, spent);
+  return { coast, valley, valleyXP, worlds, extraXP, ...wallet };
 }

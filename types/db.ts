@@ -9,6 +9,7 @@ export interface Profile {
   bio: string;
   level: number;
   xp: number;
+  route_xp?: number;
   streak: number;
   last_active: string | null;
   created_at: string;

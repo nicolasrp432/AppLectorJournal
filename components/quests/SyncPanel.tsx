@@ -103,9 +103,8 @@ function Panel({ owner }: { owner: string }) {
         <Text style={[u.h2, { flex: 1, fontSize: 21 }]}>Progreso en la nube</Text>
       </View>
       <Text style={u.note}>
-        Tu perfil, compras y biblioteca se actualizan al entrar o volver a la app. Activa los mundos
-        en cada dispositivo para compartir tu sesión de hoy, diagnósticos, historias, repasos, retos
-        y clases favoritas con su punto de reproducción.
+        Al iniciar sesión se recuperan tu progreso, XP, compras y biblioteca.
+        Puedes pausar los mundos en este dispositivo y reactivarlos cuando quieras.
       </Text>
       <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
         <Text style={u.note}>
@@ -133,7 +132,7 @@ function Panel({ owner }: { owner: string }) {
           {statusText(valleyStatus, syncedAt)}
         </Text>
       </View>
-      {!both && (
+      {(!both || expanded) && (
         <Text style={u.note}>
           Supabase guarda fechas, niveles, tiempos, aciertos e ideas marcadas. El audio, las
           respuestas escritas y los borradores se quedan aquí. La partida de invitado se mantiene

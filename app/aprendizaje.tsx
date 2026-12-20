@@ -354,8 +354,7 @@ function Dashboard({ owner }: { owner: string }) {
           </View>
         </Reveal>
         <Text style={u.note}>
-          Para compartir tus diagnósticos y repasos, inicia sesión y activa los mundos en Progreso
-          en cada dispositivo.
+          Tus diagnósticos y repasos se sincronizan al iniciar sesión. Puedes pausarlo en tu perfil.
         </Text>
       </ScrollView>
       {activity && (

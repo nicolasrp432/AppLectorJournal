@@ -1175,7 +1175,7 @@ function AccountProfile() {
                   Versión: v1.0.0 (Beta)
                 </Text>
                 <Text style={styles.aboutText}>
-                  Puedes activar la sincronización de misiones en tu perfil. Los borradores se conservan en este dispositivo.
+                  Tus misiones se sincronizan al entrar. Puedes pausarlas en tu perfil. Los borradores se conservan en este dispositivo.
                 </Text>
 
                 <Pressable

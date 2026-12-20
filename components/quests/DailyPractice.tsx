@@ -14,7 +14,7 @@ export function DailyPractice() {
   const reader = useReader();
   const now = Math.max(useNow(), Date.now());
   const access = usePlan();
-  const { points } = useAdventure();
+  const { earned: points } = useAdventure();
   const base = dailyCoach(reader, now, extended(access));
   const extra = access === 'free' ? extraPractice(reader, now, points, base) : undefined;
   const { minutes, count, total, next } = extra ?? base;

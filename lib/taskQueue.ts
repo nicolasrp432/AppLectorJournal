@@ -79,6 +79,7 @@ export interface Mutation {
   table: string;
   type: MutationType;
   payload?: Record<string, any>;
+  xpDelta?: number;
   /** Filtro de igualdad para update/delete: { columna: valor }. */
   match?: Record<string, any>;
   onConflict?: string;
@@ -132,6 +133,12 @@ export async function enqueueMutation(
 
 async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean }> {
   try {
+    if (m.table === 'profiles' && m.type === 'update' && m.xpDelta !== undefined) {
+      const { error } = await supabase.rpc('credit_reader_activity', {
+        p_reader: m.match?.id, p_event: m.id, p_delta: m.xpDelta,
+      });
+      return { ok: !error, retry: !!error };
+    }
     const table = supabase.from(m.table);
     let query: any;
     switch (m.type) {

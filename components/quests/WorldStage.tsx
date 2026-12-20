@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ExtraWorld } from '../../lib/worlds';
+import { routeTutor } from '../../lib/practiceTutor';
 import { AIChatbot } from '../ui/AIChatbot';
 import { Coach } from './Coach';
 import { useAppearance } from './useAppearance';
@@ -32,14 +33,6 @@ export const routes: Record<MapWorld, WorldStep[]> = {
   6: world6Steps,
 };
 const games = { 2: World2, 3: World3, 4: World4, 6: World6 };
-function tutorFor(world: ExtraWorld, item: WorldStep) {
-  if (world === 2) return 'reading';
-  if (world === 3)
-    return /schulte|tabla|invers/i.test(item.title + ' ' + item.skill) ? 'schulte' : 'focus_circle';
-  if (world === 4 && /memoria|asoci|parej|recuerdo/i.test(item.skill)) return 'wordspan';
-  return 'comprehension';
-}
-
 export function WorldStage({
   world,
   step,
@@ -197,7 +190,7 @@ export function WorldStage({
             <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
               <AIChatbot
                 mode="modal"
-                exerciseId={tutorFor(world, item)}
+                mission={routeTutor(world, step, item)}
                 guest={guest}
                 onClose={close}
               />

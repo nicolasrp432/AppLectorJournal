@@ -6,6 +6,8 @@ import { useAdventure } from './useAppearance';
 import { activityReport } from '../../lib/activity';
 import { useReader } from '../../store/useReaderSettings';
 import { useSessionStore } from '../../store/useSessionStore';
+import { useTrainingStatus } from '../../store/useTrainingSync';
+import { useAccountStatus } from '../../store/useAccountSync';
 import { useTrail } from '../../store/useTrail';
 import { font, ink, u, useNow } from './ui';
 
@@ -21,6 +23,16 @@ export function useAdventureWeek() {
 }
 export function AdventureBar({ shop }: { shop: () => void }) {
   const { points } = useAdventure();
+  const account = useAccountStatus();
+  const training = useTrainingStatus();
+  const valley = useTrail((s) => s.syncStatus);
+  const loading =
+    !!account.owner &&
+    !points &&
+    (account.status === 'off' ||
+      account.status === 'busy' ||
+      training.status === 'busy' ||
+      valley === 'busy');
   const { streak } = useAdventureWeek();
   const style = { fontFamily: font.bodyBold, color: ink, fontSize: 16 };
   return (
@@ -38,13 +50,13 @@ export function AdventureBar({ shop }: { shop: () => void }) {
       </Pressable>
       <View style={{ width: 1, height: 18, backgroundColor: '#A5AA96' }} />
       <Pressable
-        accessibilityLabel={points + ' XP. Abrir tienda'}
+        accessibilityLabel={loading ? 'Recuperando XP. Abrir tienda' : points + ' XP. Abrir tienda'}
         accessibilityRole="button"
         onPress={shop}
         style={[u.row, { minHeight: 44, gap: 5, paddingHorizontal: 3 }]}
       >
         <Ionicons name="star" color="#CF890D" size={21} />
-        <Text style={style}>{points} XP</Text>
+        <Text style={style}>{loading ? '…' : points} XP</Text>
       </Pressable>
     </View>
   );

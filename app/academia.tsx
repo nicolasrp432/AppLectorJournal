@@ -144,7 +144,7 @@ export default function Academy() {
           </Text>
         ) : (
           <Text style={u.note}>
-            Activa los mundos en Progreso para sincronizar tus favoritas y el punto de reproducción.
+            Al entrar se sincronizan tus favoritas y el punto de reproducción. Puedes pausarlo en tu perfil.
           </Text>
         )}
       </ScrollView>

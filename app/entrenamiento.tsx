@@ -79,7 +79,7 @@ function Session({ owner }: { owner: string }) {
     if (reader.trainingSync) refreshTraining();
   }, [reader.trainingSync]);
   const now = Math.max(useNow(), Date.now());
-  const { points } = useAdventure();
+  const { earned: points } = useAdventure();
   const [bonusDay, chooseBonus] = useState<number>();
   const base = dailyCoach(reader, now, personal);
   const extra = !personal ? extraPractice(reader, now, points, base) : undefined;

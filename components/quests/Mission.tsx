@@ -227,14 +227,14 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               <View style={{alignItems:'center',gap:14}}>
                 <Guide name="joy" interactive mood="success" size={112} still={reduced}/>
                 <View style={u.row}><Ionicons name="star" color="#DB8D04" size={26}/>
-                  <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+'+xpFor(d.mode)+' XP · '+points+' en la aventura'}</Text>
+                  <Text style={u.h2}>{d.mode==='practice'?'Práctica libre':'+'+xpFor(d.mode)+' XP · '+points+' disponibles'}</Text>
                 </View>
               </View>
               <View style={u.card}>
                 <Text style={u.body}>{d.skipped?'Elegiste «No lo recuerdo» y revisaste las pistas.':`Autoevaluación · ${d.checks.length} de ${quest.ideas.length} ideas recordadas.`}</Text>
                 {!review&&<Text style={u.body}>{correct?'Resolviste el nuevo caso.':'Ya sabes qué pista revisar en el nuevo caso.'}</Text>}
                 {d.mode==='practice'&&<Text style={u.note}>Se conserva el resultado del primer intento.</Text>}
-                {d.mode!=='practice'&&<Text style={u.note}>Los XP de aventura desbloquean colores en la tienda. Al aplicarlos conservas tus puntos.</Text>}
+                {d.mode!=='practice'&&<Text style={u.note}>Los premios por progreso son gratis. Solo gastas XP al confirmar una compra.</Text>}
                 <Text style={u.note}>{Number.isFinite(when)?'Próximo repaso a partir del '+new Date(when).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.':'Has terminado los dos repasos de esta misión.'}</Text>
               </View>
               <Button label="Volver al valle" icon="map-outline" run={onClose}/>

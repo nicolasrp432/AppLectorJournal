@@ -8,8 +8,7 @@ import { usePrefsStore } from './usePrefsStore';
 import { useProfileStore } from './useProfileStore';
 import { useRewardsStore } from './useRewardsStore';
 
-// Account data already lives in Supabase. Never enable or exchange optional
-// training data here: that consent is managed separately on each device.
+// Account data refreshes independently of the per-device learning settings.
 type Account = {
   owner: string | null;
   status: 'off' | 'busy' | 'ok' | 'pending';

@@ -57,6 +57,7 @@ export function Access(props:Props){
               {field('Contraseña',props.password,props.setPassword,'password')}
               {register?<Text style={u.note}>Usa al menos seis caracteres. La partida de invitado se conserva por separado.</Text>:
                 <View style={{alignItems:'flex-end'}}><Link label="Olvidé mi contraseña" run={()=>router.push('/(auth)/forgot-password')}/></View>}
+              <Text style={u.note}>Tu progreso se sincroniza al entrar. Puedes pausarlo en Perfil → Cuenta y privacidad.</Text>
               {!!props.error&&<Text accessibilityRole="alert" style={[u.note,{color:'#9F3F25'}]}>{props.error}</Text>}
               <Button label={props.busy?'Un momento…':register?'Crear cuenta':'Entrar'} disabled={props.busy} run={props.submit}/>
               <Button label="Continuar con Google" icon="logo-google" secondary run={props.google} disabled={props.busy}/>

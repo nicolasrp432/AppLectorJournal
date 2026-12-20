@@ -15,6 +15,7 @@ import { useReaderSettings } from '../../store/useReaderSettings';
 import { useAdventureWeek } from './AdventureBar';
 import { useTrail } from '../../store/useTrail';
 import { milestones } from '../../lib/expedition';
+import { settleXP } from '../../store/useReaderXP';
 import { REWARDS } from '../../constants/rewards';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useRewardsStore } from '../../store/useRewardsStore';
@@ -110,8 +111,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
   const processing = useRef(false);
   const profile = useProfileStore((s) => s.profile);
   const owner = useTrail((s) => s.owner);
-  const { points, coast, worlds, valleyXP } = useAdventure();
-  const xp = profile?.id === owner ? profile.xp : 0;
+  const { points, coast, worlds, earned: lifetime, pending } = useAdventure();
   const earned = (id: string) => !guest && profile?.id === owner && owned.includes(id);
   const { owned, redeem } = useRewardsStore();
   const { best } = useAdventureWeek();
@@ -145,7 +145,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
     if (processing.current) return;
     setMessage('');
     const threshold = milestones[item.id];
-    if (threshold && points < threshold && !earned(item.id)) return;
+    if (threshold && lifetime < threshold && !earned(item.id)) return;
     if (guest) {
       setLook(item);
       setMessage(item.title + ' en uso en este dispositivo.');
@@ -165,8 +165,8 @@ export function Collection({ onBack }: { onBack: () => void }) {
     const have = useRewardsStore.getState().isOwned(item.id);
     if (!have && locked(item)) return;
     if (!have && item.cost > 0) {
-      if (current.xp < item.cost) {
-        setMessage('Te faltan ' + (item.cost - current.xp) + ' XP clásicos.');
+      if (points < item.cost) {
+        setMessage('Te faltan ' + (item.cost - points) + ' XP.');
         return;
       }
       if (!approved) {
@@ -182,6 +182,17 @@ export function Collection({ onBack }: { onBack: () => void }) {
         useReaderSettings.getState().save(current.id, { spaced: !spaced });
         setMessage(spaced ? 'Espaciado habitual.' : 'Espaciado amplio en el lector.');
       } else {
+        if (!have && item.cost > 0) {
+          await settleXP(current.id);
+          const fresh = useProfileStore.getState().profile;
+          if (!fresh || fresh.id !== current.id || useTrail.getState().owner !== current.id) return;
+          if (fresh.xp < item.cost) {
+            setMessage(
+              'Saldo insuficiente. Sincroniza el progreso pendiente desde Cuenta y privacidad.',
+            );
+            return;
+          }
+        }
         await redeem(item, have ? 0 : item.cost);
         setMessage(item.title + (item.consumable ? ' en tu inventario.' : ' en uso.'));
       }
@@ -206,23 +217,22 @@ export function Collection({ onBack }: { onBack: () => void }) {
             <Ionicons name="arrow-back" size={20} color={accent} />
             <Text style={[s.action, { color: accent }]}>Volver</Text>
           </Pressable>
-          <Text style={s.label}>{points} XP de aventura</Text>
+          <Text style={s.label}>{points} XP disponibles</Text>
         </View>
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 44 : 18 }}>
           <View style={{ width: wide ? '32%' : '100%', gap: 14 }}>
             <Text style={s.title}>{guest ? 'A tu manera' : 'Tu colección'}</Text>
             <Text style={s.muted}>
-              {points - valleyXP} XP en pasos y {valleyXP} XP en misiones del valle.
+              Los premios por progreso se desbloquean gratis. Solo gastas XP al confirmar una
+              compra.
             </Text>
-            <Text style={s.muted}>
-              Los XP de aventura desbloquean colores, papel, una insignia y a Swift. Conservas tus
-              puntos al aplicarlos.
-            </Text>
-            <Text style={s.muted}>
-              {guest
-                ? 'Prueba los demás estilos en este dispositivo. Entra en tu cuenta para guardar tus compras.'
-                : 'Saldo para otras compras · ' + xp + ' XP de la ruta clásica.'}
-            </Text>
+            {guest ? (
+              <Text style={s.muted}>
+                Prueba los estilos aquí. Entra en tu cuenta para guardar tus compras.
+              </Text>
+            ) : pending > 0 ? (
+              <Text style={s.muted}>{pending} XP pendientes de sincronizar antes de usarlos.</Text>
+            ) : null}
             <View style={[s.preview, { backgroundColor: tint }]}>
               <Guide name={avatar} key={avatar} size={62} interactive />
               <View style={{ flex: 1, gap: 4 }}>
@@ -289,7 +299,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
               {options.map((r) => {
                 const threshold = milestones[r.id];
                 const have =
-                  earned(r.id) || (threshold ? points >= threshold : guest || r.cost === 0);
+                  earned(r.id) || (threshold ? lifetime >= threshold : guest || r.cost === 0);
                 const applied = active(r);
                 const unavailable =
                   (!!threshold && !have) ||
@@ -302,7 +312,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                   (applied && r.id !== 'pkg-dyslexia');
                 const label =
                   threshold && !have
-                    ? threshold - points + ' XP más'
+                    ? threshold - lifetime + ' XP más'
                     : unavailable
                       ? ((r.id === 'avatar-boss' ? 'Completa un mundo' : r.requires) ??
                         (have ? 'En colección' : 'No disponible'))
@@ -314,7 +324,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                           ? r.consumable
                             ? 'En inventario'
                             : 'Aplicar'
-                          : r.cost + ' XP clásicos';
+                          : r.cost + ' XP';
                 const selected = confirm?.id === r.id;
                 return (
                   <View
@@ -342,7 +352,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                     <Text style={[s.muted, { flexGrow: 1, fontSize: 13, lineHeight: 18 }]}>
                       {description(r)}
                     </Text>
-                    {selected && <Text style={s.muted}>¿Usar {r.cost} XP clásicos?</Text>}
+                    {selected && <Text style={s.muted}>¿Usar {r.cost} XP?</Text>}
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={

@@ -19,6 +19,7 @@ type Props = {
   game: TextGame;
   onWin: (level: number) => void;
   onExit: () => void;
+  onTutor?: () => void;
   initialLevel?: number;
 };
 function Forecast({ signal }: { signal: Signal }) {
@@ -98,7 +99,7 @@ function Intro({ memory, level }: { memory: boolean; level: number }) {
 export function TextGames(props: Props) {
   return <Session key={props.game} {...props} />;
 }
-function Session({ game, initialLevel = 1, onWin, onExit }: Props) {
+function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
   const [level, setLevel] = useState(initialLevel);
   const [trials, deal] = useState<Trial[]>([]);
   const [index, move] = useState(0);
@@ -152,6 +153,7 @@ function Session({ game, initialLevel = 1, onWin, onExit }: Props) {
     <View style={{ flex: 1, backgroundColor: paper }}>
       <View style={[u.between, s.wrap]}>
         <Link icon="close" label="Salir" run={onExit} />
+        {onTutor && <Link label="Tutor" icon="chatbubble-ellipses-outline" run={onTutor} />}
         {playing && !paused && <Link icon="pause" label="Pausar" run={() => pause(true)} />}
       </View>
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 30 }}>

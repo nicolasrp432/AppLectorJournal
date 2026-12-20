@@ -23,6 +23,7 @@ type Props = {
   game: CoastGame;
   onWin: (level: number) => void;
   onExit: () => void;
+  onTutor?: () => void;
 };
 type Stage = 'intro' | 'observe' | 'choose' | 'review' | 'finish';
 
@@ -240,7 +241,7 @@ export function CoastGames(props: Props) {
   return <Game key={props.game} {...props} />;
 }
 
-function Game({ game, onWin, onExit, initialLevel = 1 }: Props) {
+function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
   const tray = game === 'tray';
   const [level, setLevel] = useState(initialLevel);
   const [stage, setStage] = useState<Stage>('intro');
@@ -292,6 +293,7 @@ function Game({ game, onWin, onExit, initialLevel = 1 }: Props) {
     <View style={{ flex: 1, backgroundColor: paper }}>
       <View style={[s.wrap, u.between]}>
         <Link icon="close" label="Salir" run={onExit} />
+        {onTutor && <Link label="Tutor" icon="chatbubble-ellipses-outline" run={onTutor} />}
         {playing && !paused && <Link label="Pausar" icon="pause" run={() => pause(true)} />}
       </View>
       <ScrollView ref={scroll} contentContainerStyle={s.container}>

@@ -2,7 +2,8 @@
 const { execFileSync } = require('node:child_process');
 const { randomUUID, randomBytes, createHmac } = require('node:crypto');
 const assert = require('node:assert/strict');
-const { QA_ADMIN: admin, QA_ANON: anon } = process.env;
+const admin = process.env.QA_ADMIN;
+const anon = process.env.QA_ANON;
 const base = 'http://127.0.0.1:56434';
 const run = randomBytes(12).toString('hex');
 const secret = 'whsec_' + randomBytes(24).toString('hex');

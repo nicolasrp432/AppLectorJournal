@@ -47,12 +47,12 @@ import { Week } from './Week';
 import { Dictation } from '../ui/Dictation';
 
 export function ValleyProfile() {
-  const {points,valleyXP} = useAdventure();
+  const {points} = useAdventure();
   return (
     <View style={u.card}>
       <Text style={u.label}>Mi aventura</Text>
-      <Text style={u.h2}>{points} XP de aventura</Text>
-      <Text style={u.note}>{points - valleyXP} XP en pasos y {valleyXP} XP en misiones del valle.</Text>
+      <Text style={u.h2}>{points} XP disponibles</Text>
+      <Text style={u.note}>Gana XP en la ruta y úsalos en tu colección.</Text>
       <Link label="Mis premios" icon="gift-outline" run={() => router.navigate('/(tabs)/tienda')} />
       <SyncPanel />
     </View>
@@ -144,7 +144,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
   const prefs = usePrefsStore((s) => s.prefs);
   const now = useNow();
   const report = activityReport(trail, owner, sessions, Math.max(now, Date.now()),local.practiceTimes);
-  const {coast,worlds,points,valley:stats} = useAdventure();
+  const {coast,worlds,points,earned,valley:stats} = useAdventure();
   const name = profile?.name ?? local.name,
     bio = profile?.bio ?? local.bio;
   const [panel, set] = useState<Panel>();
@@ -155,7 +155,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
   const [size, resize] = useState(local.size);
   const [reduce, limit] = useState(local.reduce);
   const [spaced, space] = useState(local.spaced);
-  const next = Object.entries(milestones).find(([, xp]) => points < xp);
+  const next = Object.entries(milestones).find(([, xp]) => earned < xp);
   const routes = [1, ...extraWorlds] as const;
   const badges = routes.filter(world => world === 1 ? coast.chest : worlds[world].chest);
   const awards = [
@@ -300,7 +300,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                 {(
                   [
                     [report.streak, 'Racha', 'flame', '#AF512C'],
-                    [points, 'XP de aventura', 'flash', '#86601E'],
+                    [points, 'XP disponibles', 'flash', '#86601E'],
                     [stats.stars, 'Estrellas', 'star', '#594789'],
                   ] as const
                 ).map(([v, label, icon, color]) => (
@@ -344,22 +344,17 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                 </View>
               ) : null}
               <View style={u.row}>
-                <Meter value={next ? points / next[1] : 1} />
+                <Meter value={next ? earned / next[1] : 1} />
               </View>
               <Text style={u.note}>
                 {next
                   ? 'A ' +
-                    (next[1] - points) +
+                    (next[1] - earned) +
                     ' XP de desbloquear ' +
                     REWARDS.find((r) => r.id === next[0])?.title
                   : 'Has desbloqueado todos los premios de aventura.'}
               </Text>
             </Pressable>
-            {account && (
-              <Text style={u.note}>
-                Ruta clásica · Nivel {profile?.level} · {profile?.xp} XP disponibles
-              </Text>
-            )}
             {failed && (
               <Text accessibilityRole="alert" style={u.note}>
                 No se pudieron guardar los cambios en este dispositivo.

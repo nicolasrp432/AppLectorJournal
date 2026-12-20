@@ -73,7 +73,7 @@ export const useTrail = create<State>((set,get) => {
       try {
         await writes;
         const raw = await AsyncStorage.getItem(storageKey(owner));
-        const enabled = account(owner) && await AsyncStorage.getItem(consentKey(owner)) === 'on';
+        const enabled = account(owner) && (await AsyncStorage.getItem(consentKey(owner))) !== 'off';
         if (generation !== version) return;
         const trail: SyncedTrail = raw ? JSON.parse(raw) : freshTrail();
         if (!trail.records || typeof trail.records !== 'object') throw new Error('Invalid trail');

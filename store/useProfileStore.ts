@@ -135,6 +135,7 @@ export const useProfileStore = create<ProfileState>()(
         const current = get().profile;
         if (!current) return { newXP: 0, newLevel: 1 };
         
+        if (!Number.isSafeInteger(amount) || amount <= 0) return {newXP:current.xp,newLevel:current.level};
         // Calculate new spendable XP
         const newXP = Math.max(0, current.xp + amount);
         
@@ -144,7 +145,7 @@ export const useProfileStore = create<ProfileState>()(
         if (amount > 0) {
           const spentXP = getSpentXP();
           const lifetimeXP = newXP + spentXP;
-          newLevel = Math.min(10, xpToLevel(lifetimeXP));
+          newLevel = Math.max(current.level, Math.min(10, xpToLevel(lifetimeXP)));
         }
 
         const updated = { ...current, xp: newXP, level: newLevel };
@@ -154,7 +155,7 @@ export const useProfileStore = create<ProfileState>()(
           await enqueueMutation({
             table: 'profiles',
             type: 'update',
-            payload: { xp: newXP, level: newLevel },
+            xpDelta: amount,
             match: { id: current.id },
           });
         }

@@ -22,6 +22,8 @@ import { EditionCard, Newsroom } from './Newsroom';
 import { useEdition } from './useEdition';
 import { QUESTS } from '../../constants/quests';
 import { labs } from '../../lib/labs';
+import { practiceTutor, routeTutor } from '../../lib/practiceTutor';
+import { coastSteps } from './coastSteps';
 import { AIChatbot } from '../ui/AIChatbot';
 import { ExerciseDemo } from './ExerciseDemo';
 import { ClassicWarmup } from './ClassicWarmup';
@@ -470,18 +472,29 @@ export function Practice({
     const props = {
       initialLevel: Math.min(3, (stamps?.[id] ?? 0) + 1),
       onExit: onClose,
+      onTutor: () => chat(true),
       onWin: (level: number) => {
         if (owner) recordDiscovery(owner, id, level);
       },
     };
     return (
-      <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+      <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={goBack}>
         <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
-          {id === 'switch' || id === 'intruder' ? (
-            <TextGames key={owner} game={id} {...props} />
-          ) : (
-            <CoastGames key={owner} game={id} {...props} />
+          {tutor && (
+            <AIChatbot
+              mode="modal"
+              guest={guest}
+              onClose={goBack}
+              mission={practiceTutor(id, classics[id][0], 'Práctica', classics[id][3])}
+            />
           )}
+          <View style={{ flex: 1, display: tutor ? 'none' : 'flex' }}>
+            {id === 'switch' || id === 'intruder' ? (
+              <TextGames key={owner} game={id} {...props} />
+            ) : (
+              <CoastGames key={owner} game={id} {...props} />
+            )}
+          </View>
         </SafeAreaView>
       </Modal>
     );
@@ -607,14 +620,10 @@ export function Practice({
             <Tutor quest={quest} step="lab" guest={guest} onClose={goBack} />
           ) : (
             <AIChatbot
-              exerciseId={
-                id === 'center' || id === 'shapes'
-                  ? 'focus_circle'
-                  : id === 'baseline'
-                    ? 'reading_test'
-                    : id === 'rhythm'
-                      ? 'reading'
-                      : id
+              mission={
+                coastStep
+                  ? routeTutor(1, coastStep, coastSteps[coastStep - 1])
+                  : practiceTutor(id, classics[id][0], 'Práctica', classics[id][3])
               }
               mode="modal"
               guest={guest}

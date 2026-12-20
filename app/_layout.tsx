@@ -21,6 +21,8 @@ import {
 } from '@expo-google-fonts/lexend';
 import { supabase } from '../lib/supabase';
 import {useLearningSync} from '../store/useLearningSync';
+import { useReaderXP } from '../store/useReaderXP';
+import { startReaderSync } from '../store/useReaderSettings';
 import {useTrainingSync} from '../store/useTrainingSync';
 import { LearningPlan } from '../components/quests/LearningPlan';
 import { useTrail } from '../store/useTrail';
@@ -43,6 +45,7 @@ export default function RootLayout() {
   useTrainingSync();
   useLearningSync();
   useAccountSync();
+  useReaderXP();
   const reduced=useReduced();
   const [fontsLoaded] = useFonts({
     ...Ionicons.font,
@@ -106,7 +109,9 @@ export default function RootLayout() {
     let receivedAuthEvent = false;
     const open = (id: string) => {
       bindAccount(id);
-      return useTrail.getState().open(id);
+      const opening = useTrail.getState().open(id);
+      startReaderSync(id);
+      return opening;
     };
     supabase.auth.getSession().then(({ data }) => {
       if (!live || receivedAuthEvent) return;
