@@ -1,5 +1,6 @@
 import { migrateMemory, toLegacy, type Memory, type Origin } from './cardScheduler';
 
+export const guestLibraryKey = 'lectorapp:guest-library:v1';
 export const guestCardKey = 'lectorapp:guest-cards:v1';
 
 export type PersonalCard = {

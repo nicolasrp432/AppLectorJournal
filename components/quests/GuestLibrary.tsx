@@ -15,8 +15,8 @@ import { Dictation } from '../ui/Dictation';
 import { useAppearance } from './useAppearance';
 import { Button, Link, Reveal, font, sub, u, useReduced } from './ui';
 import { art } from './Valley';
+import { guestLibraryKey as key } from '../../lib/personalCards';
 
-const key = 'lectorapp:guest-library:v1';
 type Reading = { id:string; title:string; story:string };
 const normalize = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 const count = (s:string) => s.match(/\S+/g)?.length ?? 0;

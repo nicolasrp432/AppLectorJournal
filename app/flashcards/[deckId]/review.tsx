@@ -67,6 +67,7 @@ export default function DeckReview() {
   return (
     <ReviewSession
       key={id + free}
+      owner={owner}
       deckId={deckId}
       title={deck.name}
       exit={exit}

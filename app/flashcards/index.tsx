@@ -25,6 +25,7 @@ import {
   readCards,
   type PersonalCard,
 } from '../../lib/personalCards';
+import { MemoInsight } from '../../components/flashcards/MemoInsight';
 import { ReviewSession } from '../../components/flashcards/ReviewSession';
 import { migrateMemory } from '../../lib/cardScheduler';
 import { recordReview, removeReviews, latestReviews } from '../../lib/cardHistory';
@@ -330,6 +331,8 @@ function LocalCards() {
       .map((c) => ({ ...c, memory: c.memory ?? migrateMemory(c, Date.now()) }));
     return (
       <ReviewSession
+        owner="guest"
+        related={cards}
         deckId="guest"
         title={free ? 'Práctica libre' : 'Repaso de hoy'}
         items={items}
@@ -348,6 +351,7 @@ function LocalCards() {
   }
   return (
     <Shell title="Mis tarjetas">
+      <MemoInsight owner="guest" cards={cards}/>
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 38 : 18 }}>
         <View style={[wide && { flex: 1.55 }, { gap: 10 }]}>
           <View style={[u.row, { backgroundColor: tint, padding: 5, borderRadius: 16 }]}>

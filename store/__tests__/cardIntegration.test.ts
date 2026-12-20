@@ -104,7 +104,7 @@ it('crea tarjetas del libro sin red, conserva fechas y reintenta sin mezclar lec
   expect(await save()).toBe(0);
   const added = state().decks.find((d) => d.description === 'Lectura · biblioteca-1')!;
   const card = state().flashcards[added.id][0];
-  expect(card.origin).toEqual(origin);
+  expect(card.origin).toEqual({ ...origin, title: 'El sábado' });
   expect(card.memory?.reps).toBe(0);
   expect(await pendingMutationCount(owner)).toBe(1);
   const upsert = jest.fn().mockResolvedValue({ error: null });

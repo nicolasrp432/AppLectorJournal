@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { simpleHash } from '../../lib/text';
 import { router } from 'expo-router';
 import { COLORS } from '../../constants/colors';
 import { useDevice } from '../../lib/offline';
@@ -129,7 +130,15 @@ export function ReadingReflection({
     warn('');
     try {
       if (task === 'save') {
-        const count = await saveReadingCards(owner, title, passage.origin, chosen);
+        const count = await saveReadingCards(
+          owner,
+          title,
+          {
+            ...passage.origin,
+            textHash: simpleHash(passage.text),
+          },
+          chosen,
+        );
         write('');
         report(count);
       } else {

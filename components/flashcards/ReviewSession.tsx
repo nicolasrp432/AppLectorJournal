@@ -7,9 +7,13 @@ import { Guide } from '../quests/Guide';
 import { ReviewPanel } from './ReviewPanel';
 import { answerCard, studyQueue, type StudyCard, nextReviewText } from '../../lib/cardSession';
 import { preview, dueLabel, type Grade } from '../../lib/cardScheduler';
-import type { ReviewEvent } from '../../lib/cardHistory';
+import { MemoInsight, SourcePassage, useEvidence } from './MemoInsight';
+import { delayedCheck, type ReadingIdea } from '../../lib/memoLearning';
+import type { CheckResult, ReviewEvent } from '../../lib/cardHistory';
 
 type Props = {
+  owner: string;
+  related?: ReadingIdea[];
   deckId: string;
   title: string;
   items: StudyCard[];
@@ -19,7 +23,20 @@ type Props = {
   finish?: (events: ReviewEvent[]) => Promise<number>;
 };
 
-export function ReviewSession({ deckId, title, items, free, exit, save, finish }: Props) {
+export function ReviewSession({
+  owner,
+  related,
+  deckId,
+  title,
+  items,
+  free,
+  exit,
+  save,
+  finish,
+}: Props) {
+  const [references] = useState(() => (free ? [] : (related ?? items)));
+  const history = useEvidence(owner, references);
+  const [offered, markOffered] = useState(false);
   const { paper } = useAppearance();
   const [queue, setQueue] = useState(() => studyQueue(items, free, Date.now()));
   const [index, move] = useState(0);
@@ -32,6 +49,18 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
   const card = queue[index];
   const tick = useNow();
   const now = Math.max(tick, Date.now());
+  // Never test a passage after a sibling card has already shown its answer.
+  const challenge =
+    card &&
+    history &&
+    !free &&
+    !offered &&
+    !events.current.some((e) => {
+      const prior = references.find((c) => c.id === e.cardId)?.origin;
+      return prior && prior.bookId === card.origin?.bookId;
+    })
+      ? delayedCheck(card, references, history, now, owner === 'guest')
+      : undefined;
   const pending = card ? [] : studyQueue(items, false, now);
   const next = card
     ? undefined
@@ -48,7 +77,7 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [index]);
 
-  async function rate(grade: Grade, hint: boolean) {
+  async function rate(grade: Grade, hint: boolean, check?: CheckResult) {
     if (!card || locked.current) return;
     locked.current = true;
     wait(true);
@@ -56,7 +85,9 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
     try {
       if (!free) {
         const event = answerCard(card, deckId, grade, hint, Date.now());
+        if (check && challenge && !hint) event.check = check;
         await save(event);
+        if (challenge) markOffered(true);
         events.current.push(event);
         if (index + 1 === queue.length && finish) {
           try {
@@ -80,6 +111,8 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
     <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
       <ScrollView
         ref={scroll}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={{
           width: '100%',
           maxWidth: 650,
@@ -105,9 +138,13 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
             {message}
           </Text>
         ) : null}
-        {card ? (
+        {card && !free && card.origin && card.memory.lastReview != null && !history ? (
+          <Text style={u.note}>Preparando el repaso…</Text>
+        ) : card ? (
           <ReviewPanel
             key={card.id}
+            challenge={challenge}
+            source={card.origin && <SourcePassage owner={owner} origin={card.origin} />}
             front={card.front}
             back={card.back}
             hint={card.hint}
@@ -136,6 +173,13 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
                 {index === 1 ? 'Has revisado una tarjeta.' : 'Has revisado ' + index + ' tarjetas.'}
                 {xp > 0 ? '  +' + xp + ' XP' : ''}
               </Text>
+            )}
+            {!free && index > 0 && (
+              <MemoInsight
+                summary
+                owner={owner}
+                cards={items.filter((c) => events.current.some((e) => e.cardId === c.id))}
+              />
             )}
             {free ? (
               <Text style={u.body}>Tus fechas de repaso siguen igual.</Text>

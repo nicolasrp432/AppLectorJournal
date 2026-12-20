@@ -1,3 +1,6 @@
+import type { CheckResult } from '../../lib/cardHistory';
+import type { DelayedCheck } from '../../lib/memoLearning';
+import { MemoCheck, Comparison } from './MemoCheck';
 import { COLORS } from '../../constants/colors';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -13,7 +16,9 @@ type Props = {
   intervals: Record<Grade, string>;
   free: boolean;
   busy: boolean;
-  onRate: (grade: Grade, usedHint: boolean) => void;
+  onRate: (grade: Grade, usedHint: boolean, check?: CheckResult) => void;
+  challenge?: DelayedCheck;
+  source?: React.ReactNode;
   index: number;
   total: number;
   title: string;
@@ -41,10 +46,14 @@ export function ReviewPanel({
   free,
   busy,
   onRate,
+  challenge,
+  source,
   index,
   total,
   title,
 }: Props) {
+  const [response, compare] = useState<number | string>();
+  const [result, record] = useState<CheckResult>();
   const [shown, reveal] = useState(false);
   const [usedHint, help] = useState(false);
   const reduced = useReduced();
@@ -62,7 +71,7 @@ export function ReviewPanel({
       accessibilityLabel={labels[grade] + ' · ' + intervals[grade]}
       disabled={busy}
       accessibilityState={{ disabled: busy }}
-      onPress={() => onRate(grade, usedHint)}
+      onPress={() => (result ? onRate(grade, usedHint, result) : onRate(grade, usedHint))}
       style={({ pressed }) => [
         styles.grade,
         compact && { minHeight: 62, paddingVertical: 7 },
@@ -148,7 +157,22 @@ export function ReviewPanel({
         )}
       </View>
 
-      {!shown ? (
+      {shown && challenge && response !== undefined && (
+        <Comparison check={challenge} answer={response} result={result} select={record} />
+      )}
+      {shown && source}
+      {!shown && challenge && !free && !usedHint ? (
+        <MemoCheck
+          check={challenge}
+          skip={() => reveal(true)}
+          compare={(answer) => {
+            if (typeof answer === 'number' && challenge.exercise)
+              record(answer === challenge.exercise.correct ? 'applied' : 'missed');
+            compare(answer);
+            reveal(true);
+          }}
+        />
+      ) : !shown ? (
         <Button
           label="Mostrar respuesta"
           icon="eye-outline"
@@ -175,7 +199,9 @@ export function ReviewPanel({
             </>
           ) : (
             <>
-              <Text style={styles.prompt}>¿Cómo te fue?</Text>
+              <Text style={styles.prompt}>
+                {response !== undefined ? '¿Cómo recordaste la tarjeta?' : '¿Cómo te fue?'}
+              </Text>
               <Text style={u.note}>
                 «Otra vez» si lo olvidaste. «Difícil» si acertaste con esfuerzo.
               </Text>

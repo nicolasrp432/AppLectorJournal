@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Grade, Memory } from './cardScheduler';
 
+export type CheckResult = 'applied' | 'missed' | 'explained' | 'uncertain';
+
 export type ReviewEvent = {
+  check?: CheckResult;
   id: string;
   cardId: string;
   deckId: string;
@@ -25,7 +28,7 @@ type Snapshot = [
   learningSteps: number,
   due: number,
 ];
-type Entry = [string, string, number, Grade, boolean, Snapshot, Snapshot];
+type Entry = [string, string, number, Grade, boolean, Snapshot, Snapshot, CheckResult?];
 
 function identifier(value: string) {
   if (typeof value !== 'string' || !value.trim()) throw Error('Invalid review identifier');
@@ -88,8 +91,11 @@ function unpack(row: Snapshot): Memory {
 }
 
 function decode(cardId: string, row: Entry): ReviewEvent {
-  if (!Array.isArray(row) || row.length !== 7) throw Error('Invalid review entry');
-  const [id, deckId, at, grade, usedHint, before, after] = row;
+  if (!Array.isArray(row) || (row.length !== 7 && row.length !== 8))
+    throw Error('Invalid review entry');
+  const [id, deckId, at, grade, usedHint, before, after, check] = row;
+  if (check !== undefined && !['applied', 'missed', 'explained', 'uncertain'].includes(check))
+    throw Error('Invalid comprehension check');
   if (!Number.isSafeInteger(at) || ![1, 2, 3, 4].includes(grade) || typeof usedHint !== 'boolean')
     throw Error('Invalid review data');
   return {
@@ -101,6 +107,7 @@ function decode(cardId: string, row: Entry): ReviewEvent {
     usedHint,
     before: unpack(before),
     after: unpack(after),
+    ...(check ? { check } : {}),
   };
 }
 
@@ -135,6 +142,7 @@ export async function recordReview(owner: string, event: ReviewEvent): Promise<v
   const { id, cardId, deckId, at, grade, usedHint, before, after } = event;
   const name = key(owner, cardId);
   const entry: Entry = [id, deckId, at, grade, usedHint, pack(before), pack(after)];
+  if (event.check) entry.push(event.check);
   decode(cardId, entry);
   await mutate(name, async () => {
     const rows = entries(await AsyncStorage.getItem(name));
@@ -152,6 +160,28 @@ export async function readReviews(owner: string, cardId: string): Promise<Review
   return serial(async () =>
     entries(await AsyncStorage.getItem(name)).map((row) => decode(cardId, row)),
   );
+}
+
+// Batch the local evidence for a deck, keeping one corrupt history isolated.
+export async function reviewEvidence(owner: string, ids: string[]) {
+  const names = new Map(ids.map((id) => [key(owner, id), id]));
+  return serial(async () => {
+    const result = new Map<string, ReviewEvent[]>();
+    if (!names.size) return result;
+    for (const [name, raw] of await AsyncStorage.multiGet([...names.keys()])) {
+      const id = names.get(name);
+      if (!id || !raw) continue;
+      try {
+        result.set(
+          id,
+          entries(raw).map((row) => decode(id, row)),
+        );
+      } catch {
+        /* Never infer a lapse or delayed success from damaged data. */
+      }
+    }
+    return result;
+  });
 }
 
 export async function latestReviews(

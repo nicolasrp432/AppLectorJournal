@@ -85,7 +85,9 @@ export async function saveReadingCards(
         ...s.flashcards,
         [id]: [
           ...prior,
-          ...cards.filter((c) => !prior.some((p) => p.id === c.id)).map((c) => ({ ...c, origin })),
+          ...cards
+            .filter((c) => !prior.some((p) => p.id === c.id))
+            .map((c) => ({ ...c, origin: { ...origin, title } })),
         ],
       },
     };

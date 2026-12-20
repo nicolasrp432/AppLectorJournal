@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   latestReviews,
+  reviewEvidence,
   readReviews,
   recordReview,
   removeReviews,
@@ -117,4 +118,19 @@ it('no sobrescribe datos corruptos ni acepta estados inválidos', async () => {
   (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce('[[null]]');
   await expect(recordReview('reader', event)).rejects.toThrow();
   expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+});
+
+it('lee registros anteriores junto a retos nuevos sin incluir texto ni mezclar propietarios', async () => {
+  const original = review('primero', 10);
+  const extra = { ...review('nuevo', 20), check: 'missed' as const, answer: 'respuesta privada' };
+  await recordReview('a', original);
+  await recordReview('a', extra);
+  await AsyncStorage.setItem('lectorapp:fsrs-history:v1:a:otra', 'bad data');
+  const history = await reviewEvidence('a', ['c', 'otra']);
+  expect(history.get('c')?.map((r) => r.check)).toEqual([undefined, 'missed']);
+  expect(history.has('otra')).toBe(false);
+  expect(JSON.stringify((AsyncStorage.setItem as jest.Mock).mock.calls)).not.toContain(
+    'respuesta privada',
+  );
+  expect((await reviewEvidence('b', ['c'])).size).toBe(0);
 });

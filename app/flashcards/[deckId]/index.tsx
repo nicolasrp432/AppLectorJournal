@@ -1,3 +1,4 @@
+import { MemoInsight } from '../../../components/flashcards/MemoInsight';
 import { COLORS } from '../../../constants/colors';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -226,6 +227,7 @@ function DeckPage({ deck, cards }: { deck: Deck; cards: Flashcard[] }) {
           )}
           {cards.length ? (
             <>
+              <MemoInsight owner={deck.user_id} cards={cards}/>
               <View style={styles.plan}>
                 <View style={u.row}>
                   <Ionicons
