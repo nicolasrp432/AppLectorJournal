@@ -5,6 +5,7 @@ import { supabase } from '../../../lib/supabase';
 
 let mockOwner = 'reader';
 let mockFocus = true;
+let mockReduced = true;
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => mockFocus }));
@@ -15,7 +16,7 @@ jest.mock('../../../lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock('../Guide', () => ({ Guide: () => null }));
 jest.mock('../ui', () => ({
   u: {},
-  useReduced: () => true,
+  useReduced: () => mockReduced,
   Reveal: ({ children }: { children: React.ReactNode }) => children,
   Link: () => null,
 }));
@@ -36,6 +37,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockOwner = 'reader';
   mockFocus = true;
+  mockReduced = true;
 });
 afterEach(async () => {
   await act(async () => tree?.unmount());
@@ -104,3 +106,22 @@ it.each(['https://external.invalid', { url: 'https://external.invalid' }, 'partn
     expect(router.push).not.toHaveBeenCalled();
   },
 );
+it('times the trial for four seconds without redirecting the reader', async () => {
+  mockReduced = false;
+  rpc.mockResolvedValueOnce({ data: 'trial' });
+  await mount();
+  expect(tree.root.findByProps({ accessibilityLabel: 'Cerrar en 4 segundos' }).props.disabled).toBe(
+    true,
+  );
+  await act(async () => jest.advanceTimersByTime(3000));
+  expect(tree.root.findByProps({ accessibilityLabel: 'Cerrar en 1 segundo' }).props.disabled).toBe(
+    true,
+  );
+  await act(async () => jest.advanceTimersByTime(1000));
+  expect(shown()).toBe(true);
+  await act(async () =>
+    tree.root.findByProps({ accessibilityLabel: 'Cerrar promoción' }).props.onPress(),
+  );
+  expect(shown()).toBe(false);
+  expect(router.push).not.toHaveBeenCalled();
+});

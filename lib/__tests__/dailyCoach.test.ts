@@ -1,4 +1,4 @@
-import { dailyCoach, durations, goals, practiceWeek } from '../dailyCoach';
+import { dailyCoach, durations, goals, practiceWeek, extraPractice } from '../dailyCoach';
 import { baseline, type Attempt } from '../training';
 import { record, type ReadingResult } from '../serials';
 
@@ -107,4 +107,30 @@ it('counts only distinct practice dates in the last seven local days', () => {
   const week = practiceWeek(attempts, now);
   expect(week.count).toBe(3);
   expect(week.days.map((d) => d.done)).toEqual([true, false, false, false, true, false, true]);
+});
+it('requires XP and the daily pair and prevents a third round after reloading or syncing', () => {
+  for (let offset = 0; offset < 10; offset++) {
+    const at = now + offset * day;
+    const empty = dailyCoach({}, at, false);
+    expect(extraPractice({}, at, 500, empty)).toBeUndefined();
+    const attempts: Attempt[] = empty.steps.map((s) => ({
+      kind: 'practice',
+      exercise: s.id,
+      level: 0,
+      at,
+    }));
+    const base = dailyCoach({ attempts }, at, false);
+    expect(extraPractice({ attempts }, at, 9, base)).toBeUndefined();
+    const extra = extraPractice({ attempts }, at, 10, base)!;
+    expect(extra.count).toBe(0);
+    expect(extra.remaining).toBe(5);
+    expect(new Set([...base.steps, ...extra.steps].map((s) => s.id)).size).toBe(4);
+    for (const step of extra.steps)
+      attempts.push({ kind: 'practice', exercise: step.id, level: 0, at });
+    expect(extraPractice({ attempts: attempts.slice().reverse() }, at, 500, base)).toMatchObject({
+      count: 2,
+      next: undefined,
+    });
+    expect(extraPractice({ attempts }, at + day, 500, base)).toBeUndefined();
+  }
 });

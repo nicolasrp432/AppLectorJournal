@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
@@ -53,6 +53,45 @@ export function AfterPractice({ owner }: { owner: string }) {
     };
   }, [focused, owner]);
   if (!offer || !focused) return null;
+  return <Campaign key={offer} offer={offer} reduced={reduced} dismiss={() => show(null)} />;
+}
+
+const duration = 4;
+function Campaign({
+  offer,
+  reduced,
+  dismiss,
+}: {
+  offer: Benefit | 'premium';
+  reduced: boolean;
+  dismiss: () => void;
+}) {
+  const timed = offer === 'trial' && !reduced;
+  const [left, setLeft] = useState(timed ? duration : 0);
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!timed) {
+      setLeft(0);
+      return;
+    }
+    const start = Date.now();
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: duration * 1000,
+      easing: Easing.linear,
+      useNativeDriver: false,
+    });
+    animation.start();
+    const tick = setInterval(() => {
+      const seconds = Math.max(0, duration - Math.floor((Date.now() - start) / 1000));
+      setLeft(seconds);
+      if (!seconds) clearInterval(tick);
+    }, 250);
+    return () => {
+      clearInterval(tick);
+      animation.stop();
+    };
+  }, [timed, progress]);
   const book = offer === 'book';
   const premium = offer === 'premium';
   return (
@@ -72,14 +111,72 @@ export function AfterPractice({ owner }: { owner: string }) {
           LectorLab · {book ? 'Tu beneficio' : 'Promoción'}
         </Text>
         <Pressable
-          onPress={() => show(null)}
-          accessibilityLabel="Cerrar promoción"
+          onPress={dismiss}
+          disabled={left > 0}
+          accessibilityState={{ disabled: left > 0 }}
+          accessibilityLabel={
+            left
+              ? 'Cerrar en ' + left + (left === 1 ? ' segundo' : ' segundos')
+              : 'Cerrar promoción'
+          }
           accessibilityRole="button"
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Ionicons name="close" size={23} color={ink} />
+          {left ? (
+            <Text style={[u.body, { color: ink }]}>{left} s</Text>
+          ) : (
+            <Ionicons name="close" size={23} color={ink} />
+          )}
         </Pressable>
       </View>
+      {timed && (
+        <View
+          style={{ gap: 6, marginBottom: 8 }}
+          accessible
+          accessibilityLabel="Lee, recuerda y resuelve"
+        >
+          <View style={u.between}>
+            {['Lee', 'Recuerda', 'Resuelve'].map((word, i) => {
+              const start = i * 0.32;
+              const inputRange = [start, start + 0.22];
+              return (
+                <Animated.View
+                  key={word}
+                  style={{
+                    opacity: progress.interpolate({
+                      inputRange,
+                      outputRange: [0, 1],
+                      extrapolate: 'clamp',
+                    }),
+                    transform: [
+                      {
+                        translateY: progress.interpolate({
+                          inputRange,
+                          outputRange: [6, 0],
+                          extrapolate: 'clamp',
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <Text style={[u.note, { color: '#783813' }]}>{word}</Text>
+                </Animated.View>
+              );
+            })}
+          </View>
+          <View
+            style={{ height: 4, borderRadius: 3, overflow: 'hidden', backgroundColor: '#DFCAA9' }}
+          >
+            <Animated.View
+              style={{
+                height: 4,
+                backgroundColor: '#914018',
+                width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+              }}
+            />
+          </View>
+        </View>
+      )}
       <View style={u.row}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={[u.h2, { fontSize: 21, lineHeight: 26 }]}>
@@ -103,7 +200,7 @@ export function AfterPractice({ owner }: { owner: string }) {
         label={book ? 'Ver mi beneficio' : premium ? 'Ver planes' : 'Conocer la prueba'}
         icon="arrow-forward"
         run={() => {
-          show(null);
+          dismiss();
           router.push(premium ? '/premium' : '/cuenta');
         }}
       />

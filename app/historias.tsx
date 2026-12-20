@@ -37,7 +37,7 @@ import {
 import { useTrail } from '../store/useTrail';
 import { useReader, useReaderSettings } from '../store/useReaderSettings';
 import { saveOutcome } from '../store/serialProgress';
-import { SerialSession } from '../components/quests/SerialSession';
+import { StoryAccess } from '../components/quests/StoryAccess';
 import { MasteryLab } from '../components/quests/MasteryLab';
 import { SerialResult } from '../components/quests/SerialResult';
 import { worldThemes } from '../components/quests/worldKit';
@@ -489,7 +489,8 @@ function Shelf({ owner, initial }: { owner: string; initial?: SerialWorld }) {
         <Modal visible onRequestClose={close} animationType={reduced ? 'none' : 'fade'}>
           <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
             {screen.kind === 'reading' ? (
-              <SerialSession
+              <StoryAccess
+                owner={owner}
                 {...screen.session}
                 episode={serials[screen.session.world].episodes[screen.session.number - 1]}
                 onClose={close}

@@ -198,8 +198,8 @@ function Plans({ owner }: { owner: string }) {
         <View style={{ backgroundColor: tint, padding: 16, borderRadius: 18, gap: 6 }}>
           <Text style={[u.label, { color: accent }]}>Siempre gratis</Text>
           <Text style={u.body}>
-            Reto diario de 5 minutos, ejercicios libres, diagnóstico semanal y repasos. Una serie
-            completa y el primer tramo de las demás.
+            Reto diario de 5 minutos y otros 5 al alcanzar 10 XP en la ruta. Ejercicios libres,
+            diagnóstico semanal y repasos. Una serie completa y el primer tramo de las demás.
           </Text>
           <Text style={u.note}>
             18 episodios y 9 retos. Conservas tus textos, XP, monedas y premios. Solo verás

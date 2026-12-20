@@ -32,6 +32,9 @@ if (fs.existsSync(src)) {
       return '/fonts/' + file;
     });
   if (![...preload].some((file) => file.startsWith('Ionicons.'))) throw Error('Missing Ionicons');
+  if (process.env.EXPO_PUBLIC_LECTORLAB_PLANS === 'pilot') {
+    require('./scripts/serial-catalog.cjs').check(bundle);
+  }
   const hashed =
     '/_expo/static/js/web/entry-' +
     crypto.createHash('sha256').update(bundle).digest('hex').slice(0, 32) +

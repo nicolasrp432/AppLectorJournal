@@ -17,6 +17,8 @@ import { useReader, useReaderSettings } from '../store/useReaderSettings';
 import { saveOutcome } from '../store/serialProgress';
 import {
   dailyCoach,
+  bonusXP,
+  extraPractice,
   practiceWeek,
   durations,
   goals,
@@ -35,8 +37,8 @@ import { Guide } from '../components/quests/Guide';
 import { Segment, voices } from '../components/quests/Coach';
 import { Practice } from '../components/quests/Practice';
 import { Recall } from '../components/quests/Recall';
-import { SerialSession } from '../components/quests/SerialSession';
-import { useAppearance } from '../components/quests/useAppearance';
+import { StoryAccess } from '../components/quests/StoryAccess';
+import { useAppearance, useAdventure } from '../components/quests/useAppearance';
 import {
   Button,
   Link,
@@ -77,8 +79,14 @@ function Session({ owner }: { owner: string }) {
     if (reader.trainingSync) refreshTraining();
   }, [reader.trainingSync]);
   const now = Math.max(useNow(), Date.now());
-  const { goal, minutes, steps, plan, started, count, total, next, day, probe, remaining } =
-    dailyCoach(reader, now, personal);
+  const { points } = useAdventure();
+  const [bonusDay, chooseBonus] = useState<number>();
+  const base = dailyCoach(reader, now, personal);
+  const extra = !personal ? extraPractice(reader, now, points, base) : undefined;
+  const bonus = !!extra && bonusDay === base.day;
+  const { goal, minutes, steps, plan, started, count, total, next, day, probe, remaining } = bonus
+    ? extra
+    : base;
   const week = practiceWeek(reader.attempts ?? [], now);
   const { paper, accent, tint } = useAppearance();
   const failed = useReaderSettings((s) => s.failed);
@@ -175,9 +183,13 @@ function Session({ owner }: { owner: string }) {
         </>
       ) : (
         <View style={{ gap: 6 }}>
-          <Text style={[u.label, { color: accent }]}>Reto diario · 5 min</Text>
+          <Text style={[u.label, { color: accent }]}>
+            {bonus ? 'Ronda extra · 5 min' : 'Reto diario · 5 min'}
+          </Text>
           <Text style={u.body}>
-            Dos ejercicios distintos cada día. También cuentan si los haces en modo libre.
+            {bonus
+              ? 'Has completado el reto diario. Ahora tienes dos ejercicios más.'
+              : 'Dos ejercicios distintos cada día. También cuentan si los haces en modo libre.'}
           </Text>
         </View>
       )}
@@ -192,7 +204,7 @@ function Session({ owner }: { owner: string }) {
               {next ? voices[name][0] + ' · ' + voices[name][1] : 'Tu día de práctica'}
             </Text>
             <Text style={[u.h2, { color: '#FFFCEF' }]} accessibilityLiveRegion="polite">
-              {next ? stepTitle(next) : 'Sesión terminada'}
+              {next ? stepTitle(next) : bonus ? 'Ronda extra completada' : 'Sesión terminada'}
             </Text>
           </View>
           <Guide
@@ -221,14 +233,8 @@ function Session({ owner }: { owner: string }) {
           <Button secondary label="Ver mi aprendizaje" run={() => router.push('/aprendizaje')} />
         )}
       </Reveal>
-      {!personal && (
-        <Link
-          icon="grid-outline"
-          label="Practicar sin límite"
-          run={() => router.navigate('/(tabs)/ejercicios')}
-        />
-      )}
-      {(access === 'free' || access === 'legacy') &&
+      {!bonus &&
+        (access === 'free' || access === 'legacy') &&
         participated.current === day &&
         !failed &&
         !open &&
@@ -236,6 +242,49 @@ function Session({ owner }: { owner: string }) {
         started &&
         count > 0 &&
         count === total && <AfterPractice key={day} owner={owner} />}
+      {access === 'free' && !bonus && (
+        <View style={{ backgroundColor: '#F7EAD4', padding: 16, borderRadius: 18, gap: 8 }}>
+          <View style={u.row}>
+            <Ionicons name="sparkles" size={18} color="#783813" />
+            <Text style={[u.label, { color: '#783813', flex: 1 }]}>Ronda extra · +5 min</Text>
+          </View>
+          <Text style={u.body}>
+            {points < bonusXP
+              ? 'Alcanza 10 XP en tu ruta y completa el reto del día para abrir dos ejercicios más. Conservas tus XP.'
+              : extra && !extra.next
+                ? 'Has completado la ronda extra de hoy. Mañana tendrás otra.'
+                : extra
+                  ? 'Tus XP han desbloqueado la ronda de hoy. Se renueva cada día sin gastar puntos.'
+                  : 'Ya tienes los 10 XP. Termina el reto de hoy para abrir dos ejercicios más.'}
+          </Text>
+          {points < bonusXP ? (
+            <Link
+              icon="map-outline"
+              label="Ganar XP en mi ruta"
+              run={() => router.navigate('/(tabs)/ruta')}
+            />
+          ) : (
+            extra?.next && (
+              <Button
+                label={extra.count ? 'Continuar ronda extra' : 'Empezar ronda extra'}
+                run={() => {
+                  const step = extra.next;
+                  if (!step || calendarDay(Date.now()) !== day) return;
+                  chooseBonus(day);
+                  run(step);
+                }}
+              />
+            )
+          )}
+        </View>
+      )}
+      {!personal && (
+        <Link
+          icon="grid-outline"
+          label="Practicar sin límite"
+          run={() => router.navigate('/(tabs)/ejercicios')}
+        />
+      )}
       {failed && (
         <Text accessibilityRole="alert" style={u.body}>
           No se pudo guardar la sesión en este dispositivo.
@@ -448,7 +497,8 @@ function Session({ owner }: { owner: string }) {
               <Recall training probe={open.probe} owner={owner} close={close} />
             ) : current.id === 'review' ? (
               <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
-                <SerialSession
+                <StoryAccess
+                  owner={owner}
                   mode="review"
                   world={current.world}
                   number={current.number}

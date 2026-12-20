@@ -22,7 +22,13 @@ config.resolver.assetExts = [
 // the Reanimated Babel plugin may inject (e.g. react-native-worklets/src/...).
 const STUB = path.resolve(__dirname, 'lib/reanimated.web.stub.js');
 
+const catalog = process.env.EXPO_PUBLIC_LECTORLAB_PLANS === 'pilot'
+  ? require('./scripts/serial-catalog.cjs').catalog() : null;
+
 config.resolver.resolveRequest = function (context, moduleName, platform) {
+  if (catalog && moduleName.endsWith('/constants/serials')) {
+    return { filePath: catalog, type: 'sourceFile' };
+  }
   // Web-specific overrides
   if (platform === 'web') {
     if (

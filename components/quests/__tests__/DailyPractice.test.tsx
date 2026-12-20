@@ -6,6 +6,7 @@ jest.mock('../LearningPlan', () => ({ usePlan: () => 'free' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../useAppearance', () => ({
+  useAdventure: () => ({ points: 10 }),
   useAppearance: () => ({ accent: '#123E34', tint: '#EEE' }),
 }));
 jest.mock('../ui', () => ({ font: {}, u: {}, useNow: () => Date.now() }));

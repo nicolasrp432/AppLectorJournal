@@ -113,24 +113,28 @@ function build(data: Data, now: number, goal: Goal): DayPlan {
 }
 // A rotating pair independent of history. An attempt made in free practice
 // counts too. Never overwrite a reader's saved personal plan on downgrade.
-function dailyPair(day: number): DayPlan {
+export const bonusXP = 10;
+function dailyPair(day: number, bonus: boolean): DayPlan {
   const quick = ['schulte', 'wordspan', 'shapes', 'loci', 'center'] as const;
   const reading = ['rhythm', 'freereading'] as const;
   return {
     day,
     goal: 'Equilibrio',
-    steps: [task(quick[day % quick.length], 2), task(reading[day % reading.length], 3)],
+    steps: [
+      task(quick[(day + (bonus ? 2 : 0)) % quick.length], 2),
+      task(reading[(day + (bonus ? 1 : 0)) % reading.length], 3),
+    ],
   };
 }
 
-export function dailyCoach(data: Data, now: number, personal = true) {
+export function dailyCoach(data: Data, now: number, personal = true, bonus = false) {
   const { attempts = [], checks = [], journal, coach } = data;
   const day = calendarDay(now);
   const minutes = personal ? (coach?.minutes ?? 5) : 5;
   const goal = personal ? (coach?.goal ?? 'Equilibrio') : 'Equilibrio';
   const saved = coach?.plan;
   const savedToday = personal && saved?.day === day && saved.goal === goal;
-  const plan = !personal ? dailyPair(day) : savedToday ? saved : build(data, now, goal);
+  const plan = !personal ? dailyPair(day, bonus) : savedToday ? saved : build(data, now, goal);
   const today = new Map<string, Attempt>();
   for (const a of attempts) {
     if (a.at > now || calendarDay(a.at) !== day) continue;
@@ -219,4 +223,22 @@ export function practiceWeek(attempts: readonly Attempt[], now: number) {
     done: practiced.has(day - 6 + i),
   }));
   return { days, count: days.filter((d) => d.done).length };
+}
+
+// This is a second fixed pair, never a spendable balance. Reopening on the
+// same day derives the same two steps from existing activity records.
+export function extraPractice(
+  data: Data,
+  now: number,
+  points: number,
+  base: ReturnType<typeof dailyCoach>,
+) {
+  if (
+    !Number.isFinite(points) ||
+    points < bonusXP ||
+    base.count !== 2 ||
+    base.day !== calendarDay(now)
+  )
+    return;
+  return dailyCoach(data, now, false, true);
 }

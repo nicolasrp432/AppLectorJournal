@@ -89,9 +89,11 @@ export function SerialResult({
           ? 'Con tus cuatro sellos has dibujado «' +
             landscape(world, 0, journal).entries[3].title +
             '». Busca la constelación en Paisaje.'
-          : 'Has abierto el siguiente tramo. Sigue con «' +
-            serials[world].episodes[result.stage * 2].title +
-            '».'
+          : limited
+            ? 'Has ganado el sello de este tramo. Puedes seguir practicando en otro mundo.'
+            : 'Has abierto el siguiente tramo. Sigue con «' +
+              serials[world].episodes[result.stage * 2].title +
+              '».'
       : world <= 2
         ? 'Busca el hecho que tiene que ocurrir antes de todos los demás.'
         : world <= 4
