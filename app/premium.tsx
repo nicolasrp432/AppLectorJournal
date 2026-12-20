@@ -70,7 +70,7 @@ function Plans({ owner }: { owner: string }) {
   const sandbox = Platform.OS === 'web' && process.env.EXPO_PUBLIC_LECTORLAB_CHECKOUT === 'test';
   const { ensayo } = useLocalSearchParams<{ ensayo?: string }>();
   const [pending, setPending] = useState(false);
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<'blocked' | 'retry' | null>(null);
   const launching = React.useRef(false);
   const goToAccount = () => router.replace('/cuenta');
   useFocusEffect(
@@ -121,17 +121,21 @@ function Plans({ owner }: { owner: string }) {
       return;
     launching.current = true;
     setPending(true);
-    setProblem(false);
+    setProblem(null);
     try {
       const { data, error } = await supabase.functions.invoke('lectorlab-checkout', {
         body: { owner, period },
       });
       if (owner !== useTrail.getState().owner || !launching.current) return;
+      if (error?.context?.status === 409) {
+        setProblem('blocked');
+        return;
+      }
       const destination = testCheckoutUrl(data?.url);
       if (error || !destination) throw Error();
       window.location.assign(destination);
     } catch {
-      setProblem(true);
+      setProblem('retry');
     } finally {
       launching.current = false;
       setPending(false);
@@ -235,7 +239,7 @@ function Plans({ owner }: { owner: string }) {
                     disabled={pending}
                     onPress={() => {
                       select(id);
-                      setProblem(false);
+                      setProblem(null);
                     }}
                     style={({ pressed }) => [
                       s.option,
@@ -345,8 +349,9 @@ function Plans({ owner }: { owner: string }) {
                     </Text>
                     {problem && (
                       <Text accessibilityRole="alert" style={s.saving}>
-                        No se pudo abrir Stripe. Si ya abriste el otro plan, vuelve a él o espera
-                        una hora para cambiarlo.
+                        {problem === 'blocked'
+                          ? 'Este plan no está disponible ahora. Si ya abriste el otro plan, vuelve a él o espera a que termine la reserva de una hora. También puedes comprobar tu acceso en Mi cuenta.'
+                          : 'No se pudo conectar con Stripe. Comprueba tu conexión e inténtalo de nuevo.'}
                       </Text>
                     )}
                   </>

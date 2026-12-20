@@ -1,5 +1,6 @@
 // Test mode only. Neither Checkout creation nor the return redirect grants access.
 import { catalog, product } from '../_shared/lectorlab-catalog.mjs';
+class CheckoutUnavailable extends Error {}
 const isTestOrigin = (origin) =>
   /^http:\/\/(localhost|127\.0\.0\.1):4220$/.test(origin) ||
   /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(origin);
@@ -16,6 +17,7 @@ export async function createSandboxSession({
   const item = catalog.get(period);
   if (!item) throw Error('invalid plan');
   const attempt = await reserve(owner, period);
+  if (attempt === null) throw new CheckoutUnavailable('unavailable');
   if (!attempt || !/^[0-9a-f-]{36}$/.test(attempt.nonce) || !Number.isSafeInteger(attempt.expires))
     throw Error('unavailable');
   const api = async (path, body) => {
@@ -121,7 +123,8 @@ export async function checkout(req, { mode, origin, account, session }) {
     )
       return respond(409);
     return respond(200, { url: result.url });
-  } catch {
+  } catch (error) {
+    if (error instanceof CheckoutUnavailable) return respond(409, { code: 'checkout_unavailable' });
     return respond(503);
   }
 }

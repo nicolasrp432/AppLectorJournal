@@ -49,4 +49,13 @@ El producto de suscripción en LectorLab es independiente del pago único del li
 
 - Ejecutar `node --test scripts/*.test.cjs` y los tres scripts de SQL en una base desechable.
 - Para ensayar dos sesiones independientes, ejecutar `node scripts/billing-local.cjs` con `QA_ADMIN` y `QA_ANON` exclusivamente locales. Requiere Auth y PostgREST en 127.0.0.1 puerto 56434, PostgreSQL desechable en el puerto 56432 y psql en PATH. Crea un lector sintético. Se simulan las respuestas de Stripe y la firma. Se comprueban reserva, duplicados, renovación, impago, recuperación, baja, reenvíos y acceso de ambos dispositivos a los casos.
-- Antes de abrir ventas, completar una compra desde la vista previa con entrega directa de Stripe, validar las dos sesiones, habilitar la gestión de cancelación para el lector y revisar reembolsos, disputas y cambios de plan. Separar datos, catálogo, secretos y destinos de producción. La implementación actual rechaza credenciales y eventos de pago real.
+- Antes de abrir ventas, repetir el recorrido desde la interfaz móvil en una vista previa, habilitar la gestión de cancelación para el lector y revisar reembolsos, disputas y cambios de plan. Separar datos, catálogo, secretos y destinos de producción. La implementación actual rechaza credenciales y eventos de pago real.
+
+### Comprobación del 20 de diciembre de 2026
+
+Se usaron una cuenta temporal autorizada en AppLector_Journal y dos sesiones independientes de Supabase Auth. Se abrió Stripe Checkout desde la función de la app y se verificó la vuelta con una página de prueba local. Los precios de Stripe de pruebas fueron 4,99 € al mes y 29,99 € al año con IVA incluido para la dirección de ensayo española.
+
+- Las dos sesiones recibieron la misma URL mensual. Una solicitud de otro plan durante la reserva quedó bloqueada. Se corrigió el HTTP 503 genérico para distinguir el bloqueo de la reserva (409) de un fallo de servicio (503).
+- Se corrigió el secreto del destino de Premium tras recibir HTTP 401. Al reenviar desde Stripe la factura mensual y después el alta, ambas devolvieron HTTP 204. Las dos sesiones pudieron abrir un caso de Memo. La baja programada conservó el beneficio y la inmediata lo retiró.
+- El alta y la factura anual llegaron automáticamente. Las dos sesiones recuperaron el acceso de pago y volvieron al plan gratuito al cancelar. Ambos ensayos quedaron cancelados.
+- Ante una entrega fallida, revisar en Stripe Workbench el destino que termina en `/lectorlab-billing`. Comprobar la firma de ese destino y el modo de prueba antes de reenviar el evento original. El destino del libro tiene otra firma. Verificar tanto el estado de la factura como el acceso efectivo en `lectorlab_account` y `lectorlab_case`. Una respuesta HTTP 204 por sí sola puede corresponder a un evento descartado.

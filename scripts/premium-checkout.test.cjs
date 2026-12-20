@@ -148,3 +148,22 @@ test('without an approved reservation the function makes no Stripe requests', as
   );
   assert.equal(calls, 0);
 });
+test('distinguishes an unavailable reservation from a server failure', async () => {
+  const { checkout, createSandboxSession } = await handler;
+  for (const [reserve, status] of [
+    [async () => null, 409],
+    [
+      async () => {
+        throw Error('offline');
+      },
+      503,
+    ],
+  ]) {
+    const response = await checkout(request(), {
+      ...config,
+      session: (args) => createSandboxSession({ ...args, key: 'rk_test_fixture', reserve }),
+    });
+    assert.equal(response.status, status);
+    assert.deepEqual(await response.json(), status === 409 ? { code: 'checkout_unavailable' } : {});
+  }
+});
