@@ -111,7 +111,7 @@ export function ReviewSession({ deckId, title, items, free, exit, save, finish }
             front={card.front}
             back={card.back}
             hint={card.hint}
-            title={title}
+            title={card.origin?.title ?? title}
             intervals={{ 1: label(1), 2: label(2), 3: label(3), 4: label(4) }}
             free={free}
             busy={busy}

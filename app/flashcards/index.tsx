@@ -18,6 +18,7 @@ import { useTrail } from '../../store/useTrail';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useFlashcardStore } from '../../store/useFlashcardStore';
 import {
+  guestCardKey as key,
   personalCard,
   pendingCards,
   withMemory,
@@ -43,7 +44,6 @@ import {
 } from '../../components/quests/ui';
 import { Dictation } from '../../components/ui/Dictation';
 
-const key = 'lectorapp:guest-cards:v1';
 const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/libros'));
 const nextDate = (at: number) =>
   at <= Date.now()
@@ -398,7 +398,7 @@ function LocalCards() {
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={[u.body, { fontFamily: font.bodyBold }]}>{c.front}</Text>
                     <Text style={u.note}>
-                      {c.id.startsWith('example-') ? 'Ejemplo' : 'Personal'} · {nextDate(c.due)}
+                      {c.origin?.title ?? (c.id.startsWith('example-') ? 'Ejemplo' : 'Personal')} · {nextDate(c.due)}
                     </Text>
                   </View>
                   {!all && <Ionicons name="chevron-forward" size={18} color={ink} />}

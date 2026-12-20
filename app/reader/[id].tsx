@@ -1,3 +1,5 @@
+import { ReadingReflection } from '../../components/flashcards/ReadingReflection';
+import { readWindow, type Passage } from '../../lib/readingReflection';
 import { useDevice } from '../../lib/offline';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -84,7 +86,12 @@ export default function ReaderScreen() {
   const book=item?.user_id===owner ? item : undefined;
   const [studio,openStudio]=useState(entryMode==='studio');
   const position=useRef<number|null>(null);
-  const remember=React.useCallback((i:number)=>{position.current=i},[]);
+  const [reflection,reflect]=useState<Passage|null>(null);
+  const startedAt=useRef<number|null>(null);
+  const remember=React.useCallback((i:number)=>{
+    position.current=i;
+    if(startedAt.current===null||i<startedAt.current)startedAt.current=i;
+  },[]);
 
   const [phase, setPhase] = useState<ReaderPhase>('setup');
   const [mode, setMode] = useState<ReadMode>('scroll');
@@ -233,6 +240,10 @@ export default function ReaderScreen() {
     const progress = visibleAll ? 1 : computeProgress();
     if(visibleAll) setScrollPct(1);
     const slice = visibleAll ? (book?.content??'').slice(-3000) : getReadSlice();
+    if(book && entryMode!=='quiz'){
+      const end=mode==='page'?(pageIdx+1)*PAGE_WORDS:mode==='rsvp'?wordIdx:Math.floor(progress*words.length);
+      reflect(readWindow(book.id,words,startedAt.current??0,end));
+    }
     const sliceWords = slice.split(/\s+/).filter(Boolean).length;
 
     if (book?.id && progress > 0) {
@@ -313,6 +324,7 @@ export default function ReaderScreen() {
 
   const startReading = (restart=false) => {
     const saved = restart ? 0 : (book?.progress ?? 0);
+    startedAt.current=mode==='page'?Math.min(pages.length-1,Math.floor(saved*pages.length))*PAGE_WORDS:Math.floor(saved*words.length);
     scrollMetrics.current = {height:0,content:0,start:saved,restored:false};
     startRef.current = Date.now();
     setWordIdx(restart ? 0 : resumeWordIdx);
@@ -362,6 +374,11 @@ export default function ReaderScreen() {
     </View>
   </SafeAreaView>;
 
+  if(owner&&reflection&&reflection.origin.bookId===book.id&&(studio||phase==='done')){
+    return <ReadingReflection owner={owner} title={book.title} passage={reflection}
+      exitLabel={studio?'Volver a Biblioteca':'Ver mi sesión'}
+      close={()=>{reflect(null);if(studio)handleBack()}}/>;
+  }
   if(studio && book.content && words.length>0){
     const savePosition=(complete=false)=>{
       const progress=complete?1:Math.min(1,(position.current??0)/words.length);
@@ -376,9 +393,16 @@ export default function ReaderScreen() {
         </View>
         <Text style={u.h2} numberOfLines={2}>{book.title}</Text>
         <StoryReader key={book.id} text={book.content} size={reader.size} spaced={reader.spaced||isDyslexia}
-          initial="guide" initialWord={book.progress>=1?0:Math.round(book.progress*words.length)}
-          onPosition={remember}/>
-        <Button label="Marcar como leído" icon="checkmark" run={()=>{savePosition(true);handleBack()}}/>
+          initial="guide" initialWord={book.progress>=1?0:Math.floor(book.progress*words.length)}
+          onPosition={remember}
+          onFinishReading={end=>{
+            const passage=readWindow(book.id,words,startedAt.current??0,end);
+            if(!passage)return;
+            position.current=end;
+            savePosition();
+            reflect(passage);
+          }}/>
+        <Button secondary label="Marcar como leído" icon="checkmark" run={()=>{savePosition(true);handleBack()}}/>
       </ScrollView>
     </SafeAreaView>;
   }

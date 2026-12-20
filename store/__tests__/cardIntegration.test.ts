@@ -1,3 +1,6 @@
+import { useTrail } from '../useTrail';
+import { guestCardKey, readCards } from '../../lib/personalCards';
+import { saveReadingCards } from '../../lib/saveReadingCards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFlashcardStore } from '../useFlashcardStore';
 import { useProfileStore } from '../useProfileStore';
@@ -7,6 +10,10 @@ import { pendingMutationCount, flushMutations } from '../../lib/taskQueue';
 import { supabase } from '../../lib/supabase';
 import { disconnected } from '../../lib/offline';
 import type { Deck, Flashcard } from '../../types/db';
+jest.mock('../useTrail', () => ({ useTrail: { getState: jest.fn(() => ({ owner: 'reader' })) } }));
+jest.mock('expo-modules-core', () => ({
+  uuid: { namespace: { url: 'url' }, v5: (name: string, ns: string) => ns + '/' + name },
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -87,4 +94,74 @@ it('protege el vencimiento remoto de otra revisión y separa propietarios', asyn
   state().bindReader('another');
   expect(state().flashcards.d).toBeUndefined();
   expect(await readReviews('another', row.id)).toEqual([]);
+});
+
+it('crea tarjetas del libro sin red, conserva fechas y reintenta sin mezclar lectores', async () => {
+  const origin = { bookId: 'biblioteca-1', startWord: 10, endWord: 110 };
+  const pairs = [{ front: '¿Qué ocurrió?', back: 'Se abrió otra caja.' }];
+  const save = () => saveReadingCards(owner, 'El sábado', origin, pairs);
+  expect(await save()).toBe(1);
+  expect(await save()).toBe(0);
+  const added = state().decks.find((d) => d.description === 'Lectura · biblioteca-1')!;
+  const card = state().flashcards[added.id][0];
+  expect(card.origin).toEqual(origin);
+  expect(card.memory?.reps).toBe(0);
+  expect(await pendingMutationCount(owner)).toBe(1);
+  const upsert = jest.fn().mockResolvedValue({ error: null });
+  const from = supabase.from as jest.Mock;
+  from.mockReturnValue({ upsert });
+  const login = (id: string) =>
+    (supabase.auth.getSession as jest.Mock).mockResolvedValue({
+      data: { session: { user: { id } } },
+    });
+  login('otro');
+  (disconnected as jest.Mock).mockReturnValue(false);
+  await flushMutations();
+  expect(upsert).not.toHaveBeenCalled();
+  login(owner);
+  upsert.mockResolvedValueOnce({ error: null }).mockRejectedValueOnce(Error('red'));
+  await flushMutations();
+  expect(await pendingMutationCount(owner)).toBe(1);
+  await flushMutations();
+  expect(await pendingMutationCount(owner)).toBe(0);
+  expect(from.mock.calls.map(([table]) => table)).toEqual([
+    'decks',
+    'flashcards',
+    'decks',
+    'flashcards',
+  ]);
+  expect(upsert.mock.calls[1]).toEqual(upsert.mock.calls[3]);
+  const [batch, config] = upsert.mock.calls[3];
+  expect(config.ignoreDuplicates).toBe(true);
+  expect(batch[0]).toMatchObject({ id: card.id, next_due: card.next_due, deck_id: added.id });
+  expect(batch[0]).not.toHaveProperty('origin');
+  expect(batch[0]).not.toHaveProperty('memory');
+  expect(xp).not.toHaveBeenCalled();
+});
+it('no escribe las tarjetas del lector anterior tras cambiar de usuario', async () => {
+  (useProfileStore.getState as jest.Mock).mockReturnValue({ profile: { id: 'otra' } });
+  await expect(
+    saveReadingCards(owner, 'Libro', { bookId: 'libro', startWord: 0, endWord: 50 }, [
+      { front: 'a', back: 'b' },
+    ]),
+  ).rejects.toThrow();
+  expect(await pendingMutationCount()).toBe(0);
+});
+it('conserva el título, la edición y la fecha de repaso de invitado sin subir nada', async () => {
+  (useTrail.getState as jest.Mock).mockReturnValue({ owner: 'guest' });
+  const origin = { bookId: 'texto', startWord: 0, endWord: 96 };
+  const pair = { front: '¿Qué ocurrió?', back: 'Una segunda caja.' };
+  const save = () => saveReadingCards('guest', 'El sábado', origin, [pair, pair]);
+  expect(await save()).toBe(1);
+  const first = readCards(await AsyncStorage.getItem(guestCardKey));
+  expect(first[0].origin?.title).toBe('El sábado');
+  first[0].due = at;
+  await AsyncStorage.setItem(guestCardKey, JSON.stringify(first));
+  expect(await save()).toBe(0);
+  expect(readCards(await AsyncStorage.getItem(guestCardKey))[0]).toMatchObject({
+    ...pair,
+    due: at,
+  });
+  expect(await pendingMutationCount()).toBe(0);
+  expect(supabase.from).not.toHaveBeenCalled();
 });

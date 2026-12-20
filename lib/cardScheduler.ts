@@ -2,7 +2,7 @@ import { default_w, fsrs, State, type Card } from 'ts-fsrs';
 
 /** FSRS grades. Again = forgotten. Hard still means a successful recall. */
 export type Grade = 1 | 2 | 3 | 4;
-export type Origin = { bookId: string; startWord: number; endWord: number; excerpt?: string };
+export type Origin = { bookId: string; startWord: number; endWord: number; excerpt?: string; title?: string };
 
 /** UTC timestamps in milliseconds. No content or Date instances in the review log. */
 export type Memory = {

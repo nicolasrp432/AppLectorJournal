@@ -83,6 +83,8 @@ export interface Mutation {
   xpDelta?: number;
   // Flashcards inherit their owner through the deck (no user_id column).
   cardOwner?: string;
+  // A single queued write preserves the parent before its cards across retries.
+  readingBatch?: { deck: Record<string, unknown>; cards: Record<string, unknown>[] };
   /** Filtro de igualdad para update/delete: { columna: valor }. */
   match?: Record<string, any>;
   onConflict?: string;
@@ -142,6 +144,18 @@ export async function enqueueMutation(
 
 async function applyMutation(m: Mutation): Promise<{ ok: boolean; retry: boolean }> {
   try {
+    if (m.table === 'flashcards' && m.readingBatch) {
+      const { deck, cards } = m.readingBatch;
+      if (!m.cardOwner || deck.user_id !== m.cardOwner || cards.some(c => c.deck_id !== deck.id))
+        return { ok: false, retry: false };
+      const options = { onConflict: 'id', ignoreDuplicates: true };
+      const parent = await supabase.from('decks').upsert(deck, options);
+      if (parent.error) return { ok: false, retry: true };
+      if ((await supabase.auth.getSession()).data.session?.user.id !== m.cardOwner)
+        return { ok: false, retry: true };
+      const { error } = await supabase.from('flashcards').upsert(cards, options);
+      return { ok: !error, retry: !!error };
+    }
     if (m.table === 'profiles' && m.type === 'update' && m.xpDelta !== undefined) {
       const { error } = await supabase.rpc('credit_reader_activity', {
         p_reader: m.match?.id,

@@ -296,6 +296,8 @@ export const useFlashcardStore = create<FlashcardState>()(
           if (!active()) return;
           if (get().flashcards === source) set({ flashcards: { ...source, ...starters } });
           if (disconnected()) return;
+          await flushMutations();
+          if ((await pendingMutationTables(owner)).has('flashcards') || !active()) return;
           const before = get().decks;
           const { data, error } = await supabase
             .from('decks')

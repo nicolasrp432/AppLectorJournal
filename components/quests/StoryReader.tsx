@@ -107,6 +107,7 @@ export function StoryReader({
   sessionGroup,
   initialWord = 0,
   onPosition,
+  onFinishReading,
   onMode,
   onEnd,
   onMove,
@@ -119,6 +120,7 @@ export function StoryReader({
   routeGuide?: RouteGuide;
   initialWord?: number;
   onPosition?: (index: number) => void;
+  onFinishReading?: (endWord: number) => void;
   sessionGroup?: Pick<RouteGuide, 'span' | 'setSpan'>;
   onMode?: (mode: ReadingMode) => void;
   onEnd?: (guidedFinish: boolean) => void;
@@ -520,7 +522,23 @@ export function StoryReader({
           </View>
         </>
       )}
-      {full && !short && (
+      {onFinishReading && (!full || !short) && (
+        <Button
+          label={
+            mode === 'scroll' && onPosition
+              ? 'He leído todo · Recordar'
+              : mode === 'scroll' || complete
+                ? 'Terminar y recordar'
+                : 'Recordar hasta aquí'
+          }
+          icon="albums-outline"
+          disabled={
+            playing || !words.length || (timed && !complete && next < Math.min(8, words.length))
+          }
+          run={() => onFinishReading(mode === 'scroll' ? words.length : next)}
+        />
+      )}
+      {full && !short && !onFinishReading && (
         <Button label={complete ? 'Volver al ejercicio' : 'Salir del lector'} run={toggle} />
       )}
     </View>

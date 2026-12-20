@@ -1,3 +1,5 @@
+import { ReadingReflection } from '../flashcards/ReadingReflection';
+import { readWindow, type Passage } from '../../lib/readingReflection';
 import { useReader } from '../../store/useReaderSettings';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
@@ -35,6 +37,7 @@ export function GuestLibrary(){
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
   const [mine,setMine]=useState(false);
   const [query,search]=useState('');
+  const [reflection,reflect]=useState<Passage|null>(null);
   const [active,open]=useState<Reading>();
   const [writing,compose]=useState(false);
   const [title,setTitle]=useState('');
@@ -57,7 +60,7 @@ export function GuestLibrary(){
   },[]);
   const back=()=>{
     if(lock.current) return;
-    open(undefined);compose(false);ask(false);setError('');
+    reflect(null);open(undefined);compose(false);ask(false);setError('');
   };
   async function importText(){
     if(lock.current) return;
@@ -97,6 +100,7 @@ export function GuestLibrary(){
   const label=active?'Lectura libre':writing?'Texto personal':'Modo invitado';
   const heading=active?.title??(writing?'Añadir texto':'Biblioteca');
   const editor=!!active||writing;
+  if(active&&reflection)return <ReadingReflection owner="guest" title={active.title} passage={reflection} close={back}/>;
   return <SafeAreaView style={{flex:1,backgroundColor:paper}} edges={['top','left','right']}>
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
       <ScrollView key={active?.id??(writing?'compose':'shelf')} keyboardShouldPersistTaps="handled"
@@ -118,8 +122,9 @@ export function GuestLibrary(){
           </View>
           <View style={{flex:1,gap:14}}>
             {active?<React.Fragment>
-              <StoryReader key={active.id} text={active.story} size={reader.size+(large?4:0)} spaced={reader.spaced}/>
-              <Button label="Volver a Biblioteca" icon="arrow-back" run={back} disabled={busy}/>
+              <StoryReader key={active.id} text={active.story} size={reader.size+(large?4:0)} spaced={reader.spaced}
+                onFinishReading={end=>reflect(readWindow(active.id,active.story.match(/\S+/g)??[],0,end))}/>
+              <Button secondary label="Volver a Biblioteca" icon="arrow-back" run={back} disabled={busy}/>
               {mine&&(confirm?<View style={u.card}>
                 <Text style={u.body}>¿Eliminar este texto del dispositivo? Esta acción es permanente.</Text>
                 <Button label="Conservar texto" run={()=>ask(false)} disabled={busy}/>
