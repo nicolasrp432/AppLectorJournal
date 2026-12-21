@@ -1,3 +1,4 @@
+import { vividChoices, equippedTone } from '../../constants/vividThemes';
 import React from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '../../lib/supabase';
@@ -22,6 +23,7 @@ const prefs = usePrefsStore.getState;
 const tables = supabase.from as jest.Mock;
 let owner: string;
 let purchased: boolean;
+let shade: string;
 let pending: Promise<void> | undefined;
 function open(id: string) {
   owner = id;
@@ -39,6 +41,7 @@ beforeEach(() => {
   open('guest');
   open('qa');
   purchased = false;
+  shade = '#3B82F6';
   (supabase.rpc as jest.Mock).mockResolvedValue({ data: [] });
   pending = undefined;
   (supabase.auth.getSession as jest.Mock).mockImplementation(async () => ({
@@ -47,7 +50,7 @@ beforeEach(() => {
   tables.mockImplementation((table: string) => {
     const data: Record<string, unknown> = {
       profiles: { id: owner, xp: purchased ? 0 : 250, avatar_url: purchased ? 'foto' : null },
-      user_prefs: { user_id: owner, theme_color: purchased ? '#3B82F6' : '#22C55E' },
+      user_prefs: { user_id: owner, theme_color: purchased ? shade : '#22C55E' },
       library_items: [{ id: 'book', user_id: owner, progress: purchased ? 1 : 0 }],
       owned_rewards: purchased
         ? [{ reward_id: 'theme-blue', equipped: true }]
@@ -202,4 +205,38 @@ it('conserva los beneficios del libro tras volver a cargar el perfil', async () 
   });
   await refreshAccount('qa');
   expect(profile().isPremium()).toBe(false);
+});
+
+it('recupera en otra sesión el tono intenso de un tema adquirido sin volver a cobrar XP', async () => {
+  purchased = true;
+  await refreshAccount('qa');
+  const choice = vividChoices.find((r) => r.id === 'theme-blue')!;
+  const save = jest.spyOn(queue, 'enqueueMutation').mockResolvedValue();
+  try {
+    (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: 0 });
+    await inventory().redeem(choice, 0);
+    expect(supabase.rpc).toHaveBeenCalledWith('equip_reader_reward', {
+      p_reader: 'qa',
+      p_reward: 'theme-blue',
+      p_price: 0,
+    });
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        table: 'user_prefs',
+        payload: expect.objectContaining({ user_id: 'qa', theme_color: choice.value }),
+      }),
+    );
+    shade = save.mock.calls[0][0].payload!.theme_color as string;
+    open('guest');
+    expect(prefs().prefs.theme_color).not.toBe(shade);
+    open('qa');
+    await refreshAccount('qa');
+    expect(equippedTone(inventory().equipped.theme, prefs().prefs.theme_color)?.title).toBe(
+      'Cobalto',
+    );
+    expect(inventory().owned.filter((id) => id === choice.id)).toHaveLength(1);
+    expect(profile().profile?.xp).toBe(0);
+  } finally {
+    save.mockRestore();
+  }
 });

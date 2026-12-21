@@ -20,7 +20,7 @@ import * as haptics from '../../lib/haptics';
 
 export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabBarProps) {
   const { width, fontScale } = useWindowDimensions();
-  const { paper } = useAppearance();
+  const { paper, vivid } = useAppearance();
   const wide = width >= 980;
   const insets = useSafeAreaInsets();
   const reduced = useReduced();
@@ -126,7 +126,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                   bottom: 0,
                   left: 0,
                   width: size / TABS.length,
-                  backgroundColor: accentColor,
+                  backgroundColor: vivid?.value ?? accentColor,
                   borderRadius: 24,
                   transform: [{ translateX: Animated.multiply(position, size / TABS.length) }],
                 }}
@@ -134,7 +134,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
             )}
             {TABS.map((name) => {
               const selected = name === active;
-              const color = selected ? '#FFFFFF' : sub;
+              const color = selected ? (vivid?.foreground ?? '#FFFFFF') : sub;
               return (
                 <Pressable
                   key={name}
@@ -160,7 +160,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                 >
                   <TabIcon
                     name={name}
-                    color={selected ? COLORS.readerLime : color}
+                    color={selected ? (vivid?.foreground ?? COLORS.readerLime) : color}
                     size={wide ? 22 : 23}
                     selected={selected}
                   />

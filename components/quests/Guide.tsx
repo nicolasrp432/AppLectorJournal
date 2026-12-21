@@ -35,6 +35,7 @@ type GuideProps = {
   mood?: GuideMood;
   /** Solo para figuras independientes, fuera de otros botones. */
   interactive?: boolean;
+  expression?: 'classic' | 'quiet';
 };
 
 // Distancias en el espacio del dibujo. El estiramiento conserva la base
@@ -129,7 +130,7 @@ function animate(rig: Rig, actor: Gesture, mood: GuideMood | 'hello', direction 
   }
 }
 
-export function Guide({name='focus',size=56,still=false,mood='idle',interactive=false}:GuideProps) {
+export function Guide({name='focus',size=56,still=false,mood='idle',interactive=false,expression='classic'}:GuideProps) {
   const reduced = useReduced();
   const visible=useIsFocused();
   const stopped = reduced || still || !visible;
@@ -224,6 +225,15 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
       </Svg>
       <Animated.View style={[{position:'absolute',width:size,top:(shape.y-8)*unit,height:unit*16},motion.eyes]}>
         <Svg height={unit*16} width={size} viewBox="0 0 112 16">
+          {expression==='quiet' ? (
+            <>
+              {[46,66].map(cx => smiling ?
+                <Path key={cx} d={'M'+(cx-3.6)+' 8 q3.6 3.8 7.2 0'} stroke={face} strokeWidth={2.6} strokeLinecap="round" fill="none"/> :
+                <Rect key={cx} x={cx-2.7} y={4.5} width={5.4} height={7} rx={2.7} fill={face}/>
+              )}
+              {smiling && <Path d="M53 13q3 2 6 0" stroke={face} strokeWidth={1.6} strokeLinecap="round" fill="none"/>}
+            </>
+          ) : <>
           {[45,67].map(cx=>smiling ?
             <Path key={cx} d={'M'+(cx-5)+' 10q5 -9 10 0'} stroke={face} strokeWidth={4} strokeLinecap="round" fill="none"/> :
             <React.Fragment key={cx}>
@@ -231,6 +241,7 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
               {size>=44&&<Circle cx={cx-1.3} cy={4} r="1.55" fill="white" opacity=".92"/>}
             </React.Fragment>)}
           {size>=50&&name!=='boss'&&<Path d={mood==='think'?'M53 12L58 11':'M53 11Q56 15 59 11'} stroke={face} strokeLinecap="round" strokeWidth="2" fill="none"/>}
+          </>}
         </Svg>
       </Animated.View>
     </Animated.View>

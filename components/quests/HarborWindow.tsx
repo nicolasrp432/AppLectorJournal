@@ -12,8 +12,7 @@ import Svg, {
   Rect,
   Stop,
 } from 'react-native-svg';
-import { ReadingGuide } from './Daylight';
-import { type GuideMood } from './Guide';
+import { Guide, type GuideMood } from './Guide';
 import { useReduced } from './ui';
 
 // Keep the landscape still. The little launch and each guide move independently.
@@ -230,14 +229,14 @@ export function HarborWindow({
       <View
         style={{
           position: 'absolute',
-          bottom: '10%',
+          bottom: '5%',
           alignSelf: 'center',
           flexDirection: 'row',
           alignItems: 'flex-end',
         }}
       >
         <View style={{ zIndex: 1 }} key={lead}>
-          <ReadingGuide name={lead} size={size} mood={mood} interactive />
+          <Guide expression="quiet" name={lead} size={size} mood={mood} interactive />
         </View>
       </View>
     </View>

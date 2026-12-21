@@ -1,3 +1,4 @@
+import { vividChoices, vividThemes } from '../../constants/vividThemes';
 import React, { useRef, useState } from 'react';
 import {
   Image,
@@ -105,6 +106,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
   const { accent, tint, paper, theme, guest, avatar, badge, background } = useAppearance();
   const setLook = useGuestLook((s) => s.setLook);
   const { width } = useWindowDimensions();
+  const [intense, setIntense] = useState(true);
   const [filter, setFilter] = useState<RewardCategory>('themes');
   const [confirm, setConfirm] = useState<RewardItem>();
   const [message, setMessage] = useState('');
@@ -129,15 +131,18 @@ export function Collection({ onBack }: { onBack: () => void }) {
   const categories = (Object.keys(names) as RewardCategory[]).filter(
     (key) => !guest || !['powerups', 'reading'].includes(key),
   );
-  const options = REWARDS.filter(
-    (r) =>
-      r.cat === filter &&
-      (r.type !== 'powerup' || ['pw-xp2x', 'pw-hint'].includes(r.id)) &&
-      (r.type !== 'pack' || r.id === 'pkg-dyslexia') &&
-      (!guest || !r.locked),
-  );
+  const options =
+    filter === 'themes' && intense
+      ? vividChoices.filter((r) => !guest || !r.locked)
+      : REWARDS.filter(
+          (r) =>
+            r.cat === filter &&
+            (r.type !== 'powerup' || ['pw-xp2x', 'pw-hint'].includes(r.id)) &&
+            (r.type !== 'pack' || r.id === 'pkg-dyslexia') &&
+            (!guest || !r.locked),
+        );
   const active = (r: RewardItem) =>
-    r.id === theme?.id ||
+    (r.id === theme?.id && r.value === theme.value) ||
     r.id === (badge?.id ?? 'badge-none') ||
     r.id === (background?.id ?? 'bg-default') ||
     (!!r.mascot && r.mascot === avatar && (guest || !profile?.avatar_url)) ||
@@ -157,6 +162,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
       !current ||
       current.id !== profile?.id ||
       current.id !== owner ||
+      (item.type === 'theme' && usePrefsStore.getState().prefs.user_id !== owner) ||
       useRewardsStore.getState().owner !== owner ||
       owner !== useTrail.getState().owner
     ) {
@@ -234,7 +240,12 @@ export function Collection({ onBack }: { onBack: () => void }) {
             ) : pending > 0 ? (
               <Text style={s.muted}>{pending} XP pendientes de sincronizar antes de usarlos.</Text>
             ) : null}
-            <LinearGradient start={{x:0,y:0}} end={{x:1,y:1}} colors={['#FFFFFF',tint]} style={[s.preview,{borderColor:tint,borderWidth:1,borderRadius:24}]}>
+            <LinearGradient
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              colors={['#FFFFFF', tint]}
+              style={[s.preview, { borderColor: tint, borderWidth: 1, borderRadius: 24 }]}
+            >
               <Guide name={avatar} key={avatar} size={78} interactive />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[s.name, { color: accent }]}>
@@ -277,6 +288,55 @@ export function Collection({ onBack }: { onBack: () => void }) {
                 </Pressable>
               ))}
             </View>
+            {filter === 'themes' && (
+              <View style={{ gap: 10 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    borderRadius: 18,
+                    backgroundColor: '#EAEDE6',
+                    padding: 4,
+                  }}
+                >
+                  {['Intensos', 'Clásicos'].map((name, i) => {
+                    const chosen = intense === (i === 0);
+                    return (
+                      <Pressable
+                        key={name}
+                        {...choiceProps(chosen)}
+                        disabled={busy}
+                        onPress={() => {
+                          setIntense(i === 0);
+                          setConfirm(undefined);
+                          setMessage('');
+                        }}
+                        style={{
+                          flex: 1,
+                          borderRadius: 14,
+                          minHeight: 44,
+                          backgroundColor: chosen ? '#FFFEFA' : 'transparent',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: chosen ? accent : '#526159',
+                            fontFamily: chosen ? FONTS.bodyBold : FONTS.body,
+                            fontSize: 14,
+                          }}
+                        >
+                          {name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={s.muted}>
+                  Cada tema incluye dos tonos. Puedes cambiar entre ellos sin gastar más XP.
+                </Text>
+              </View>
+            )}
             {!!message && (
               <Text accessibilityLiveRegion="polite" style={[s.muted, { color: accent }]}>
                 {message}
@@ -326,7 +386,8 @@ export function Collection({ onBack }: { onBack: () => void }) {
                             ? 'En inventario'
                             : 'Aplicar'
                           : r.cost + ' XP';
-                const selected = confirm?.id === r.id;
+                const shade = r.type === 'theme' && intense ? vividThemes[r.id] : undefined;
+                const selected = confirm?.id === r.id && confirm.value === r.value;
                 return (
                   <View
                     key={r.id}
@@ -340,7 +401,51 @@ export function Collection({ onBack }: { onBack: () => void }) {
                       {r.mascot ? (
                         <Guide name={r.mascot} size={56} />
                       ) : r.type === 'theme' ? (
-                        <View style={[s.swatch, { backgroundColor: palette[r.id] }]} />
+                        <View
+                          style={{
+                            width: '100%',
+                            height: 60,
+                            overflow: 'hidden',
+                            borderRadius: 13,
+                            backgroundColor: shade?.value ?? palette[r.id],
+                            justifyContent: 'center',
+                            paddingHorizontal: 12,
+                          }}
+                        >
+                          <View
+                            style={{
+                              position: 'absolute',
+                              height: 126,
+                              width: 104,
+                              right: -42,
+                              top: -22,
+                              borderRadius: 52,
+                              backgroundColor: shade?.accent ?? vividThemes[r.id]?.value,
+                              transform: [{ rotate: '32deg' }],
+                            }}
+                          />
+                          <View
+                            style={{
+                              position: 'absolute',
+                              height: 110,
+                              width: 104,
+                              right: -57,
+                              top: 15,
+                              borderRadius: 52,
+                              backgroundColor: '#FFFFFF46',
+                            }}
+                          />
+                          <Text
+                            style={{
+                              fontFamily: serif,
+                              fontStyle: 'italic',
+                              fontSize: 28,
+                              color: shade?.foreground ?? 'white',
+                            }}
+                          >
+                            Aa
+                          </Text>
+                        </View>
                       ) : r.type === 'background' ? (
                         <View style={[s.paper, { backgroundColor: papers[r.id] }]}>
                           <Text style={{ fontSize: 25, fontFamily: serif, color: accent }}>Aa</Text>
@@ -351,7 +456,9 @@ export function Collection({ onBack }: { onBack: () => void }) {
                     </View>
                     <Text style={s.name}>{rewardName(r)}</Text>
                     <Text style={[s.muted, { flexGrow: 1, fontSize: 13, lineHeight: 18 }]}>
-                      {description(r)}
+                      {r.type === 'theme' && !intense && vividThemes[r.id]
+                        ? 'Incluye ' + vividThemes[r.id].title
+                        : description(r)}
                     </Text>
                     {selected && <Text style={s.muted}>¿Usar {r.cost} XP?</Text>}
                     <Pressable
@@ -366,13 +473,19 @@ export function Collection({ onBack }: { onBack: () => void }) {
                       onPress={() => apply(r, selected)}
                       style={[
                         s.button,
-                        { backgroundColor: applied || selected ? accent : '#ECEFE9' },
+                        {
+                          backgroundColor:
+                            applied || selected ? (shade?.value ?? accent) : '#ECEFE9',
+                        },
                       ]}
                     >
                       <Text
                         style={[
                           s.action,
-                          { textAlign: 'center', color: applied || selected ? 'white' : accent },
+                          {
+                            textAlign: 'center',
+                            color: applied || selected ? (shade?.foreground ?? 'white') : accent,
+                          },
                         ]}
                       >
                         {selected ? 'Confirmar' : label}
@@ -434,7 +547,6 @@ const s = StyleSheet.create({
     borderColor: '#DBDED3',
     gap: 8,
   },
-  swatch: { height: 44, width: 44, borderRadius: 24 },
   paper: {
     width: 54,
     height: 54,

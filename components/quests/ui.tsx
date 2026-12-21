@@ -93,7 +93,7 @@ export function Reveal({children,reduced,style}:{children:React.ReactNode;reduce
 export function Button({label,run,icon='arrow-forward',disabled=false,secondary=false}:{
   label:string;run:()=>void;icon?:Icon;disabled?:boolean;secondary?:boolean;
 }) {
-  const {accent}=useAppearance();
+  const {accent,vivid}=useAppearance();
   const reduced=useReduced();
   const scale=useRef(new Animated.Value(1)).current;
   const press=(down:boolean)=>{
@@ -101,11 +101,11 @@ export function Button({label,run,icon='arrow-forward',disabled=false,secondary=
     Animated.timing(scale,{toValue:down?.975:1,duration:down?85:150,easing:Easing.out(Easing.cubic),useNativeDriver:Platform.OS!=='web'}).start();
   };
   return <Animated.View style={{transform:[{scale:reduced?1:scale}]}}><Pressable accessibilityRole="button" onPressIn={()=>press(true)} onPressOut={()=>press(false)} disabled={disabled} accessibilityState={{disabled}}
-    onPress={run} style={({pressed})=>[u.button,{backgroundColor:accent},secondary&&u.secondary, disabled&&{opacity:0.45},
+    onPress={run} style={({pressed})=>[u.button,{backgroundColor:vivid?.value??accent},secondary&&u.secondary, disabled&&{opacity:0.45},
       pressed&&{opacity:.9}]}>
-    {!secondary&&<LinearGradient pointerEvents="none" style={[StyleSheet.absoluteFill,{borderRadius:26}]} colors={['#FFFFFF1F','#FFFFFF00','#0000001A']} />}
-    <Text style={{fontFamily:font.bodyBold,fontSize:16,color:secondary?ink:'white',textAlign:'center',flexShrink:1}}>{label}</Text>
-    <Ionicons name={icon} size={20} color={secondary?ink:'#EDFFAC'}/>
+    {!secondary&&!vivid&&<LinearGradient pointerEvents="none" style={[StyleSheet.absoluteFill,{borderRadius:26}]} colors={['#FFFFFF1F','#FFFFFF00','#0000001A']} />}
+    <Text style={{fontFamily:font.bodyBold,fontSize:16,color:secondary?ink:vivid?.foreground??'white',textAlign:'center',flexShrink:1}}>{label}</Text>
+    <Ionicons name={icon} size={20} color={secondary?ink:vivid?.foreground??'#EDFFAC'}/>
   </Pressable></Animated.View>;
 }
 
@@ -118,7 +118,7 @@ export function Link({label,run,icon}:{label:string;run:()=>void;icon?:Icon}) {
 }
 
 export function Meter({value}:{value:number}) {
-  const {accent}=useAppearance();
+  const {accent,vivid}=useAppearance();
   const pct = Math.max(0, Math.min(100, Math.round(value*100)));
   const reduced=useReduced();
   const fill=useRef(new Animated.Value(pct)).current;
@@ -131,7 +131,7 @@ export function Meter({value}:{value:number}) {
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:pct}}
     style={{height:7,borderRadius:8,backgroundColor:'#E1E4DA',flex:1,overflow:'hidden'}}>
     <Animated.View style={{width:fill.interpolate({inputRange:[0,100],outputRange:['0%','100%']}),height:7,borderRadius:8,backgroundColor:accent}}>
-      <LinearGradient colors={['#FFFFFF00','#CBFF715E']} start={{x:0,y:0}} end={{x:1,y:0}} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#FFFFFF00',vivid?.value??'#CBFF715E']} start={{x:0,y:0}} end={{x:1,y:0}} style={StyleSheet.absoluteFill} />
     </Animated.View>
   </View>;
 }

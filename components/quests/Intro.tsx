@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { FolioCover } from './FolioCover';
 import { HarborWindow } from './HarborWindow';
 import { Wordmark } from './Guide';
 import { Button, Link, Meter, Reveal, font, ink, serif, u, useReduced } from './ui';
@@ -82,25 +83,7 @@ export function Intro({ welcome, done }: { welcome: boolean; done: () => void })
           }}
         >
           {!page ? (
-            <View
-              style={{
-                width: wide ? '48%' : '100%',
-                maxWidth: wide
-                  ? Math.min(548, Math.max(346, height - 144))
-                  : Math.min(460, height * 0.48),
-                aspectRatio: wide ? 1 : small ? 1.14 : 1,
-                borderRadius: wide ? 34 : 24,
-                overflow: 'hidden',
-                backgroundColor: '#001F0E',
-              }}
-            >
-              <Image
-                source={require('../../assets/quests/folio.jpg')}
-                resizeMode="cover"
-                style={{ width: '100%', height: '100%' }}
-                accessible={false}
-              />
-            </View>
+            <FolioCover wide={wide} small={small} height={height} />
           ) : (
             <HarborWindow
               wide={wide}
