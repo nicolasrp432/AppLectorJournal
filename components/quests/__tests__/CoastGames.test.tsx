@@ -94,3 +94,16 @@ it.each(['tray', 'radar'] as const)(
     expect(exit).toHaveBeenCalledTimes(1);
   },
 );
+
+it('permite recuperar el objeto antes de ver la respuesta sin puntuar el ensayo', () => {
+  const win = jest.fn();
+  act(() => {
+    tree = create(<CoastGames game="tray" onWin={win} onExit={jest.fn()} />);
+  });
+  tap('Ocultar un objeto');
+  expect(action('Repetir ejemplo')).toBeUndefined();
+  tap('Ver respuesta');
+  tap('Repetir ejemplo');
+  expect(action('Ocultar un objeto')).toBeDefined();
+  expect(win).not.toHaveBeenCalled();
+});

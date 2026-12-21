@@ -47,6 +47,13 @@ type Gesture = {
   jump: number;
 };
 
+// A greeting keeps the timing of the character's own gesture. Mirror it toward the tap.
+function greet(actor: Gesture, direction: number): Pose[] {
+  return actor.signature.map(([ms, x, height, angle, stretch]) => [
+    ms, x * direction, height, angle * direction, stretch,
+  ]);
+}
+
 const gestures: Record<MascotKey, Gesture> = {
   focus: { label:'Focus', glance:[5,0], jump:6,
     signature:[[180,-1,0,-2,-.025],[270,3,1,5,.035],[340,0,0,0,0]] },
@@ -114,9 +121,8 @@ function animate(rig: Rig, actor: Gesture, mood: GuideMood | 'hello', direction 
       ]);
     case 'hello':
       return Animated.parallel([
-        poses([130,0,0,0,-.04],[210,3*direction,actor.jump*.55,7*direction,.018],
-          [240,-direction,0,-3*direction,-.015],[240,0,0,0,0]),
-        glance(direction*5,-2,200),blink(320),
+        poses(...greet(actor,direction)),
+        glance(direction*Math.max(3,Math.abs(dx)),dy,250),blink(320),
       ]);
     default:
       return Animated.parallel([poses(...actor.signature),glance(dx,dy,255),blink(360)]);

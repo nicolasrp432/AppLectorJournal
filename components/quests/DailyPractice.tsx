@@ -1,3 +1,4 @@
+import { cast } from './guideRoles';
 import { COLORS } from '../../constants/colors';
 import React from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
@@ -24,22 +25,7 @@ export function DailyPractice() {
   const wide = width >= 980,
     small = width < 370 || fontScale > 1.18;
   const compact = !wide && height < 720;
-  const guide = next
-    ? (
-        {
-          center: 'calm',
-          schulte: 'focus',
-          shapes: 'focus',
-          baseline: 'swift',
-          rhythm: 'swift',
-          check: 'memo',
-          wordspan: 'memo',
-          loci: 'loci',
-          freereading: 'joy',
-          review: 'memo',
-        } as const
-      )[next.id]
-    : 'joy';
+  const guide = next ? cast[next.id] : 'joy';
   const action = next ? (count ? 'Continuar' : 'Empezar') : 'Ver sesión';
   const size = wide ? 156 : small ? 84 : 110;
   return (

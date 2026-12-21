@@ -2,6 +2,10 @@
 export const videos:Partial<Record<string,{url:string;transcript:string}>>={};
 
 export const whyPractice:Record<string,string> = {
+  center:'Al responder por separado puedes descubrir si te cuesta más recordar la figura central o situar un detalle en el borde.',
+  shapes:'Comparar un rasgo cada vez te ayuda a descartar opciones parecidas sin elegir por impulso.',
+  baseline:'Comparar tus respuestas con el tiempo de lectura te permite valorar qué ritmo te deja entender el texto.',
+  rhythm:'Leer por grupos te permite ajustar las pausas al sentido de la frase. Comprueba qué recuerdas antes de acelerar.',
   panaderia:'Localizar dónde empieza la espera te ayuda a distinguir una causa de algo que solo ocurre al mismo tiempo.',
   audio:'Ordenar los hechos te obliga a reconstruir la historia aunque el narrador la cuente en otro orden.',
   butacas:'Al imaginar quién falta en la encuesta, compruebas hasta dónde puedes generalizar el resultado.',

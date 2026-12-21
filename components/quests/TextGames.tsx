@@ -50,6 +50,7 @@ function Forecast({ signal }: { signal: Signal }) {
 }
 function Intro({ memory, level }: { memory: boolean; level: number }) {
   const [rule, setRule] = useState(0);
+  const [changed, compare] = useState(false);
   const reduced = useReduced();
   return (
     <>
@@ -64,12 +65,20 @@ function Intro({ memory, level }: { memory: boolean; level: number }) {
       <Text style={u.label}>Ejemplo</Text>
       {memory ? (
         <View style={[u.card, s.forecast]}>
-          <Text style={s.read}>El barco volvió al amanecer.</Text>
-          <Text style={s.caption}>Frase inventada</Text>
-          <Text style={s.read}>
-            El barco volvió <Text style={s.emphasis}>al atardecer</Text>.
+          <Reveal key={Number(changed)} reduced={reduced}>
+            <Text style={s.read} accessibilityLiveRegion="polite">
+              El barco volvió{' '}
+              {changed ? <Text style={s.emphasis}>al atardecer</Text> : 'al amanecer'}.
+            </Text>
+          </Reveal>
+          <Text style={u.note}>
+            {changed ? 'Cambió la hora. Antes era al amanecer.' : 'Imagina el regreso del barco.'}
           </Text>
-          <Text style={u.note}>Cambió el momento del regreso.</Text>
+          <Link
+            label={changed ? 'Ver original' : 'Cambiar un detalle'}
+            icon="swap-horizontal-outline"
+            run={() => compare(!changed)}
+          />
         </View>
       ) : (
         <>
@@ -190,10 +199,11 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
               </>
             ) : stage === 'finish' ? (
               <>
-                <Text style={u.h2} accessibilityLiveRegion="polite">
-                  {won ? 'Nivel superado' : 'Otra oportunidad'} · {hits} de {total}
-                </Text>
                 <Coach
+                  result={{
+                    label: won ? 'Nivel superado' : 'Otra oportunidad',
+                    value: hits + ' de ' + total,
+                  }}
                   name={memory ? 'memo' : 'focus'}
                   mood={won ? 'success' : 'retry'}
                   message={

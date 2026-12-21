@@ -239,21 +239,24 @@ export function Schulte({
         </View>
       ) : score ? (
         <Reveal reduced={reduced} style={{ gap: 14 }}>
-          <View style={u.card}>
-            <Text style={u.label}>
-              {score.record ? 'Mejor marca sin fallos' : 'Ronda completa'} · {size} × {size}
-            </Text>
-            <Text style={u.h1}>{seconds(score.time)}</Text>
-            <Text style={u.body}>
-              {score.errors === 0
-                ? 'Sin fallos'
-                : score.errors === 1
-                  ? 'Un fallo'
-                  : score.errors + ' fallos'}{' '}
-              · {directions[direction]}
-            </Text>
-          </View>
           <Coach
+            result={{
+              label:
+                (score.record ? 'Mejor marca sin fallos' : 'Ronda completa') +
+                ' · ' +
+                size +
+                ' × ' +
+                size,
+              value: seconds(score.time),
+              detail:
+                (score.errors === 0
+                  ? 'Sin fallos'
+                  : score.errors === 1
+                    ? 'Un fallo'
+                    : score.errors + ' fallos') +
+                ' · ' +
+                directions[direction],
+            }}
             name="focus"
             mood={score.errors ? 'retry' : 'success'}
             message={

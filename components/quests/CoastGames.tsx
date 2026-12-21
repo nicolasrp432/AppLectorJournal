@@ -76,16 +76,25 @@ function Tray({ items, missing }: { items: number[]; missing?: number }) {
 function Demo({ game, level }: { game: CoastGame; level: number }) {
   const tray = game === 'tray';
   const config = levels[level - 1];
+  const [stage, advance] = useState(0);
+  const uncovered = stage > 0;
+  const reduced = useReduced();
   return (
     <>
       <View style={s.sample}>
         <Text style={u.label}>Ejemplo</Text>
         {tray ? (
           <>
-            <Tray items={[0, 1, 2]} />
-            <Ionicons name="arrow-down" size={17} color={ink} />
-            <Tray items={[0, 1, 2]} missing={1} />
-            <Text style={s.caption}>Falta el barco.</Text>
+            <Reveal key={Number(uncovered)} reduced={reduced} style={{ width: '100%' }}>
+              <Tray items={[0, 1, 2]} missing={uncovered ? 1 : undefined} />
+            </Reveal>
+            <Text style={s.caption} accessibilityLiveRegion="polite">
+              {stage === 1
+                ? '¿Qué objeto falta?'
+                : uncovered
+                  ? 'Falta el barco. ¿Lo recordabas?'
+                  : 'Recuerda los tres objetos en orden.'}
+            </Text>
           </>
         ) : (
           <>
@@ -96,20 +105,37 @@ function Demo({ game, level }: { game: CoastGame; level: number }) {
             >
               <Signal value={0} level={level} />
               <Ionicons color={ink} size={22} name="arrow-forward" />
-              <View style={[s.cell, s.correct, { width: 64 }]}>
+              <View style={[s.cell, uncovered && s.correct, { width: 64 }]}>
                 <Signal value={0} level={level} />
               </View>
               <View style={[s.cell, { width: 64 }]}>
                 <Signal value={level === 1 ? 1 : 4} level={level} />
               </View>
             </View>
-            <Text style={s.caption}>
-              {level === 1
-                ? 'Solo coincide la bandera sin muesca.'
-                : 'La segunda bandera tiene el código invertido.'}
-            </Text>
+            <Reveal key={Number(uncovered)} reduced={reduced}>
+              <Text style={s.caption} accessibilityLiveRegion="polite">
+                {!uncovered
+                  ? '¿Qué bandera coincide con el modelo?'
+                  : level === 1
+                    ? 'Solo coincide la bandera sin muesca.'
+                    : 'La segunda bandera tiene el código invertido.'}
+              </Text>
+            </Reveal>
           </>
         )}
+        <Link
+          label={
+            tray && stage === 1
+              ? 'Ver respuesta'
+              : uncovered
+                ? 'Repetir ejemplo'
+                : tray
+                  ? 'Ocultar un objeto'
+                  : 'Ver coincidencia'
+          }
+          icon={stage === (tray ? 2 : 1) ? 'refresh' : 'eye-outline'}
+          run={() => advance((stage + 1) % (tray ? 3 : 2))}
+        />
       </View>
       <Coach
         name={tray ? 'memo' : 'focus'}
@@ -322,15 +348,16 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
                   selected={level - 1}
                   onChange={(i) => setLevel(i + 1)}
                 />
-                <Demo game={game} level={level} />
+                <Demo key={level} game={game} level={level} />
                 <Button label={tray ? 'Observar' : 'Empezar'} run={() => start(level, true)} />
               </>
             ) : stage === 'finish' ? (
               <>
-                <Text style={u.h2} accessibilityLiveRegion="polite">
-                  {won ? 'Nivel superado' : 'Otra oportunidad'} · {hits} de {rounds}
-                </Text>
                 <Coach
+                  result={{
+                    label: won ? 'Nivel superado' : 'Otra oportunidad',
+                    value: hits + ' de ' + rounds,
+                  }}
                   name={tray ? 'memo' : 'focus'}
                   mood={won ? 'success' : 'retry'}
                   message={

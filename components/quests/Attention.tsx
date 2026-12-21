@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { icons, SymbolView } from './VisualSymbol';
+import { ExerciseDemo } from './ExerciseDemo';
 import { attentionRound, ringParts } from '../../lib/training';
 import { focusLevel } from '../../lib/adaptive';
 import { compareVisual } from '../../lib/guidance';
@@ -10,7 +11,6 @@ import { Coach, Segment, useLevel } from './Coach';
 import { Button, Link, u, ink } from './ui';
 import { useAppearance } from './useAppearance';
 
-const icons = ['ellipse', 'triangle', 'diamond'] as const;
 const names = ['círculo', 'triángulo', 'rombo'];
 const directions = [
   'arriba',
@@ -26,35 +26,6 @@ function describe(code: number, withDot: boolean) {
   if (code < 3) return names[code];
   const { gap, dot } = ringParts(code);
   return 'aro abierto ' + directions[gap] + (withDot ? ', punto ' + directions[dot] : '');
-}
-function SymbolView({
-  code,
-  withDot,
-  color,
-  size = 34,
-}: {
-  code: number;
-  withDot: boolean;
-  color: string;
-  size?: number;
-}) {
-  if (code < 3) return <Ionicons name={icons[code]} size={size} color={color} />;
-  const { gap, dot } = ringParts(code);
-  return (
-    <Svg width={size} height={size} viewBox="0 0 40 40">
-      <Path
-        d="M 26 6.25 A 15 15 0 1 1 14 6.25"
-        fill="none"
-        stroke={color}
-        strokeWidth={4}
-        strokeLinecap="round"
-        transform={'rotate(' + gap * 45 + ' 20 20)'}
-      />
-      {withDot && (
-        <Circle cx={20} cy={13} r={3.1} fill={color} transform={'rotate(' + dot * 45 + ' 20 20)'} />
-      )}
-    </Svg>
-  );
 }
 const places = [
   'arriba a la izquierda',
@@ -222,20 +193,7 @@ export function Attention({
                   : 'Compara los bordes. Descarta las figuras con otro número de puntas.'
             }
           />
-          <View style={[u.row, { justifyContent: 'center', gap: 22, paddingVertical: 14 }]}>
-            {!center && level
-              ? [3, 5, level === 2 ? 19 : 8].map((code, i) => (
-                  <SymbolView
-                    key={code}
-                    code={code}
-                    withDot={level === 2}
-                    color={i === 1 ? accent : ink}
-                  />
-                ))
-              : icons.map((icon, i) => (
-                  <Ionicons key={icon} name={icon} size={36} color={i === 1 ? accent : ink} />
-                ))}
-          </View>
+          <ExerciseDemo id={mode} level={level} />
           <Text style={u.body}>
             {center
               ? '5 rondas · ' + ['1,9', '1,35', '0,95'][level] + ' s para observar cada tablero.'
@@ -265,15 +223,12 @@ export function Attention({
         </>
       ) : step === 'finish' ? (
         <>
-          <Text style={u.h2}>
-            {hits} de 5 rondas completas · Nivel {level + 1}
-          </Text>
-          {center && (
-            <Text style={u.body}>
-              Centro {centers}/5 · Posición {placed}/5
-            </Text>
-          )}
           <Coach
+            result={{
+              label: 'Rondas completas · Nivel ' + (level + 1),
+              value: hits + ' de 5',
+              detail: center ? 'Centro ' + centers + '/5 · Posición ' + placed + '/5' : undefined,
+            }}
             name={coach}
             mood={hits >= (returnToMap ? goal : 4) ? 'success' : 'think'}
             message={

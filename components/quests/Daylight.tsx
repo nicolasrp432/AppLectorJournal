@@ -11,7 +11,7 @@ import Svg, {
   Rect,
   Stop,
 } from 'react-native-svg';
-import { Guide } from './Guide';
+import { Guide, type GuideMood } from './Guide';
 import type { MascotKey } from '../ui/MascotChar';
 
 const skies = {
@@ -156,15 +156,17 @@ export function ReadingGuide({
   name,
   size = 112,
   interactive = false,
+  mood = 'read',
 }: {
   name: MascotKey;
   size?: number;
   interactive?: boolean;
+  mood?: GuideMood;
 }) {
   const id = 'paper' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
     <View style={{ width: size, height: size }}>
-      <Guide name={name} size={size} mood="read" interactive={interactive} />
+      <Guide name={name} size={size} mood={mood} interactive={interactive} />
       <View
         pointerEvents="none"
         style={{

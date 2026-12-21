@@ -33,7 +33,8 @@ import { serials } from '../constants/serials';
 import { extended } from '../lib/learningPlan';
 import { usePlan, PlanLink } from '../components/quests/LearningPlan';
 import { AfterPractice } from '../components/quests/AfterPractice';
-import { Guide } from '../components/quests/Guide';
+import { PracticeMoment } from '../components/quests/PracticeMoment';
+import { cast } from '../components/quests/guideRoles';
 import { Segment, voices } from '../components/quests/Coach';
 import { Practice } from '../components/quests/Practice';
 import { Recall } from '../components/quests/Recall';
@@ -43,7 +44,6 @@ import {
   Button,
   Link,
   font,
-  ink,
   Meter,
   Reveal,
   u,
@@ -51,18 +51,6 @@ import {
   useReduced,
 } from '../components/quests/ui';
 
-const cast = {
-  center: 'focus',
-  shapes: 'focus',
-  schulte: 'focus',
-  loci: 'loci',
-  freereading: 'calm',
-  wordspan: 'memo',
-  baseline: 'swift',
-  rhythm: 'swift',
-  check: 'memo',
-  review: 'memo',
-} as const;
 type Probe = NonNullable<ReturnType<typeof dailyCoach>['probe']>;
 type Open = { step: CoachStep; probe?: Probe; at: number };
 export default function Training() {
@@ -119,6 +107,62 @@ function Session({ owner }: { owner: string }) {
       ? activities[next.id][1]
       : next.hint);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/ruta'));
+  const extras = (
+    <>
+      {!bonus &&
+        (access === 'free' || access === 'legacy') &&
+        participated.current === day &&
+        !failed &&
+        !open &&
+        !next &&
+        started &&
+        count > 0 &&
+        count === total && <AfterPractice key={day} owner={owner} />}
+      {access === 'free' && !bonus && (
+        <View style={{ backgroundColor: '#F7EAD4', padding: 16, borderRadius: 18, gap: 8 }}>
+          <View style={u.row}>
+            <Ionicons name="sparkles" size={18} color="#783813" />
+            <Text style={[u.label, { color: '#783813', flex: 1 }]}>Ronda extra · +5 min</Text>
+          </View>
+          <Text style={u.body}>
+            {points < bonusXP
+              ? 'Alcanza 10 XP en tu ruta y completa el reto del día para abrir dos ejercicios más. Conservas tus XP.'
+              : extra && !extra.next
+                ? 'Has completado la ronda extra de hoy. Mañana tendrás otra.'
+                : extra
+                  ? 'Tus XP han desbloqueado la ronda de hoy. Se renueva cada día sin gastar puntos.'
+                  : 'Ya tienes los 10 XP. Termina el reto de hoy para abrir dos ejercicios más.'}
+          </Text>
+          {points < bonusXP ? (
+            <Link
+              icon="map-outline"
+              label="Ganar XP en mi ruta"
+              run={() => router.navigate('/(tabs)/ruta')}
+            />
+          ) : (
+            extra?.next && (
+              <Button
+                label={extra.count ? 'Continuar ronda extra' : 'Empezar ronda extra'}
+                run={() => {
+                  const step = extra.next;
+                  if (!step || calendarDay(Date.now()) !== day) return;
+                  chooseBonus(day);
+                  run(step);
+                }}
+              />
+            )
+          )}
+        </View>
+      )}
+      {!personal && (
+        <Link
+          icon="grid-outline"
+          label="Practicar sin límite"
+          run={() => router.navigate('/(tabs)/ejercicios')}
+        />
+      )}
+    </>
+  );
   const profile = (
     <View style={{ gap: 14, flex: wide ? 1 : undefined }}>
       {personal ? (
@@ -193,98 +237,32 @@ function Session({ owner }: { owner: string }) {
           </Text>
         </View>
       )}
-      <Reveal
-        key={next?.id ?? 'end'}
-        reduced={reduced}
-        style={{ backgroundColor: ink, borderRadius: 24, padding: wide ? 24 : 18, gap: 15 }}
-      >
-        <View style={u.row}>
-          <View style={{ gap: 6, flex: 1 }}>
-            <Text style={[u.label, { color: '#BDE7D3' }]}>
-              {next ? voices[name][0] + ' · ' + voices[name][1] : 'Tu día de práctica'}
-            </Text>
-            <Text style={[u.h2, { color: '#FFFCEF' }]} accessibilityLiveRegion="polite">
-              {next ? stepTitle(next) : bonus ? 'Ronda extra completada' : 'Sesión terminada'}
-            </Text>
-          </View>
-          <Guide
-            name={name}
-            mood={next ? 'think' : 'success'}
-            size={wide ? 82 : 62}
-            interactive
-            still={!!open || reduced}
-          />
-        </View>
-        <Text style={[u.body, { color: '#F4F7EE' }]}>
-          {hint ??
-            'Has completado ' +
-              count +
-              (personal
-                ? ' actividades. Mañana tendrás una sesión nueva según tus resultados.'
-                : ' actividades. Mañana te espera otra combinación.')}
-        </Text>
-        {next ? (
-          <Button
-            secondary
-            label={count ? 'Continuar sesión' : 'Empezar sesión'}
-            run={() => run(next)}
-          />
-        ) : (
-          <Button secondary label="Ver mi aprendizaje" run={() => router.push('/aprendizaje')} />
-        )}
-      </Reveal>
-      {!bonus &&
-        (access === 'free' || access === 'legacy') &&
-        participated.current === day &&
-        !failed &&
-        !open &&
-        !next &&
-        started &&
-        count > 0 &&
-        count === total && <AfterPractice key={day} owner={owner} />}
-      {access === 'free' && !bonus && (
-        <View style={{ backgroundColor: '#F7EAD4', padding: 16, borderRadius: 18, gap: 8 }}>
-          <View style={u.row}>
-            <Ionicons name="sparkles" size={18} color="#783813" />
-            <Text style={[u.label, { color: '#783813', flex: 1 }]}>Ronda extra · +5 min</Text>
-          </View>
+      <Reveal key={next?.id ?? 'end'} reduced={reduced}>
+        <PracticeMoment
+          name={name}
+          mood={next ? 'think' : 'success'}
+          still={!!open}
+          outcome={{
+            label: next ? voices[name][0] + ' · ' + voices[name][1] : 'Tu día de práctica',
+            value: next ? stepTitle(next) : bonus ? 'Ronda extra completada' : 'Sesión terminada',
+          }}
+        >
           <Text style={u.body}>
-            {points < bonusXP
-              ? 'Alcanza 10 XP en tu ruta y completa el reto del día para abrir dos ejercicios más. Conservas tus XP.'
-              : extra && !extra.next
-                ? 'Has completado la ronda extra de hoy. Mañana tendrás otra.'
-                : extra
-                  ? 'Tus XP han desbloqueado la ronda de hoy. Se renueva cada día sin gastar puntos.'
-                  : 'Ya tienes los 10 XP. Termina el reto de hoy para abrir dos ejercicios más.'}
+            {hint ??
+              'Has completado ' +
+                count +
+                (personal
+                  ? ' actividades. Mañana tendrás una sesión nueva según tus resultados.'
+                  : ' actividades. Mañana te espera otra combinación.')}
           </Text>
-          {points < bonusXP ? (
-            <Link
-              icon="map-outline"
-              label="Ganar XP en mi ruta"
-              run={() => router.navigate('/(tabs)/ruta')}
-            />
+          {next ? (
+            <Button label={count ? 'Continuar sesión' : 'Empezar sesión'} run={() => run(next)} />
           ) : (
-            extra?.next && (
-              <Button
-                label={extra.count ? 'Continuar ronda extra' : 'Empezar ronda extra'}
-                run={() => {
-                  const step = extra.next;
-                  if (!step || calendarDay(Date.now()) !== day) return;
-                  chooseBonus(day);
-                  run(step);
-                }}
-              />
-            )
+            <Button label="Ver mi aprendizaje" run={() => router.push('/aprendizaje')} />
           )}
-        </View>
-      )}
-      {!personal && (
-        <Link
-          icon="grid-outline"
-          label="Practicar sin límite"
-          run={() => router.navigate('/(tabs)/ejercicios')}
-        />
-      )}
+        </PracticeMoment>
+      </Reveal>
+      {wide && extras}
       {failed && (
         <Text accessibilityRole="alert" style={u.body}>
           No se pudo guardar la sesión en este dispositivo.
@@ -409,6 +387,7 @@ function Session({ owner }: { owner: string }) {
                 );
               })}
             </View>
+            {!wide && extras}
             {probe && !steps.some((s) => s.id === 'check' && s.read === probe.at) && (
               <Link
                 label="Tienes otra prueba de recuerdo"

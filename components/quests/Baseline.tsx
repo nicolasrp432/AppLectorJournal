@@ -1,3 +1,4 @@
+import { ExerciseDemo } from './ExerciseDemo';
 import React, { useEffect, useState } from 'react';
 import { AppState, Text, Pressable, View } from 'react-native';
 import {
@@ -47,22 +48,24 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
     return (
       <>
         <Text style={u.h1}>Tu lectura de hoy</Text>
+        <Coach
+          result={{
+            label: 'Comprensión',
+            value: score.hits + ' de 3',
+            detail: score.ppm + ' palabras/min',
+          }}
+          name={score.hits < 2 ? 'joy' : 'swift'}
+          mood={score.hits < 2 ? 'think' : 'success'}
+          message={todayPlan([{ ...score, at: Date.now() }], Date.now()).message}
+        />
+        <Text style={u.note}>
+          {passage.title} · {seconds.toFixed(1)} s. Esta medida solo describe este intento.
+        </Text>
         <Text style={u.note}>
           {cycle.ready
             ? 'En siete días, Memo te hará dos preguntas nuevas sobre este texto. Entra en Ejercicios → Mi aprendizaje.'
             : 'Lectura de práctica. Tu medición semanal se conserva.'}
         </Text>
-        <Text style={u.h2}>
-          {score.ppm} palabras/min · {score.hits} de 3
-        </Text>
-        <Text style={u.note}>
-          {passage.title} · {seconds.toFixed(1)} s. Esta medida solo describe este intento.
-        </Text>
-        <Coach
-          name={score.hits < 2 ? 'joy' : 'swift'}
-          mood={score.hits < 2 ? 'think' : 'success'}
-          message={todayPlan([{ ...score, at: Date.now() }], Date.now()).message}
-        />
         {passage.questions.map(([prompt, a, b, c, correct], i) => (
           <View key={prompt} style={{ gap: 4 }}>
             <Text style={u.note}>
@@ -157,6 +160,7 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
             name="swift"
             message="Lee como lo harías normalmente. Cuando termines ocultaré el texto y te haré tres preguntas."
           />
+          <ExerciseDemo id="baseline" />
           <Text style={u.body}>
             El reloj empieza al pulsar el botón. Mediremos tu ritmo y tu comprensión por separado.
           </Text>

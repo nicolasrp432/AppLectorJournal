@@ -1,3 +1,4 @@
+import { PracticeMoment, type Outcome } from './PracticeMoment';
 import { useTrail } from '../../store/useTrail';
 import { useReaderSettings, useReader } from '../../store/useReaderSettings';
 import React, { useState } from 'react';
@@ -35,17 +36,19 @@ export function Coach({
   message,
   extra,
   mood = 'idle',
+  result,
 }: {
   name: MascotKey;
   message: string;
   extra?: string;
   mood?: GuideMood;
+  result?: Outcome;
 }) {
   const { accent, tint } = useAppearance();
   const reduced = useReduced();
   const [more, set] = useState(false);
   const [who, skill, tip] = voices[name];
-  return (
+  const dialogue = (
     <Pressable
       onPress={() => set(!more)}
       accessibilityRole="button"
@@ -70,7 +73,7 @@ export function Coach({
         start={{ x: 1, y: 0.3 }}
         end={{ x: 0, y: 0.8 }}
       />
-      <Guide name={name} mood={more ? 'think' : mood} size={56} />
+      {!result && <Guide name={name} mood={more ? 'think' : mood} size={56} />}
       <View style={{ flex: 1, gap: 3 }}>
         <View style={u.between}>
           <Text style={{ color: accent, fontFamily: font.bodyBold, fontSize: 13, flex: 1 }}>
@@ -85,6 +88,13 @@ export function Coach({
         </Reveal>
       </View>
     </Pressable>
+  );
+  return result ? (
+    <PracticeMoment name={name} mood={more ? 'think' : mood} outcome={result}>
+      {dialogue}
+    </PracticeMoment>
+  ) : (
+    dialogue
   );
 }
 

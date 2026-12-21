@@ -1,3 +1,4 @@
+import { ExerciseDemo } from './ExerciseDemo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -613,6 +614,7 @@ export function Rhythm({
   const [checking, check] = useState(false);
   const [recovered, celebrate] = useState(false);
   const [answer, choose] = useState<number>();
+  const [demo, setDemo] = useState(false);
   const [done, finish] = useState(false);
   const r = readings[index];
   const nextLoad =
@@ -666,13 +668,14 @@ export function Rhythm({
                 : load.why}
             </Text>
           )}
+          {!done && <ExerciseDemo id="rhythm" onVisibility={setDemo} />}
           <StoryReader
             key={index}
             text={r.text}
             size={reader.size}
             spaced={reader.spaced}
             initial="guide"
-            paused={paused}
+            paused={paused || demo}
             sessionGroup={group ? { span: group, setSpan: setGroup } : undefined}
             routeGuide={
               personal
@@ -768,6 +771,14 @@ export function Rhythm({
             <>
               <Coach
                 name="swift"
+                result={{
+                  label: 'Comprensión',
+                  value: recovered
+                    ? 'Idea recuperada'
+                    : right
+                      ? 'Respuesta correcta'
+                      : 'Revisa la pista',
+                }}
                 mood={right ? 'success' : 'retry'}
                 message={
                   (recovered

@@ -1,6 +1,9 @@
+import { ExerciseDemo } from './ExerciseDemo';
+import { PracticeMoment } from './PracticeMoment';
+import type { MascotKey } from '../ui/MascotChar';
 import { dailyPalace } from '../../lib/dailyPalace';
 import { usePracticeLog } from '../../store/useReaderSettings';
-import { Segment, useLevel } from './Coach';
+import { Coach, Segment, useLevel } from './Coach';
 import { RoundControl } from './StoryReader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -27,7 +30,13 @@ import { Dictation } from '../ui/Dictation';
 import { choiceProps, Button, Link, Reveal, font, ink, serif, teal, u, useReduced } from './ui';
 
 type Done = (note: string, correct?: boolean, assisted?: boolean) => void;
-type Props = { id: string; defaultOpen?: boolean; sessionRound?: number };
+type Props = {
+  guide?: MascotKey;
+  prompt?: string;
+  id: string;
+  defaultOpen?: boolean;
+  sessionRound?: number;
+};
 
 export function ClassicWarmup(props: Props) {
   return Object.prototype.hasOwnProperty.call(games, props.id) ? (
@@ -35,7 +44,8 @@ export function ClassicWarmup(props: Props) {
   ) : null;
 }
 
-function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
+function Warmup({ id, guide, prompt, defaultOpen = false, sessionRound }: Props) {
+  const [begun, setBegun] = useState(false);
   const [open, show] = useState(defaultOpen);
   const [attempt, setAttempt] = useState(0);
   const [step, move] = useState(0);
@@ -46,21 +56,24 @@ function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
   const level = defaultOpen ? saved : local;
   const [round] = useState(sessionRound);
   const game = useMemo(
-    () => id === 'loci' && round !== undefined
-      ? dailyPalace(round + attempt, level)
-      : practiceGame(id, level, ((round ?? 0) + attempt) % 2 === 1),
+    () =>
+      id === 'loci' && round !== undefined
+        ? dailyPalace(round + attempt, level)
+        : practiceGame(id, level, ((round ?? 0) + attempt) % 2 === 1),
     [id, level, attempt, round],
   );
   const details: Record<string, string> = {
     focus_circle: level + 2 + ' cambios de atención',
     wordspan: 3 + level * 2 + ' palabras en orden',
     reading: 'Bloques cada ' + [1.9, 1.4, 1.05][level] + ' s',
-    loci: round !== undefined ? (level + 3) + ' lugares' :
-      level === 1
-        ? 'Un objeto adicional'
-        : level === 2
-          ? 'Dos objetos adicionales'
-          : 'Tres lugares',
+    loci:
+      round !== undefined
+        ? level + 3 + ' lugares'
+        : level === 1
+          ? 'Un objeto adicional'
+          : level === 2
+            ? 'Dos objetos adicionales'
+            : 'Tres lugares',
     reading_test: ['Un dato clave', 'Un dato que distrae', 'Varios datos que distraen'][level],
     comprehension: 4 + level + ' pistas posibles',
     freereading: level + 2 + ' ideas para recordar',
@@ -70,7 +83,7 @@ function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
   const last = step === game.drills.length - 1;
   const log = usePracticeLog();
   const finish: Done = (note, correct = true, assisted = false) => {
-    if (last && defaultOpen && correct) log({kind:'practice',exercise:id,level});
+    if (last && defaultOpen && correct) log({ kind: 'practice', exercise: id, level });
     report({ note, correct, assisted });
   };
   const next = () => {
@@ -78,6 +91,7 @@ function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
     report(undefined);
   };
   const setLevel = (i: number) => {
+    setBegun(false);
     if (defaultOpen) save(i);
     else set(i);
     move(0);
@@ -85,6 +99,7 @@ function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
     setAttempt(attempt + 1);
   };
   const reset = () => {
+    setBegun(false);
     move(0);
     report(undefined);
     setAttempt(attempt + 1);
@@ -92,112 +107,163 @@ function Warmup({ id, defaultOpen = false, sessionRound }: Props) {
   if (!open)
     return <Link icon="hand-left-outline" label="Probar sin puntuar" run={() => show(true)} />;
   return (
-    <View style={[u.card, s.panel]}>
-      <View style={[u.between, { flexWrap: 'wrap' }]}>
-        <Text style={u.label}>{round !== undefined ? 'Sesión de hoy' : 'Ensayo · Sin puntos'}</Text>
-        {!defaultOpen && (
-          <Link
-            label="Cerrar"
-            icon="close"
-            run={() => {
-              show(false);
-              reset();
-            }}
-          />
-        )}
-      </View>
-      {defaultOpen && id !== 'schulte' && step === 0 && !result && (
-        <>
-          <Segment
-            values={['Nivel 1', 'Nivel 2', 'Nivel 3']}
-            selected={level}
-            onChange={setLevel}
-          />
-          <Text style={u.note}>{details[id]}</Text>
-        </>
-      )}
-      <Text accessibilityRole="header" style={u.h2}>
-        {game.title}
-      </Text>
-      {game.drills.length > 1 && (
-        <View style={u.row}>
-          {game.drills.map((d, i) => (
-            <View
-              key={i}
-              style={{
-                flex: 1,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: i <= step ? teal : '#D8E1D2',
+    <>
+      {guide && prompt && !result && step === 0 && <Coach name={guide} message={prompt} />}
+      <View style={[u.card, s.panel]}>
+        <View style={[u.between, { flexWrap: 'wrap' }]}>
+          <Text style={u.label}>
+            {round !== undefined ? 'Sesión de hoy' : 'Ensayo · Sin puntos'}
+          </Text>
+          {!defaultOpen && (
+            <Link
+              label="Cerrar"
+              icon="close"
+              run={() => {
+                show(false);
+                reset();
               }}
             />
-          ))}
-          <Text style={u.note}>
-            {step + 1} de {game.drills.length}
-          </Text>
+          )}
         </View>
-      )}
-      <Reveal key={attempt + '-' + step + '-' + !!result} reduced={reduced} style={{ gap: 12 }}>
-        {result ? (
+        {defaultOpen && id !== 'schulte' && step === 0 && !result && (
           <>
-            <View accessibilityLiveRegion="polite" style={[s.box, !result.correct && s.amber]}>
-              <Text style={[u.body, s.bold]}>
-                {result.assisted
-                  ? 'Lo has corregido'
-                  : result.correct
-                    ? last
-                      ? 'Ensayo completado'
-                      : 'Paso completado'
-                    : 'Repasa la explicación'}
-              </Text>
-              <Text style={u.body}>{result.note}</Text>
-            </View>
-            {last && defaultOpen && result.correct && !result.assisted && level < 2 && (
-              <Button label={'Subir al nivel ' + (level + 2)} run={() => setLevel(level + 1)} />
-            )}
-            {last && defaultOpen && level > 0 && (
-              <Link label="Bajar un nivel" icon="arrow-down" run={() => setLevel(level - 1)} />
-            )}
-            {last ? (
-              <Button icon="refresh" label="Otro ensayo" run={reset} secondary />
-            ) : (
-              <Button label="Continuar" run={next} />
-            )}
+            <Segment
+              values={['Nivel 1', 'Nivel 2', 'Nivel 3']}
+              selected={level}
+              onChange={setLevel}
+            />
+            <Text style={u.note}>{details[id]}</Text>
+            {!begun && <ExerciseDemo id={id} />}
           </>
-        ) : drill.kind === 'page' ? (
-          <Passage body={drill.body} clock={drill.clock} next={next} />
-        ) : drill.kind === 'focus' ? (
-          <Focus count={2 + level} finish={finish} />
-        ) : drill.kind === 'grid' ? (
-          <Grid reverse={drill.reverse} finish={finish} />
-        ) : drill.kind === 'series' ? (
-          <Series cards={drill.cards} auto={drill.auto} level={level} next={next} />
-        ) : drill.kind === 'number' ? (
-          <Counter {...drill} finish={finish} />
-        ) : drill.kind === 'recall' ? (
-          <Recall
-            {...drill}
-            repeat={reset}
-            onCompare={() => {
-              if (defaultOpen) log({kind:'practice',exercise:id,level});
-            }}
-          />
-        ) : (
-          <BuildAnswer drill={drill} finish={finish} />
         )}
-      </Reveal>
-    </View>
+        <Text accessibilityRole="header" style={u.h2}>
+          {game.title}
+        </Text>
+        {game.drills.length > 1 && (
+          <View style={u.row}>
+            {game.drills.map((d, i) => (
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: i <= step ? teal : '#D8E1D2',
+                }}
+              />
+            ))}
+            <Text style={u.note}>
+              {step + 1} de {game.drills.length}
+            </Text>
+          </View>
+        )}
+        <Reveal key={attempt + '-' + step + '-' + !!result} reduced={reduced} style={{ gap: 12 }}>
+          {result ? (
+            <>
+              {last && defaultOpen && guide ? (
+                <PracticeMoment
+                  name={guide}
+                  mood={result.correct ? 'success' : 'think'}
+                  outcome={{
+                    label: 'Nivel ' + (level + 1),
+                    value: result.assisted
+                      ? 'Lo has corregido'
+                      : result.correct
+                        ? 'Ensayo completado'
+                        : 'Repasa la explicación',
+                  }}
+                >
+                  <Text style={u.body}>{result.note}</Text>
+                </PracticeMoment>
+              ) : (
+                <View accessibilityLiveRegion="polite" style={[s.box, !result.correct && s.amber]}>
+                  <Text style={[u.body, s.bold]}>
+                    {result.assisted
+                      ? 'Lo has corregido'
+                      : result.correct
+                        ? last
+                          ? 'Ensayo completado'
+                          : 'Paso completado'
+                        : 'Repasa la explicación'}
+                  </Text>
+                  <Text style={u.body}>{result.note}</Text>
+                </View>
+              )}
+              {last && defaultOpen && result.correct && !result.assisted && level < 2 && (
+                <Button label={'Subir al nivel ' + (level + 2)} run={() => setLevel(level + 1)} />
+              )}
+              {last && defaultOpen && level > 0 && (
+                <Link label="Bajar un nivel" icon="arrow-down" run={() => setLevel(level - 1)} />
+              )}
+              {last ? (
+                <Button icon="refresh" label="Otro ensayo" run={reset} secondary />
+              ) : (
+                <Button label="Continuar" run={next} />
+              )}
+            </>
+          ) : drill.kind === 'page' ? (
+            <Passage
+              onBegin={() => setBegun(true)}
+              body={drill.body}
+              clock={drill.clock}
+              next={next}
+            />
+          ) : drill.kind === 'focus' ? (
+            <Focus onBegin={() => setBegun(true)} count={2 + level} finish={finish} />
+          ) : drill.kind === 'grid' ? (
+            <Grid reverse={drill.reverse} finish={finish} />
+          ) : drill.kind === 'series' ? (
+            <Series
+              onBegin={() => setBegun(true)}
+              cards={drill.cards}
+              auto={drill.auto}
+              level={level}
+              next={next}
+            />
+          ) : drill.kind === 'number' ? (
+            <Counter {...drill} finish={finish} />
+          ) : drill.kind === 'recall' ? (
+            <Recall
+              {...drill}
+              repeat={reset}
+              onCompare={() => {
+                if (defaultOpen) log({ kind: 'practice', exercise: id, level });
+              }}
+            />
+          ) : (
+            <BuildAnswer drill={drill} finish={finish} />
+          )}
+        </Reveal>
+      </View>
+    </>
   );
 }
 
-function Passage({ body, clock, next }: { body: string; clock?: boolean; next: () => void }) {
+function Passage({
+  onBegin,
+  body,
+  clock,
+  next,
+}: {
+  onBegin: () => void;
+  body: string;
+  clock?: boolean;
+  next: () => void;
+}) {
   const [start, begin] = useState<number>();
   const [elapsed, stop] = useState<number>();
   if (clock && start === undefined)
     return (
       <>
         <Text style={u.body}>Lee a tu ritmo. Detén el reloj al terminar y responde sin mirar.</Text>
-        <Button label="Empezar lectura" run={() => begin(Date.now())} icon="stopwatch-outline" />
+        <Button
+          label="Empezar lectura"
+          run={() => {
+            onBegin();
+            begin(Date.now());
+          }}
+          icon="stopwatch-outline"
+        />
       </>
     );
   if (elapsed !== undefined)
@@ -268,7 +334,7 @@ function Counter({
   );
 }
 
-function Focus({ finish, count }: { finish: Done; count: number }) {
+function Focus({ onBegin, finish, count }: { onBegin: () => void; finish: Done; count: number }) {
   const reduced = useReduced();
   const scale = useRef(new Animated.Value(0.6)).current;
   const [cycle, set] = useState(0);
@@ -292,6 +358,7 @@ function Focus({ finish, count }: { finish: Done; count: number }) {
     };
   }, [cycle, scale, reduced]);
   const start = () => {
+    onBegin();
     mark(false);
     set(cycle + 1);
   };
@@ -382,11 +449,13 @@ function Grid({ reverse, finish }: { reverse: boolean; finish: Done }) {
 }
 
 function Series({
+  onBegin,
   cards,
   auto,
   level,
   next,
 }: {
+  onBegin: () => void;
   cards: string[];
   level: number;
   auto?: boolean;
@@ -431,7 +500,10 @@ function Series({
             label={run ? 'Pausa' : 'Reproducir'}
             main
             icon={run ? 'pause' : 'play'}
-            run={() => play(!run)}
+            run={() => {
+              onBegin();
+              play(!run);
+            }}
           />
           <RoundControl
             label="Más rápido"
@@ -475,7 +547,8 @@ function BuildAnswer({ drill, finish }: { drill: Build; finish: Done }) {
           {drill.places ? (
             drill.places.map((place, i) => (
               <Text key={place} style={[u.body, i === selected.length && s.bold]}>
-                {i === selected.length ? '→ ' : ''}{place} · {drill.tiles[selected[i]] ?? '…'}
+                {i === selected.length ? '→ ' : ''}
+                {place} · {drill.tiles[selected[i]] ?? '…'}
               </Text>
             ))
           ) : (

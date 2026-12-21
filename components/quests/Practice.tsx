@@ -24,7 +24,6 @@ import { labs } from '../../lib/labs';
 import { practiceTutor, routeTutor } from '../../lib/practiceTutor';
 import { coastSteps } from './coastSteps';
 import { AIChatbot } from '../ui/AIChatbot';
-import { ExerciseDemo } from './ExerciseDemo';
 import { ClassicWarmup } from './ClassicWarmup';
 import { Lab } from './Lab';
 import { Tutor } from './Tutor';
@@ -41,7 +40,6 @@ import { CoastGames } from './CoastGames';
 import { academyLessons } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Rhythm } from './StoryReader';
-import { Coach } from './Coach';
 import { useAppearance } from './useAppearance';
 import { Button, Link, font, ink, u, useReduced, type Icon, Reveal } from './ui';
 import { useTrail } from '../../store/useTrail';
@@ -610,9 +608,13 @@ export function Practice({
                   <Text style={u.h1} accessibilityRole="header">
                     {classics[id][0]}
                   </Text>
-                  <Coach name={classics[id][2]} message={classics[id][3]} />
-                  <ClassicWarmup id={id} defaultOpen sessionRound={sessionRound} />
-                  <ExerciseDemo id={id} />
+                  <ClassicWarmup
+                    id={id}
+                    defaultOpen
+                    guide={classics[id][2]}
+                    prompt={classics[id][3]}
+                    sessionRound={sessionRound}
+                  />
                 </>
               )}
             </ScrollView>
