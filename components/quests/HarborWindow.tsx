@@ -236,7 +236,7 @@ export function HarborWindow({
         }}
       >
         <View style={{ zIndex: 1 }} key={lead}>
-          <Guide expression="quiet" name={lead} size={size} mood={mood} interactive />
+          <Guide name={lead} size={size} mood={mood} interactive />
         </View>
       </View>
     </View>

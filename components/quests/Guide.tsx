@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import type { MascotKey } from '../ui/MascotChar';
+import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import type { Expression, MascotKey } from '../ui/MascotChar';
+import { GuideEyes } from './GuideEyes';
 import { useReduced } from './ui';
 
 type Shape = { color:string; y:number; path:string };
@@ -35,7 +36,7 @@ type GuideProps = {
   mood?: GuideMood;
   /** Solo para figuras independientes, fuera de otros botones. */
   interactive?: boolean;
-  expression?: 'classic' | 'quiet';
+  expression?: Expression;
 };
 
 // Distancias en el espacio del dibujo. El estiramiento conserva la base
@@ -130,7 +131,7 @@ function animate(rig: Rig, actor: Gesture, mood: GuideMood | 'hello', direction 
   }
 }
 
-export function Guide({name='focus',size=56,still=false,mood='idle',interactive=false,expression='classic'}:GuideProps) {
+export function Guide({name='focus',size=56,still=false,mood='idle',interactive=false,expression}:GuideProps) {
   const reduced = useReduced();
   const visible=useIsFocused();
   const stopped = reduced || still || !visible;
@@ -139,8 +140,6 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
   const unit = size/112;
   const id = 'guide'+React.useId().replace(/[^a-zA-Z0-9]/g,'');
   const [lit, middle, base] = light[name] ?? light.focus;
-  const smiling = mood === 'success';
-  const face = '#132C29';
   const rig = useMemo(createRig, []);
   const running = useRef<Animated.CompositeAnimation | null>(null);
   const play = useCallback((action: GuideMood | 'hello', direction?: number) => {
@@ -170,7 +169,7 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
     return ()=>{rest.stop();breath.setValue(0);};
   },[breath,stopped,interactive,mood,size]);
   const motion = useMemo(() => {
-    const {x,lift,tilt,stretch,eyeX,eyeY,lid} = rig;
+    const {x,lift,tilt,stretch} = rig;
     const px = (value:Animated.Value) => Animated.multiply(value,unit);
     return {
       shadow: {opacity:lift.interpolate({inputRange:[0,12],outputRange:[.32,.09]}),
@@ -184,7 +183,6 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
         {scaleX:Animated.add(1,Animated.multiply(stretch,-.7))},
         {scaleY:Animated.add(1,stretch)},
       ]},
-      eyes: {transform:[{translateX:px(eyeX)},{translateY:px(eyeY)},{scaleY:lid}]},
     };
   },[rig,unit,breath,size]);
 
@@ -223,27 +221,8 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
         <Path d={shape.path} fill={'url(#'+id+'rim)'}/>
         <Path d={shape.path} fill={'url(#'+id+'top)'}/>
       </Svg>
-      <Animated.View style={[{position:'absolute',width:size,top:(shape.y-8)*unit,height:unit*16},motion.eyes]}>
-        <Svg height={unit*16} width={size} viewBox="0 0 112 16">
-          {expression==='quiet' ? (
-            <>
-              {[46,66].map(cx => smiling ?
-                <Path key={cx} d={'M'+(cx-3.6)+' 8 q3.6 3.8 7.2 0'} stroke={face} strokeWidth={2.6} strokeLinecap="round" fill="none"/> :
-                <Rect key={cx} x={cx-2.7} y={4.5} width={5.4} height={7} rx={2.7} fill={face}/>
-              )}
-              {smiling && <Path d="M53 13q3 2 6 0" stroke={face} strokeWidth={1.6} strokeLinecap="round" fill="none"/>}
-            </>
-          ) : <>
-          {[45,67].map(cx=>smiling ?
-            <Path key={cx} d={'M'+(cx-5)+' 10q5 -9 10 0'} stroke={face} strokeWidth={4} strokeLinecap="round" fill="none"/> :
-            <React.Fragment key={cx}>
-              <Rect width="9" height="15" x={cx-4.5} y=".5" rx="4.5" fill={face}/>
-              {size>=44&&<Circle cx={cx-1.3} cy={4} r="1.55" fill="white" opacity=".92"/>}
-            </React.Fragment>)}
-          {size>=50&&name!=='boss'&&<Path d={mood==='think'?'M53 12L58 11':'M53 11Q56 15 59 11'} stroke={face} strokeLinecap="round" strokeWidth="2" fill="none"/>}
-          </>}
-        </Svg>
-      </Animated.View>
+      <GuideEyes name={name} mood={mood} expression={expression} unit={unit} centerY={shape.y}
+        still={stopped} eyeX={rig.eyeX} eyeY={rig.eyeY} lid={rig.lid} />
     </Animated.View>
   </View>;
   if (!interactive || stopped) return art;
