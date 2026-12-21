@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { font, u } from './ui';
 import { useAppearance } from './useAppearance';
 
-export function AcademyLink() {
+export function AcademyLink({ compact = false }: { compact?: boolean }) {
   const { accent, tint } = useAppearance();
   return (
     <Pressable
@@ -15,20 +15,23 @@ export function AcademyLink() {
       style={({ pressed }) => [
         u.row,
         {
+          ...(compact ? { flex: 1, minHeight: 60, gap: 8 } : {}),
           backgroundColor: tint,
           borderRadius: 16,
-          paddingHorizontal: 16,
+          paddingHorizontal: compact ? 12 : 16,
           paddingVertical: 12,
           opacity: pressed ? 0.76 : 1,
         },
       ]}
     >
-      <Ionicons name="play-circle" size={31} color={accent} />
+      <Ionicons name="play-circle" size={compact ? 23 : 31} color={accent} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: font.bodyBold, color: accent, fontSize: 17 }}>Academia</Text>
-        <Text style={u.note}>Clases y prácticas</Text>
+        <Text style={{ fontFamily: font.bodyBold, color: accent, fontSize: compact ? 14 : 17 }}>
+          Academia
+        </Text>
+        {!compact && <Text style={u.note}>Clases y prácticas</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={19} color={accent} />
+      {!compact && <Ionicons name="chevron-forward" size={19} color={accent} />}
     </Pressable>
   );
 }

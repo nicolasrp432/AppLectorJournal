@@ -1,3 +1,4 @@
+import { LibraryCover } from '../../components/quests/LibraryCover';
 import { OfflineStatus } from '../../components/quests/OfflineStatus';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, ActivityIndicator, Image, Modal, KeyboardAvoidingView, Platform, Dimensions, Animated, PanResponder, useWindowDimensions } from 'react-native';
@@ -147,20 +148,12 @@ function AccountLibrary() {
     <SafeAreaView style={[styles.safe,{backgroundColor:paper}]} edges={['top','left','right']}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,{flexDirection:wide?'row':'column',paddingTop:wide?44:14}]}>
         <View style={{width:wide?'40%':'100%',gap:16}}>
-          <View style={styles.header}>
-            <View style={{flex:1}}>
-              <Text style={styles.caption}>TU COLECCIÓN</Text>
-              <Text accessibilityRole="header" style={styles.title}>Biblioteca</Text>
-            </View>
-            <Pressable accessibilityRole="button" onPress={add} style={[styles.addBtn,{backgroundColor:accent}]}>
-              <Text style={styles.addBtnText}>+ Añadir</Text>
-            </Pressable>
-          </View>
+          <LibraryCover add={add}/>
           {connected&&<OfflineStatus/>}
           <AcademyLink />
-          {(wide||(books.length===0&&tab==='mybooks'&&!query.trim()))&&(
+          {wide&&(
             <View style={{gap:14}}>
-              <Image source={require('../../assets/quests/study.jpg')} resizeMode="cover" style={{width:'100%',height:wide?302:178,borderRadius:18}}/>
+              <Image source={require('../../assets/quests/study.jpg')} resizeMode="cover" style={{width:'100%',height:158,borderRadius:18}}/>
               {wide&&recent&&<>
                 <Text style={styles.caption}>RETOMAR LECTURA</Text>
                 <Text style={[styles.bookTitle,{fontSize:21,lineHeight:28}]}>{recent.title}</Text>

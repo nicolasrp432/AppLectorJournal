@@ -8,7 +8,7 @@ import { useReader } from '../../store/useReaderSettings';
 import { useAppearance } from './useAppearance';
 import { font, u, useNow } from './ui';
 
-export function LearningLink() {
+export function LearningLink({ compact = false }: { compact?: boolean }) {
   const reader = useReader();
   const tick = useNow();
   const { accent, tint } = useAppearance();
@@ -21,13 +21,39 @@ export function LearningLink() {
         : 'Mide tu lectura inicial'
       : 'Próximo diagnóstico · ' +
         asLocalDate(state.due).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  if (compact) {
+    const reminder = state.probe || state.ready;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={'Mi aprendizaje. ' + label}
+        onPress={() => router.push('/aprendizaje')}
+        style={({ pressed }) => [u.row, { gap: 5, minHeight: 44, opacity: pressed ? 0.65 : 1 }]}
+      >
+        <Ionicons name="pulse-outline" size={18} color={accent} />
+        <Text style={{ fontFamily: font.body, color: accent, fontSize: 13 }}>
+          {state.probe ? 'Repasar ahora' : state.ready ? 'Diagnóstico' : 'Mi aprendizaje'}
+        </Text>
+        {!!reminder && (
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#A84B25' }} />
+        )}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push('/aprendizaje')}
       style={({ pressed }) => [
         u.row,
-        { minHeight: 62, paddingHorizontal: 14, gap: 12, opacity: pressed ? 0.7 : 1 },
+        {
+          minHeight: 80,
+          paddingHorizontal: 14,
+          gap: 12,
+          borderRadius: 22,
+          backgroundColor: '#EBEFFB',
+          opacity: pressed ? 0.7 : 1,
+        },
       ]}
     >
       <View

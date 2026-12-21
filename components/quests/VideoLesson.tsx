@@ -93,8 +93,8 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
             u.row,
             {
               gap: 0,
-              width: wide ? '49%' : '100%',
-              borderRadius: 19,
+              width: '100%',
+              borderRadius: 22,
               overflow: 'hidden',
               backgroundColor: cream,
               borderWidth: 1,
@@ -105,7 +105,7 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
         >
           <View
             style={{
-              width: '35%',
+              width: wide ? '35%' : '26%',
               overflow: 'hidden',
               alignSelf: 'stretch',
               alignItems: 'center',
@@ -129,7 +129,7 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
                 borderWidth: 2,
                 borderColor: cream,
                 borderRadius: 34,
-                width: wide ? 60 : 46,
+                width: wide ? 48 : 42,
                 aspectRatio: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -147,13 +147,13 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
             style={{
               flex: 1,
               paddingHorizontal: 9,
-              paddingVertical: 14,
-              minHeight: wide ? 156 : 108,
+              paddingVertical: wide ? 14 : 8,
+              minHeight: wide ? 108 : 66,
               justifyContent: 'center',
-              gap: wide ? 7 : 4,
+              gap: 3,
             }}
           >
-            <Text style={u.label}>
+            <Text style={[u.label, !wide && { letterSpacing: 0.6, fontSize: 10 }]}>
               {!playable
                 ? 'Clase breve'
                 : second >= lesson.seconds
@@ -161,21 +161,24 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
                   : second
                     ? 'Seguir · ' + lessonTime(second)
                     : 'Clase · ' + duration}
+              {!wide && lesson.silent && playable ? ' · Sin sonido' : ''}
             </Text>
             <Text
               style={[
                 u.h2,
                 wide
-                  ? { fontSize: 32, lineHeight: 37 }
-                  : width < 400 && { fontSize: 21, lineHeight: 25 },
+                  ? { fontSize: 22, lineHeight: 26 }
+                  : { fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
               ]}
             >
               {lesson.title}
             </Text>
-            <Text style={u.note}>
-              Con {lesson.guide}
-              {lesson.silent && playable ? ' · Sin sonido' : ''}
-            </Text>
+            {wide && (
+              <Text style={u.note}>
+                Con {lesson.guide}
+                {lesson.silent && playable ? ' · Sin sonido' : ''}
+              </Text>
+            )}
           </View>
           {playable && second > 0 && (
             <View

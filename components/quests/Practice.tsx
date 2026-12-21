@@ -1,7 +1,6 @@
 import { SerialSummary } from './SerialLink';
 import React, { useState, useRef } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -35,6 +34,7 @@ import { ladder } from '../../lib/training';
 import { Schulte } from './Schulte';
 import { isDetour } from '../../lib/harbor';
 import { LearningLink } from './LearningLink';
+import { ExerciseTile } from './ExerciseTile';
 import { DailyPractice } from './DailyPractice';
 import { TextGames } from './TextGames';
 import { CoastGames } from './CoastGames';
@@ -133,21 +133,18 @@ const groups = [
     tab: 'Atención',
     title: 'Atención',
     keys: ['schulte', 'shapes', 'switch', 'center', 'radar', 'focus_circle'],
-    bg: '#E4EED6',
   },
   {
     tab: 'Lectura',
     title: 'Ritmo y lectura',
     keys: ['rhythm', 'baseline', 'reading', 'reading_test'],
-    bg: '#D9EDE5',
   },
   {
     tab: 'Memoria',
     title: 'Memoria y comprensión',
     keys: ['tray', 'intruder', 'wordspan', 'loci', 'comprehension', 'freereading', 'boss'],
-    bg: '#F6E6D6',
   },
-  { tab: 'Lógica', title: 'Retos de lógica', keys: QUESTS.map((q) => q.id), bg: '#E3EDF6' },
+  { tab: 'Lógica', title: 'Retos de lógica', keys: QUESTS.map((q) => q.id) },
 ] as const;
 const filters = ['Todos', ...groups.map((g) => g.tab), 'Prensa'] as const;
 type Filter = (typeof filters)[number];
@@ -206,9 +203,10 @@ export function ExerciseStudio() {
 function Studio() {
   const [id, choose] = useState<string>();
   const { data, send, temporary } = useEdition();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 980;
-  const twoRows = width < 460;
+  const compact = !wide && height < 720;
+  const twoRows = width < 535;
   const { accent, paper, tint } = useAppearance();
   const reader = useReader();
   const path = ladder(reader.attempts ?? []);
@@ -236,66 +234,65 @@ function Studio() {
           maxWidth: wide ? 1170 : 680,
           alignSelf: 'center',
           paddingHorizontal: wide ? 24 : 18,
-          paddingTop: wide ? 22 : 14,
+          paddingTop: wide ? 22 : compact ? 6 : 14,
           paddingBottom: 36,
-          gap: 17,
+          gap: wide ? 20 : compact ? 8 : 13,
         }}
       >
-        <View
-          style={{
-            flexDirection: wide ? 'row' : 'column',
-            gap: wide ? 32 : 12,
-            alignItems: 'center',
-          }}
-        >
-          <View style={{ gap: 12, width: wide ? '48%' : '100%' }}>
-            <View style={[u.between, { flexWrap: 'wrap', gap: 2 }]}>
-              <Text
-                style={[u.h1, wide && { fontSize: 47, lineHeight: 52 }]}
-                accessibilityRole="header"
-              >
-                Ejercicios
-              </Text>
+        <View style={[u.between, { flexWrap: 'wrap', gap: 4 }]}>
+          <Text
+            style={[
+              u.h1,
+              wide ? { fontSize: 43, lineHeight: 52 } : width < 375 && { fontSize: 30 },
+            ]}
+            accessibilityRole="header"
+          >
+            Ejercicios
+          </Text>
+          <View style={[u.row, { gap: 14 }]}>
+            {wide && (
               <Link
-                icon="chatbubbles-outline"
-                label="Mis guías"
-                run={() => router.push('/guias')}
+                icon="map-outline"
+                label={
+                  worldThemes[world].title +
+                  (route.finished ? ' · Completado' : ' · Paso ' + (route.completed + 1) + ' de 12')
+                }
+                run={() => router.navigate('/(tabs)/ruta')}
               />
-            </View>
-            <Link
-              icon="map-outline"
-              label={
-                worldThemes[world].title +
-                (route.finished ? ' · Completado' : ' · Paso ' + (route.completed + 1) + ' de 12')
-              }
-              run={() => router.navigate('/(tabs)/ruta')}
-            />
+            )}
+            <Link icon="chatbubbles-outline" label="Mis guías" run={() => router.push('/guias')} />
           </View>
-          {featured ? (
-            <VideoLesson
-              featured
-              lesson={featured.lesson}
-              run={() => {
-                setFromClass(featured.exercise === 'rhythm');
-                choose(featured.exercise);
-              }}
-            />
-          ) : (
-            <Image
-              source={require('../../assets/quests/practice.jpg')}
-              resizeMode="cover"
-              style={{ width: wide ? '49%' : '100%', height: wide ? 168 : 98, borderRadius: 19 }}
-            />
-          )}
         </View>
-        {all && <DailyPractice />}
-        {all && <LearningLink />}
+        {(all || featured) && (
+          <View
+            style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 18 : compact ? 8 : 12 }}
+          >
+            {all && (
+              <View style={wide ? { flex: 1.55 } : undefined}>
+                <DailyPractice />
+              </View>
+            )}
+            <View style={[wide && { flex: 1 }, { gap: 10 }]}>
+              {featured && (
+                <VideoLesson
+                  featured
+                  lesson={featured.lesson}
+                  run={() => {
+                    setFromClass(featured.exercise === 'rhythm');
+                    choose(featured.exercise);
+                  }}
+                />
+              )}
+              {all && wide && <LearningLink />}
+            </View>
+          </View>
+        )}
         {all && <SerialSummary practice />}
         <View
           style={{
             flexDirection: 'row',
             alignSelf: wide ? 'flex-start' : 'stretch',
-            gap: 4,
+            gap: 6,
             flexWrap: 'wrap',
           }}
         >
@@ -313,7 +310,9 @@ function Studio() {
                 justifyContent: 'center',
                 paddingHorizontal: wide ? 22 : 0,
                 borderRadius: 22,
-                backgroundColor: filter === label ? accent : pressed ? tint : '#FFFEFA',
+                backgroundColor: filter === label ? accent : pressed ? tint : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: filter === label ? accent : '#153E3214',
               })}
             >
               <Text
@@ -329,12 +328,15 @@ function Studio() {
           ))}
         </View>
         <Reveal reduced={reduced} key={filter} style={{ gap: 22 }}>
-          {groups.map(({ tab, title: name, keys, bg }) =>
+          {groups.map(({ tab, title: name, keys }) =>
             !all && filter !== tab ? null : (
               <View key={name} style={{ gap: 10 }}>
-                <Text style={u.h2}>{name}</Text>
+                <View style={[u.between, { flexWrap: 'wrap', gap: 2 }]}>
+                  <Text style={[u.h2, { fontSize: wide ? 24 : 21 }]}>{name}</Text>
+                  {all && !wide && tab === 'Atención' && <LearningLink compact />}
+                </View>
                 <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: 10 }}>
-                  {keys.map((key) => {
+                  {keys.map((key, index) => {
                     const item = classics[key];
                     const label = item?.[0] ?? labs[key].title;
                     const skill =
@@ -362,30 +364,21 @@ function Studio() {
                           u.row,
                           {
                             width: wide ? '49%' : '100%',
-                            padding: 13,
-                            gap: 12,
-                            backgroundColor: pressed ? tint : '#FFFEFA',
+                            padding: 12,
+                            paddingRight: 16,
+                            gap: 14,
+                            backgroundColor: pressed ? tint : '#FFF',
                           },
                         ]}
                       >
-                        <View
-                          style={{
-                            width: 46,
-                            height: 46,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: 15,
-                            backgroundColor: bg,
-                          }}
-                        >
-                          <Ionicons
-                            name={item?.[1] ?? 'git-branch-outline'}
-                            size={23}
-                            color={ink}
-                          />
-                        </View>
+                        <ExerciseTile id={key} index={index} icon={item?.[1]} />
                         <View style={{ flex: 1, gap: 2 }}>
-                          <Text style={[u.body, { fontFamily: font.bodyBold, fontSize: 17 }]}>
+                          <Text
+                            style={[
+                              u.body,
+                              { fontFamily: font.bodyBold, fontSize: 16, lineHeight: 21 },
+                            ]}
+                          >
                             {label}
                           </Text>
                           <Text style={u.note}>{skill}</Text>
@@ -409,6 +402,16 @@ function Studio() {
                 }}
               />
             </View>
+          )}
+          {!wide && (
+            <Link
+              icon="map-outline"
+              label={
+                worldThemes[world].title +
+                (route.finished ? ' · Completado' : ' · Paso ' + (route.completed + 1) + ' de 12')
+              }
+              run={() => router.navigate('/(tabs)/ruta')}
+            />
           )}
           <Text style={u.note}>
             Completa un ejercicio para sumar un día de práctica. Si cumples el objetivo del paso

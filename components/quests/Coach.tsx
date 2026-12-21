@@ -3,6 +3,7 @@ import { useReaderSettings, useReader } from '../../store/useReaderSettings';
 import React, { useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Guide, type GuideMood } from './Guide';
 import { font, ink, u, Reveal, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
@@ -55,13 +56,21 @@ export function Coach({
         {
           paddingVertical: 11,
           paddingHorizontal: 12,
-          borderRadius: 18,
+          borderRadius: 21,
+          overflow: 'hidden',
           backgroundColor: tint,
           opacity: pressed ? 0.76 : 1,
         },
       ]}
     >
-      <Guide name={name} mood={more ? 'think' : mood} size={48} />
+      <LinearGradient
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, bottom: 0, right: 0, left: 0 }}
+        colors={['#FFFFFFA8', tint]}
+        start={{ x: 1, y: 0.3 }}
+        end={{ x: 0, y: 0.8 }}
+      />
+      <Guide name={name} mood={more ? 'think' : mood} size={56} />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={u.between}>
           <Text style={{ color: accent, fontFamily: font.bodyBold, fontSize: 13, flex: 1 }}>

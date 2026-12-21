@@ -8,7 +8,7 @@ import { font, ink, u } from './ui';
 
 export function Week({ report }: { report: ReturnType<typeof activityReport> }) {
   const { goal } = useReader();
-  const { accent, tint } = useAppearance();
+  const { accent } = useAppearance();
   const days = calendarWindow(report.today, 1, 0).weeks[0];
   const count = days.filter((day) => report.days.has(day)).length;
   return (
@@ -46,8 +46,8 @@ export function Week({ report }: { report: ReturnType<typeof activityReport> }) 
                   borderRadius: 24,
                   justifyContent: 'center',
                   alignItems: 'center',
-                  backgroundColor: done ? accent : today ? tint : '#F0F0E9',
-                  borderWidth: today ? 1.5 : 0,
+                  backgroundColor: done ? accent : today ? '#E6FF8A' : '#F0F0E9',
+                  borderWidth: today ? 1 : 0,
                   borderColor: accent,
                 }}
               >

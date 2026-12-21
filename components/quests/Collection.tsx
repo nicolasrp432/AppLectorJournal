@@ -23,6 +23,7 @@ import { usePrefsStore } from '../../store/usePrefsStore';
 import { FONTS } from '../../constants/typography';
 import type { RewardItem, RewardCategory, RewardType } from '../../types/rewards';
 import { Reveal, useReduced, choiceProps } from './ui';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Guide } from './Guide';
 import { extraWorlds } from '../../lib/worlds';
 import { worldThemes, type MapWorld } from './worldKit';
@@ -233,8 +234,8 @@ export function Collection({ onBack }: { onBack: () => void }) {
             ) : pending > 0 ? (
               <Text style={s.muted}>{pending} XP pendientes de sincronizar antes de usarlos.</Text>
             ) : null}
-            <View style={[s.preview, { backgroundColor: tint }]}>
-              <Guide name={avatar} key={avatar} size={62} interactive />
+            <LinearGradient start={{x:0,y:0}} end={{x:1,y:1}} colors={['#FFFFFF',tint]} style={[s.preview,{borderColor:tint,borderWidth:1,borderRadius:24}]}>
+              <Guide name={avatar} key={avatar} size={78} interactive />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[s.name, { color: accent }]}>
                   {theme?.title} · {background?.title ?? 'Papel'}
@@ -242,7 +243,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                 <Text style={s.muted}>{badge?.title ?? 'Así se verá tu selección'}</Text>
               </View>
               <Ionicons name="checkmark-circle" size={23} color={accent} />
-            </View>
+            </LinearGradient>
             {guest && (
               <Pressable
                 accessibilityRole="button"

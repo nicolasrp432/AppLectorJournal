@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { landscape, landmarkY } from '../../lib/landscape';
 import { Fieldbook, TrailGuide } from './Fieldbook';
 import { Scenery } from './Landmark';
@@ -302,7 +303,7 @@ export function HarborMap({
   const solid = trip && !preview ? trip.start : index;
   return (
     <View
-      style={{ flex: 1, overflow: 'hidden', backgroundColor: world === 6 ? '#0E1E3C' : '#FBECC6' }}
+      style={{ flex: 1, marginHorizontal:10, borderRadius:26, overflow: 'hidden', backgroundColor: world === 6 ? '#0E1E3C' : '#FBECC6' }}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         measure({ width: w, height: h });
@@ -463,10 +464,11 @@ export function HarborMap({
                         { backgroundColor: done || active ? sea : world === 6 ? '#162648' : cream },
                       ]}
                     >
+                      <LinearGradient pointerEvents="none" colors={active?['#FFFFFF35','#FFFFFF00','#00000018']:['#FFFFFF12','#0000000A']} style={[StyleSheet.absoluteFill,shape,{borderRadius:48}]}/>
                       <Ionicons
                         name={done ? 'checkmark' : active && waiting ? 'time-outline' : item.icon}
                         size={Math.round(size * 0.46)}
-                        color={active || done ? cream : color}
+                        color={active&&world===1?'#DAFF6B':active || done ? cream : color}
                       />
                     </View>
                     {!active && !done && (
@@ -492,7 +494,7 @@ export function HarborMap({
                       <TrailGuide
                         atlas={atlas}
                         name={item.guide}
-                        size={large ? 44 : 36}
+                        size={large ? 56 : 43}
                         still={!motion || !!trip || book !== undefined}
                       />
                       <Text style={[s.tag, { backgroundColor: sea, fontSize: large ? 15 : 13 }]}>

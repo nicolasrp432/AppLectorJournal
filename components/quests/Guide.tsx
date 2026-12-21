@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { MascotKey } from '../ui/MascotChar';
 import { ink, u, useReduced } from './ui';
 
@@ -14,6 +14,17 @@ const cast: Record<MascotKey,Shape> = {
   memo:{color:'#E99B92',y:65,path:'M24 55C22 14 76 9 77 54C105 56 106 100 80 101H22C-5 100 -5 59 24 55'},
   loci:{color:'#B798D3',y:65,path:'M69 8Q62 24 77 44C102 79 80 104 49 104C11 104 1 66 27 42Q37 31 69 8'},
   boss:{color:'#E87761',y:52,path:'M50 6L90 30V80L50 105L10 80V30Z'},
+};
+
+// A warm key light and a cooler reflected edge keep the original silhouette legible.
+const light: Record<MascotKey, [string,string,string]> = {
+  focus:['#F6FFAE','#649938','#3C774B'],
+  calm:['#DCF8FF','#4986C5','#42589A'],
+  joy:['#FFFAC2','#EF9534','#C7652E'],
+  swift:['#FFF0A6','#E55F33','#BD4141'],
+  memo:['#FFE6CE','#E46778','#AF4A72'],
+  loci:['#F6EAFF','#9465D0','#6556A3'],
+  boss:['#FFDEAB','#D54842','#A1354F'],
 };
 
 export type GuideMood = 'idle' | 'think' | 'success' | 'retry' | 'read';
@@ -119,6 +130,10 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
   const shape = cast[name] ?? cast.focus;
   const actor = gestures[name] ?? gestures.focus;
   const unit = size/112;
+  const id = 'guide'+React.useId().replace(/[^a-zA-Z0-9]/g,'');
+  const [lit, middle, base] = light[name] ?? light.focus;
+  const smiling = mood === 'success';
+  const face = '#132C29';
   const rig = useMemo(createRig, []);
   const running = useRef<Animated.CompositeAnimation | null>(null);
   const play = useCallback((action: GuideMood | 'hello', direction?: number) => {
@@ -141,17 +156,17 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
   // puede interrumpirse al saludar o cambiar de estado.
   const breath=useRef(new Animated.Value(0)).current;
   useEffect(()=>{
-    if(stopped||!interactive){breath.setValue(0);return;}
+    if(stopped||(!interactive&&!(mood==='read'&&size>=84))){breath.setValue(0);return;}
     const ease=(toValue:number,duration:number)=>Animated.timing(breath,{toValue,duration,easing:Easing.inOut(Easing.sin),useNativeDriver:Platform.OS!=='web',isInteraction:false});
     const rest=Animated.sequence([Animated.delay(950),ease(1,1280),ease(0,1490),ease(1,1210),ease(0,1560)]);
     rest.start();
     return ()=>{rest.stop();breath.setValue(0);};
-  },[breath,stopped,interactive]);
+  },[breath,stopped,interactive,mood,size]);
   const motion = useMemo(() => {
     const {x,lift,tilt,stretch,eyeX,eyeY,lid} = rig;
     const px = (value:Animated.Value) => Animated.multiply(value,unit);
     return {
-      shadow: {opacity:lift.interpolate({inputRange:[0,12],outputRange:[.1,.045]}),
+      shadow: {opacity:lift.interpolate({inputRange:[0,12],outputRange:[.32,.09]}),
         transform:[{translateX:px(x)},{scaleX:lift.interpolate({inputRange:[0,12],outputRange:[1,.7]})}]},
       body: {transform:[
         {translateX:px(x)},
@@ -169,15 +184,47 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
   const art = <View style={{width:size,height:size}} accessible={false} pointerEvents="none">
     <Animated.View style={motion.shadow}>
       <Svg width={size} height={size} viewBox="0 0 100 112">
-        <Ellipse cx={50} cy={102} rx={39} ry={5} fill="#192612"/>
+        <Defs>
+          <RadialGradient id={id+'shade'}><Stop stopColor="#132C29" offset="0"/><Stop stopColor="#132C29" stopOpacity="0" offset="1"/></RadialGradient>
+        </Defs>
+        <Ellipse cx={50} cy={103} rx={45} ry={8} fill={'url(#'+id+'shade)'}/>
       </Svg>
     </Animated.View>
     <Animated.View style={[{position:'absolute',width:size,height:size},motion.body]}>
-      <Svg width={size} height={size} viewBox="0 0 100 112"><Path d={shape.path} fill={shape.color}/></Svg>
-      <Animated.View style={[{position:'absolute',width:size,top:(shape.y-7)*unit,height:unit*14},motion.eyes]}>
-        <Svg height={unit*14} width={size} viewBox="0 0 112 14">
-          <Rect width="7" height="14" x="44" rx="3.5" fill="#152D22"/>
-          <Rect width="7" height="14" x="61" rx="3.5" fill="#152D22"/>
+      <Svg width={size} height={size} viewBox="0 0 100 112">
+        <Defs>
+          <RadialGradient id={id} cx="32%" cy="20%" r="87%">
+            <Stop offset="0" stopColor={lit}/>
+            <Stop offset=".54" stopColor={shape.color}/>
+            <Stop offset=".88" stopColor={middle}/>
+            <Stop offset="1" stopColor={base}/>
+          </RadialGradient>
+          <LinearGradient id={id+'rim'} x1="0%" x2="100%" y1="0%" y2="15%">
+            <Stop offset="0" stopColor="white" stopOpacity=".62"/>
+            <Stop offset=".12" stopColor="white" stopOpacity="0"/>
+            <Stop offset=".84" stopColor="white" stopOpacity="0"/>
+            <Stop offset="1" stopColor={lit} stopOpacity=".5"/>
+          </LinearGradient>
+          <LinearGradient id={id+'top'} x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity=".85"/>
+            <Stop offset=".18" stopColor="#FFFFFF" stopOpacity="0"/>
+            <Stop offset=".84" stopColor={lit} stopOpacity="0"/>
+            <Stop offset="1" stopColor={lit} stopOpacity=".45"/>
+          </LinearGradient>
+        </Defs>
+        <Path d={shape.path} fill={'url(#'+id+')'}/>
+        <Path d={shape.path} fill={'url(#'+id+'rim)'}/>
+        <Path d={shape.path} fill={'url(#'+id+'top)'}/>
+      </Svg>
+      <Animated.View style={[{position:'absolute',width:size,top:(shape.y-8)*unit,height:unit*16},motion.eyes]}>
+        <Svg height={unit*16} width={size} viewBox="0 0 112 16">
+          {[45,67].map(cx=>smiling ?
+            <Path key={cx} d={'M'+(cx-5)+' 10q5 -9 10 0'} stroke={face} strokeWidth={4} strokeLinecap="round" fill="none"/> :
+            <React.Fragment key={cx}>
+              <Rect width="9" height="15" x={cx-4.5} y=".5" rx="4.5" fill={face}/>
+              {size>=44&&<Circle cx={cx-1.3} cy={4} r="1.55" fill="white" opacity=".92"/>}
+            </React.Fragment>)}
+          {size>=50&&name!=='boss'&&<Path d={mood==='think'?'M53 12L58 11':'M53 11Q56 15 59 11'} stroke={face} strokeLinecap="round" strokeWidth="2" fill="none"/>}
         </Svg>
       </Animated.View>
     </Animated.View>
@@ -198,6 +245,6 @@ export function Wordmark(){
       <Path fill={ink} d="M1 5Q10 5 15 11V30Q9 25 1 25ZM18 11Q23 5 33 5V25Q24 25 18 30Z"/>
       <Path fill="#BE542C" d="M15 8Q11 3 6 2Q14 -1 18 3L22 1Q21 5 15 8"/>
     </Svg>
-    <Text style={{fontWeight:'700',fontSize:22,color:ink,letterSpacing:-1}}>Lector<Text style={{fontWeight:'400'}}>App</Text></Text>
+    <Text style={{fontFamily:u.h1.fontFamily,fontSize:21,color:ink,letterSpacing:-1}}>Lector<Text style={{fontFamily:u.body.fontFamily}}>App</Text></Text>
   </View>;
 }

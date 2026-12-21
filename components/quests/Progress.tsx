@@ -1,3 +1,5 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { WeekChart } from './WeekChart';
 import { SerialSummary } from './SerialLink';
 import {LearningLink} from './LearningLink';
 import {directions,diagnostics} from '../../lib/training';
@@ -126,14 +128,17 @@ function Calendar({ report }: { report: Report }) {
 function Metric({title,icon,color,accent,value,caption}:{
   title:string;icon:Icon;color:string;accent:string;value:string;caption:string;
 }) {
-  return <View style={{flex:1,backgroundColor:color,padding:15,borderRadius:18,gap:8}}>
+  return <LinearGradient start={{x:0,y:0}} end={{x:1,y:1}} colors={['#FFFEFA',color]}
+    style={{flex:1,padding:15,borderRadius:22,gap:6,borderWidth:1,borderColor:color}}>
     <View style={[u.row,{gap:6}]}>
-      <Ionicons name={icon} color={accent} size={18}/>
+      <View style={{width:28,height:28,borderRadius:14,backgroundColor:color,alignItems:'center',justifyContent:'center'}}>
+        <Ionicons name={icon} color={accent} size={17}/>
+      </View>
       <Text style={[u.label,{color:accent,flexShrink:1,fontSize:11,letterSpacing:0.6}]}>{title}</Text>
     </View>
     <Text style={[u.h2,{fontSize:27,lineHeight:33}]}>{value}</Text>
-    <Text style={[u.note,{color:ink}]}>{caption}</Text>
-  </View>;
+    <Text style={[u.note,{color:ink,fontSize:13,lineHeight:19}]}>{caption}</Text>
+  </LinearGradient>;
 }
 
 function Sources({ guest }: { guest: boolean }) {
@@ -189,6 +194,7 @@ export default function Progress({onBack}:{onBack?:()=>void}){
         </View>
         <View style={{flexDirection:wide?'row':'column',gap:wide?28:16}}>
           <View style={wide?{flex:1,gap:16}:{gap:16}}>
+            <WeekChart key={owner} report={report} detail={detail}/>
             <View style={pairs}>
               <Metric title="Racha" icon="flame" color="#FBE2CA" accent="#91411D"
                 value={plural(report.streak,'día')}
@@ -205,6 +211,29 @@ export default function Progress({onBack}:{onBack?:()=>void}){
                 value={s.possible?s.remembered+' de '+s.possible:'—'}
                 caption={s.possible?'Ideas que marcaste al repasar. Autoevaluación.':'Aparecerá tras el primer repaso.'}/>
             </View>
+          </View>
+          <View style={wide?{flex:1.12,gap:12}:{gap:12}}>
+            <LearningLink />
+            {tests.length>0&&<View style={[u.card,{gap:8}]}>
+              <Text style={u.label}>Últimas lecturas medidas</Text>
+              {tests.map(r=><View key={r.at}>
+                <Text style={u.note}>{dateLabel(calendarDay(r.at))} · {diagnostics[r.index].title}</Text>
+                <Text style={u.h2}>{r.ppm} palabras/min · {r.hits}/3</Text>
+              </View>)}
+              <Text style={u.note}>Tiempo de lectura y aciertos. La dificultad de cada texto y haberlo leído antes pueden influir.</Text>
+            </View>}
+            {(attention||table)&&<View style={[u.card,{gap:7}]}>
+              <Text style={u.label}>Atención · Últimas rondas</Text>
+              {table&&<Text style={u.body}>Schulte {table.size} × {table.size} · {directions[table.direction]} · {table.seconds.toFixed(2).replace('.',',')} s · {plural(table.errors,'fallo')}</Text>}
+              {attention&&<Text style={u.body}>{attention.mode==='center'?'Punto central':'Buscar figuras'} · Nivel {attention.level+1} · {attention.hits}/{attention.total} aciertos</Text>}
+            </View>}
+            {answers.length>0&&<View style={[u.card,{gap:6}]}>
+              <Text style={u.label}>Ritmo de lectura</Text>
+              <Text style={u.h2}>{answers.filter(Boolean).length} de {answers.length} a la primera</Text>
+              <Text style={u.note}>Una pregunta por texto. Repetirlo no cambia el primer resultado. El ritmo elegido indica cómo se muestra el texto.</Text>
+            </View>}
+            <Calendar key={String(owner)+'-'+wide} report={report}/>
+            <Text style={u.note}>{guest?'Actividad guardada en este dispositivo.':'Configura la sincronización de tus ejercicios y misiones más abajo.'} Toca un día para consultar sus sesiones.</Text>
             <View style={[u.card,{gap:10}]}>
               <View style={u.between}>
                 <Text style={[u.h2,{flex:1}]}>Mi aventura</Text>
@@ -246,29 +275,6 @@ export default function Progress({onBack}:{onBack?:()=>void}){
                 </View>;
               })}
             </View>
-          </View>
-          <View style={wide?{flex:1.12,gap:12}:{gap:12}}>
-            <LearningLink />
-            {tests.length>0&&<View style={[u.card,{gap:8}]}>
-              <Text style={u.label}>Últimas lecturas medidas</Text>
-              {tests.map(r=><View key={r.at}>
-                <Text style={u.note}>{dateLabel(calendarDay(r.at))} · {diagnostics[r.index].title}</Text>
-                <Text style={u.h2}>{r.ppm} palabras/min · {r.hits}/3</Text>
-              </View>)}
-              <Text style={u.note}>Tiempo de lectura y aciertos. La dificultad de cada texto y haberlo leído antes pueden influir.</Text>
-            </View>}
-            {(attention||table)&&<View style={[u.card,{gap:7}]}>
-              <Text style={u.label}>Atención · Últimas rondas</Text>
-              {table&&<Text style={u.body}>Schulte {table.size} × {table.size} · {directions[table.direction]} · {table.seconds.toFixed(2).replace('.',',')} s · {plural(table.errors,'fallo')}</Text>}
-              {attention&&<Text style={u.body}>{attention.mode==='center'?'Punto central':'Buscar figuras'} · Nivel {attention.level+1} · {attention.hits}/{attention.total} aciertos</Text>}
-            </View>}
-            {answers.length>0&&<View style={[u.card,{gap:6}]}>
-              <Text style={u.label}>Ritmo de lectura</Text>
-              <Text style={u.h2}>{answers.filter(Boolean).length} de {answers.length} a la primera</Text>
-              <Text style={u.note}>Una pregunta por texto. Repetirlo no cambia el primer resultado. El ritmo elegido indica cómo se muestra el texto.</Text>
-            </View>}
-            <Calendar key={String(owner)+'-'+wide} report={report}/>
-            <Text style={u.note}>{guest?'Actividad guardada en este dispositivo.':'Configura la sincronización de tus ejercicios y misiones más abajo.'} Toca un día para consultar sus sesiones.</Text>
           </View>
         </View>
         {!guest&&<SyncPanel key={owner}/> }

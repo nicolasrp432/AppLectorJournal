@@ -42,6 +42,7 @@ import {
   useReduced,
   type Icon,
 } from './ui';
+import { Daylight } from './Daylight';
 import { Guide } from './Guide';
 import { SyncPanel } from './SyncPanel';
 import { Week } from './Week';
@@ -249,17 +250,18 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
       >
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 62 : 20 }}>
           <View style={[wide && { flex: 1 }, { gap: 18 }]}>
-            <View style={u.between}>
-              <View style={{ flex: 1, gap: 6 }}>
+            <View style={[u.between,{padding:18,minHeight:170,overflow:'hidden',borderRadius:27}]}>
+              <Daylight tone="bay"/>
+              <View style={{ flex: 1, gap: 6, paddingBottom:15 }}>
                 <Text style={u.label}>Mi perfil · {account ? 'LectorApp' : 'Invitado'}</Text>
                 <Text
                   accessibilityRole="header"
-                  style={[u.h1, wide && { fontSize: 47, lineHeight: 52 }]}
+                  style={[u.h1,{fontSize:width<360?24:30,lineHeight:width<360?28:35},wide && { fontSize: 38, lineHeight: 43 }]}
                 >
                   {name || 'Mi espacio'}
                 </Text>
-                <Text style={u.note}>
-                  {bio ||
+                <Text style={[u.note,{color:ink}]}>
+                  {(bio && bio.length<=60?bio:'') ||
                     'Mi meta · ' +
                       local.goal +
                       (local.goal === 1 ? ' día' : ' días') +
@@ -270,15 +272,15 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                 accessibilityRole="button"
                 accessibilityLabel="Cambiar avatar"
                 onPress={account?.avatar ?? (() => show('edit'))}
-                style={{ backgroundColor: tint, borderRadius: 60, padding: 7 }}
+                style={{ backgroundColor:"#FFFFFF96",borderWidth:2,borderColor:"#FFFFFFDE",borderRadius: 65, padding: 6 }}
               >
                 {profile?.avatar_url ? (
                   <Image
                     source={{ uri: profile.avatar_url }}
-                    style={{ width: 84, height: 84, borderRadius: 45 }}
+                    style={{ width: width<360?65:84, height: width<360?65:84, borderRadius: 45 }}
                   />
                 ) : (
-                  <Guide name={avatar} size={wide ? 100 : 78} mood="success" />
+                  <Guide name={avatar} size={wide ? 100 : width<360?60:78} mood="success" />
                 )}
                 <View
                   style={{
@@ -294,6 +296,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                 </View>
               </Pressable>
             </View>
+            {bio&&bio.length>60?<Text style={u.body}>{bio}</Text>:null}
             {!!account?.photoStatus&&<Text accessibilityLiveRegion="polite" style={u.note}>{account.photoStatus}</Text>}
             {!!badge && <Text style={u.label}>{badge.title}</Text>}
             <View style={[u.card, { gap: 18 }]}>

@@ -500,8 +500,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                 {
                   paddingHorizontal: width < 360 ? 10 : 17,
                   minHeight: 52,
-                  borderBottomWidth: 1,
-                  borderColor: hair,
+                  paddingTop: 4,
                 },
               ]}
             >
@@ -512,7 +511,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
           <View
             style={{
               paddingHorizontal: landscape ? 14 : wide ? 34 : 20,
-              paddingTop: landscape ? 3 : wide ? 20 : compact ? 8 : 14,
+              paddingTop: landscape ? 3 : wide ? 20 : compact ? 5 : 10,
               paddingBottom: 8,
               gap: compact ? 3 : 6,
             }}
@@ -599,7 +598,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
             }}
           />
           {!wide && (
-            <View style={{ paddingHorizontal: 16, paddingTop: 5, paddingBottom: 6, gap: 2 }}>
+            <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4, gap: 2 }}>
               {!!reminder && (
                 <Pressable
                   accessibilityRole="button"
@@ -639,20 +638,20 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
         </View>
         {wide && (
           <ScrollView
-            style={{ flex: 1, borderLeftWidth: 1, borderColor: hair }}
+            style={{ flex: 1 }}
             contentContainerStyle={{
-              paddingHorizontal: landscape ? 15 : width >= 1150 ? 42 : 26,
+              paddingHorizontal: landscape ? 14 : width >= 1150 ? 28 : 18,
               paddingTop: compact ? 16 : 30,
               paddingBottom: 26,
-              gap: compact ? 18 : 27,
+              gap: compact ? 14 : 18,
             }}
           >
             {landscape && width < 980 && <AdventureBar shop={shop} />}
             {continueSeries && (
               <Button label="Continuar con las historias" run={() => openSeries(world)} />
             )}
-            {details}
-            <View style={{ borderTopWidth: 1, borderColor: hair, paddingTop: 18, gap: 12 }}>
+            <View style={[u.card,compact&&{padding:14}]}>{details}</View>
+            <View style={[u.card,{gap:12}]}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Ver mi progreso semanal"

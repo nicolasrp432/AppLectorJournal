@@ -3,6 +3,7 @@ import { readWindow, type Passage } from '../../lib/readingReflection';
 import { useReader } from '../../store/useReaderSettings';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
+import { LibraryCover } from './LibraryCover';
 import { AcademyLink } from './AcademyLink';
 import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
@@ -108,16 +109,22 @@ export function GuestLibrary(){
         <Reveal reduced={reduced} style={{flexDirection:wide?'row':'column',gap:wide?52:18}}>
           <View style={{width:wide?'37%':'100%',gap:11}}>
             {editor&&<View style={{alignSelf:'flex-start'}}><Link icon="arrow-back" label="Biblioteca" run={back}/></View>}
+            {!editor?<LibraryCover guest draft={!!(text||title)} add={status==='ready'?()=>compose(true):undefined}/>:<>
             <Text style={u.label}>{label}</Text>
             <Text accessibilityRole="header" style={[u.h1,wide&&{fontSize:43,lineHeight:48}]}>{heading}</Text>
-            {wide&&<Image source={cover(active?.id??'')} resizeMode="cover" style={{width:'100%',height:245,borderRadius:18}}/>}
+            {wide&&<Image source={cover(active?.id??'')} resizeMode="cover" style={{width:'100%',height:245,borderRadius:18}}/>}</>}
             {active?<View style={[u.between,{flexWrap:'wrap'}]}>
               <Text style={u.note}>{count(active.story)} palabras</Text>
               <Link icon="text" label={large?'Tamaño normal':'Ampliar letra'} run={()=>enlarge(!large)}/>
-            </View>:<Text style={u.note}>Los textos de invitado se guardan en este dispositivo y quedan separados de tu cuenta.</Text>}
-            {!editor&&status==='ready'&&<Button label={text||title?'Continuar borrador':'Añadir texto'} icon="add" run={()=>compose(true)}/>}
-            {!editor&&<AcademyLink/>}
-            {!editor&&<Button secondary icon="albums-outline" label="Mis tarjetas" run={()=>router.push('/flashcards')}/>}
+            </View>:<Text style={u.note}>Como invitado, tus textos solo se guardan en este dispositivo.</Text>}
+            {!editor&&<View style={[u.row,{alignItems:'stretch',gap:10}]}>
+              <AcademyLink compact/>
+              <Pressable accessibilityRole="button" onPress={()=>router.push('/flashcards')}
+                style={({pressed})=>[u.row,{flex:1,borderRadius:18,backgroundColor:'#F3E8FB',padding:12,gap:8,opacity:pressed?.7:1}]}>
+                <Ionicons name="albums" size={22} color="#734BA1"/>
+                <Text style={[u.note,{flex:1,color:'#58377E',fontFamily:font.bodyBold}]}>Mis tarjetas</Text>
+              </Pressable>
+            </View>}
             {status==='error' &&<Text accessibilityRole="alert" style={u.note}>No se pudo abrir la biblioteca local. Los relatos siguen disponibles.</Text>}
           </View>
           <View style={{flex:1,gap:14}}>
@@ -168,7 +175,7 @@ export function GuestLibrary(){
                 <Link label="Ver todos los relatos" run={()=>{setMine(false);search('');}}/>
               </View>}
               {filtered.map(r=><Pressable key={r.id} accessibilityRole="button" accessibilityLabel={'Leer '+r.title} onPress={()=>open(r)}
-                style={({pressed})=>[u.row,{paddingBottom:12,borderBottomWidth:1,borderColor:'#DBDDD3',opacity:pressed?.7:1}]}>
+                style={({pressed})=>[u.row,u.card,{padding:11,paddingRight:16,gap:14,opacity:pressed?.7:1}]}>
                 <Image source={cover(r.id)} style={{width:49,height:64,borderRadius:6}}/>
                 <View style={{gap:4,flex:1}}>
                   <Text style={[u.body,{fontFamily:font.bodyBold}]} numberOfLines={2}>{r.title}</Text>

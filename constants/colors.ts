@@ -29,3 +29,12 @@ export function darken(hex: string, amt = 0.18): string {
   const b = Math.max(0, Math.floor(( n         & 0xff) * (1 - amt)));
   return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
 }
+
+// Top light, base, and ink for illustrated exercise tiles.
+export const EXERCISE_TONES = {
+  mint: ['#E0F7CE', '#A2D8A5', '#1A664A'],
+  ocean: ['#D9F5FF', '#9BCEF6', '#245C94'],
+  peach: ['#FFE6C9', '#FFB890', '#943B1D'],
+  iris: ['#F2E2FF', '#CCB4FA', '#5C3C96'],
+  rose: ['#FFE2DE', '#F5A7B3', '#9E304D'],
+} as const;

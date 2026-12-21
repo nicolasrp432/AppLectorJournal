@@ -1,3 +1,4 @@
+import { COLORS } from '../../constants/colors';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -19,7 +20,7 @@ import * as haptics from '../../lib/haptics';
 
 export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabBarProps) {
   const { width, fontScale } = useWindowDimensions();
-  const { paper, tint } = useAppearance();
+  const { paper } = useAppearance();
   const wide = width >= 980;
   const insets = useSafeAreaInsets();
   const reduced = useReduced();
@@ -99,7 +100,8 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
             alignSelf: 'center',
             borderRadius: 32,
             overflow: 'hidden',
-            borderColor: '#D8E0D9',
+            borderColor: '#14382912',
+            ...Platform.select({ web: { boxShadow: '0 4px 16px #163C3010, inset 0 1px 0 #FFF' } }),
             borderWidth: 1,
             backgroundColor: 'rgba(255,255,255,0.89)',
           }}
@@ -124,7 +126,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                   bottom: 0,
                   left: 0,
                   width: size / TABS.length,
-                  backgroundColor: tint,
+                  backgroundColor: accentColor,
                   borderRadius: 24,
                   transform: [{ translateX: Animated.multiply(position, size / TABS.length) }],
                 }}
@@ -132,7 +134,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
             )}
             {TABS.map((name) => {
               const selected = name === active;
-              const color = selected ? accentColor : sub;
+              const color = selected ? '#FFFFFF' : sub;
               return (
                 <Pressable
                   key={name}
@@ -147,7 +149,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                   }}
                   style={({ pressed }) => ({
                     flex: 1,
-                    minHeight: wide ? 52 : 54,
+                    minHeight: wide ? 46 : 52,
                     paddingVertical: 4,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -156,7 +158,12 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                     opacity: pressed ? 0.72 : 1,
                   })}
                 >
-                  <TabIcon name={name} color={color} size={wide ? 22 : 23} selected={selected} />
+                  <TabIcon
+                    name={name}
+                    color={selected ? COLORS.readerLime : color}
+                    size={wide ? 22 : 23}
+                    selected={selected}
+                  />
                   {(label || selected) && (
                     <Text
                       numberOfLines={1}
@@ -164,8 +171,8 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                       maxFontSizeMultiplier={1.2}
                       style={{
                         color,
-                        fontFamily: font.headingBold,
-                        fontSize: wide ? 16 : width < 360 ? 10 : 11,
+                        fontFamily: selected ? font.bodyBold : font.body,
+                        fontSize: wide ? 14 : width < 370 ? 10 : 11,
                         maxWidth: '100%',
                       }}
                     >
@@ -177,7 +184,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
             })}
           </View>
         </View>
-        {wide&&<AdventureBar shop={()=>navigation.navigate('tienda')}/>}
+        {wide && <AdventureBar shop={() => navigation.navigate('tienda')} />}
       </View>
     </View>
   );

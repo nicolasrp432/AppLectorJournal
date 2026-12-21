@@ -30,6 +30,7 @@ import { ReviewSession } from '../../components/flashcards/ReviewSession';
 import { migrateMemory } from '../../lib/cardScheduler';
 import { recordReview, removeReviews, latestReviews } from '../../lib/cardHistory';
 import { nextReviewText } from '../../lib/cardSession';
+import { Daylight } from '../../components/quests/Daylight';
 import { Guide } from '../../components/quests/Guide';
 import { useAppearance } from '../../components/quests/useAppearance';
 import {
@@ -107,14 +108,15 @@ function Shell({
             <Text style={u.label}>Memoria</Text>
           </View>
           <Reveal reduced={reduced} style={{ gap: 20 }}>
-            <View style={u.between}>
+            <View style={[u.between,{paddingHorizontal:18,minHeight:wide?148:122,overflow:'hidden',borderRadius:26}]}>
+              <Daylight tone="dusk"/>
               <Text
                 accessibilityRole="header"
-                style={[u.h1, { flex: 1 }, wide && { fontSize: 47, lineHeight: 52 }]}
+                style={[u.h1, { flex: 1,fontSize:28,lineHeight:34 }, wide && { fontSize: 42, lineHeight: 48 }]}
               >
                 {title}
               </Text>
-              <Guide name="memo" size={wide ? 86 : 62} interactive />
+              <Guide name="memo" size={wide ? 122 : 87} interactive />
             </View>
             {children}
           </Reveal>
@@ -220,7 +222,7 @@ function LocalCards() {
   const [remove, confirm] = useState<string>();
   const [busy, wait] = useState(false);
   const lock = useRef(false);
-  const { accent, tint } = useAppearance();
+  const { tint } = useAppearance();
   const tick = useNow();
   const wide = useWindowDimensions().width >= 980;
   useEffect(() => {

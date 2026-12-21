@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -102,8 +103,9 @@ export function Button({label,run,icon='arrow-forward',disabled=false,secondary=
   return <Animated.View style={{transform:[{scale:reduced?1:scale}]}}><Pressable accessibilityRole="button" onPressIn={()=>press(true)} onPressOut={()=>press(false)} disabled={disabled} accessibilityState={{disabled}}
     onPress={run} style={({pressed})=>[u.button,{backgroundColor:accent},secondary&&u.secondary, disabled&&{opacity:0.45},
       pressed&&{opacity:.9}]}>
+    {!secondary&&<LinearGradient pointerEvents="none" style={[StyleSheet.absoluteFill,{borderRadius:26}]} colors={['#FFFFFF1F','#FFFFFF00','#0000001A']} />}
     <Text style={{fontFamily:font.bodyBold,fontSize:16,color:secondary?ink:'white',textAlign:'center',flexShrink:1}}>{label}</Text>
-    <Ionicons name={icon} size={20} color={secondary?ink:'white'}/>
+    <Ionicons name={icon} size={20} color={secondary?ink:'#EDFFAC'}/>
   </Pressable></Animated.View>;
 }
 
@@ -117,7 +119,7 @@ export function Link({label,run,icon}:{label:string;run:()=>void;icon?:Icon}) {
 
 export function Meter({value}:{value:number}) {
   const {accent}=useAppearance();
-  const pct = Math.round(value*100);
+  const pct = Math.max(0, Math.min(100, Math.round(value*100)));
   const reduced=useReduced();
   const fill=useRef(new Animated.Value(pct)).current;
   useEffect(()=>{
@@ -128,19 +130,21 @@ export function Meter({value}:{value:number}) {
   },[pct,reduced,fill]);
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:pct}}
     style={{height:7,borderRadius:8,backgroundColor:'#E1E4DA',flex:1,overflow:'hidden'}}>
-    <Animated.View style={{width:fill.interpolate({inputRange:[0,100],outputRange:['0%','100%']}),height:7,borderRadius:8,backgroundColor:accent}}/>
+    <Animated.View style={{width:fill.interpolate({inputRange:[0,100],outputRange:['0%','100%']}),height:7,borderRadius:8,backgroundColor:accent}}>
+      <LinearGradient colors={['#FFFFFF00','#CBFF715E']} start={{x:0,y:0}} end={{x:1,y:0}} style={StyleSheet.absoluteFill} />
+    </Animated.View>
   </View>;
 }
 
 export const u = StyleSheet.create({
   row:{flexDirection:'row',alignItems:'center',gap:9},
   between:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},
-  button:{backgroundColor:green,borderRadius:15,
-    minHeight:56,paddingHorizontal:18,paddingVertical:13,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10},
-  secondary:{backgroundColor:'white',borderWidth:1,borderColor:'#C9CFC5'},
-  card:{padding:18,borderRadius:19,borderColor:'#DEDFD5',borderWidth:1,backgroundColor:'#FFFEFA',gap:14},
+  button:{backgroundColor:green,borderRadius:26,
+    minHeight:52,paddingHorizontal:18,paddingVertical:13,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10},
+  secondary:{backgroundColor:'#FFFFFFD9',borderWidth:1,borderColor:'#153F3226'},
+  card:{padding:18,borderRadius:22,borderColor:'#163C300F',borderWidth:1,backgroundColor:'#FFFFFF',gap:14,...Platform.select({web:{boxShadow:'0 4px 18px rgba(27,56,45,.045), 0 1px 3px rgba(27,56,45,.03)'},ios:{shadowColor:'#163D32',shadowRadius:10,shadowOpacity:.065,shadowOffset:{width:0,height:4}},android:{elevation:1}})},
   h1:{fontFamily:font.bodyBold,fontSize:36,lineHeight:41,letterSpacing:-1.35,color:ink},
-  h2:{fontFamily:font.bodyBold,fontSize:25,lineHeight:30,color:ink,letterSpacing:-0.3},
+  h2:{fontFamily:font.bodyBold,fontSize:25,lineHeight:30,color:ink,letterSpacing:-0.7},
   body:{fontFamily:font.bodyLight,color:ink,fontSize:16,lineHeight:25},
   note:{fontFamily:font.bodyLight,color:sub,fontSize:14,lineHeight:21},
   label:{fontFamily:font.bodyBold,fontSize:11,letterSpacing:1.25,color:'#A64622',textTransform:'uppercase'},
