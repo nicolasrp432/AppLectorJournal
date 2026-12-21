@@ -1,5 +1,6 @@
 import { progress, season } from '../../lib/serials';
-import { SerialLink, openSeries } from './SerialLink';
+import { RouteToolbar } from './RouteToolbar';
+import { openSeries } from './SerialLink';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -32,12 +33,12 @@ import { lessonAt } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Practice } from './Practice';
 import { HarborMap } from './HarborMap';
-import { chapters, isDetour, type Detour } from '../../lib/harbor';
+import { isDetour, type Detour } from '../../lib/harbor';
 import { worldState, worldExercise } from '../../lib/worlds';
 import { type MapWorld, worldThemes } from './worldKit';
 import { WorldStage, routes } from './WorldStage';
 import { coastSteps } from './coastSteps';
-import { Meter, Button, Link, font, ink, serif, u, useNow, useReduced, Reveal } from './ui';
+import { Button, Link, font, ink, serif, u, useNow, useReduced, Reveal } from './ui';
 import * as haptics from '../../lib/haptics';
 
 type Panel = Detour | 'detail' | 'worlds' | 'tour' | 'valley' | 'exercise' | 'reward';
@@ -459,14 +460,6 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
       run={() => set('valley')}
     />
   );
-  const stacked = !wide || (landscape && width < 880);
-  const titleSize = Math.min(
-    landscape ? 26 : wide ? 46 : compact ? 32 : 37,
-    Math.floor(
-      ((landscape ? width / 2 : wide ? width * 0.57 : width) - (stacked ? 40 : 178)) /
-        (world === 3 ? 9.5 : 8.3),
-    ),
-  );
   const finished = route.finished;
   const continueSeries = finished && !progress(season(journal, world)).sealed;
   if (panel === 'valley') return <>{valley(close)}</>;
@@ -504,76 +497,12 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                 },
               ]}
             >
-              <Wordmark />
+              <Wordmark compact />
               <AdventureBar shop={shop} />
             </View>
           )}
-          <View
-            style={{
-              paddingHorizontal: landscape ? 14 : wide ? 34 : 20,
-              paddingTop: landscape ? 3 : wide ? 20 : compact ? 5 : 10,
-              paddingBottom: 8,
-              gap: compact ? 3 : 6,
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={theme.title + '. Ver mundos y opciones'}
-              onPress={() => set('worlds')}
-              style={({ pressed }) => [u.between, { opacity: pressed ? 0.66 : 1 }]}
-            >
-              <View style={{ flex: 1, gap: stacked ? 6 : 3 }}>
-                <Text
-                  style={[
-                    u.label,
-                    {
-                      color: world === 1 ? accent : theme.color,
-                      letterSpacing: 2.4,
-                      fontSize: wide ? 14 : 12,
-                    },
-                  ]}
-                >
-                  Mundo {pad(world)}
-                  {!landscape && width >= 360
-                    ? ' · ' + chapters[world][Math.floor((active - 1) / 4)]
-                    : ''}
-                </Text>
-                <Text
-                  accessibilityRole="header"
-                  style={[
-                    u.h1,
-                    {
-                      fontSize: titleSize,
-                      lineHeight: titleSize + 6,
-                      letterSpacing: -titleSize * 0.045,
-                    },
-                  ]}
-                >
-                  {theme.title}
-                </Text>
-              </View>
-              <View
-                style={[
-                  u.row,
-                  { gap: 2, minHeight: 44 },
-                  stacked && { position: 'absolute', right: 0, top: -13 },
-                ]}
-              >
-                <Ionicons name="map-outline" size={16} color={accent} />
-                <Text style={[u.note, { color: accent, fontFamily: font.bodyBold, fontSize: 13 }]}>
-                  Mundos
-                </Text>
-                <Ionicons name="chevron-forward" size={18} color={accent} />
-              </View>
-            </Pressable>
-            <View style={[u.row, { gap: width < 400 || landscape ? 5 : 12 }]}>
-              <Text style={[u.body, { fontFamily: font.body, fontSize: wide && !landscape ? 18 : 15, flexShrink:0 }]}>
-                {route.completed}{width < 400 || landscape ? '/12' : ' de 12'}
-              </Text>
-              <Meter value={route.completed / 12} />
-              <Link label="Hoy" icon="timer-outline" run={()=>router.push('/entrenamiento')} />
-              <SerialLink world={world} />
-            </View>
+          <View style={{paddingHorizontal:landscape||width<360?10:wide?30:17, paddingTop:wide&&!landscape?12:0,paddingBottom:compact?4:9}}>
+            <RouteToolbar world={world} title={theme.title} completed={route.completed} total={12} open={()=>set('worlds')}/>
             {(failed || error) && (
               <Text style={u.note} accessibilityRole="alert">
                 {failed

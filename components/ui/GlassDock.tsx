@@ -90,7 +90,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
             accessibilityLabel="Inicio"
             onPress={() => navigation.navigate('ruta')}
           >
-            <Wordmark />
+            <Wordmark compact />
           </Pressable>
         )}
         <View

@@ -42,14 +42,27 @@ if (fs.existsSync(src)) {
   fs.writeFileSync(path.join(dist, hashed), bundle);
   if (entry !== hashed) fs.unlinkSync(script);
   fs.copyFileSync(path.join(__dirname, 'assets/favicon.png'), path.join(dist, 'lector.png'));
+  // A new icon URL lets installed apps pick up artwork changes. Keep legacy
+  // URLs available to the previous shell until its offline cache is replaced.
+  function versionedIcon(src) {
+    const bytes = fs.readFileSync(path.join(dist, src));
+    const key = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+    const url = '/install/' + path.basename(src, '.png') + '-' + key + '.png';
+    fs.writeFileSync(path.join(dist, url), bytes);
+    return url;
+  }
+  const manifestPath = path.join(dist, 'manifest.webmanifest');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'public/manifest.webmanifest'), 'utf8'));
+  for (const icon of manifest.icons) icon.src = versionedIcon(icon.src);
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   html = html
     .replace(entry, hashed)
     .replace(
       '<link rel="icon" href="/favicon.ico" />',
       [
-        '<link rel="icon" type="image/png" href="/lector.png" />',
+        '<link rel="icon" type="image/png" href="' + versionedIcon('/lector.png') + '" />',
         '<link rel="manifest" href="/manifest.webmanifest" />',
-        '<link rel="apple-touch-icon" sizes="180x180" href="/install/apple-180.png" />',
+        '<link rel="apple-touch-icon" sizes="180x180" href="' + versionedIcon('/install/apple-180.png') + '" />',
         '<meta name="apple-mobile-web-app-title" content="LectorApp" />',
         '<meta name="apple-mobile-web-app-capable" content="yes" />',
         '<meta name="mobile-web-app-capable" content="yes" />',

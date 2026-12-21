@@ -1,4 +1,5 @@
-import { SerialLink } from './SerialLink';
+import { Wordmark } from './Brand';
+import { RouteToolbar } from './RouteToolbar';
 import React, { useRef, useState } from 'react';
 import {
   View,
@@ -20,7 +21,7 @@ import { optionOrder, summary } from '../../lib/trail';
 import { activityReport } from '../../lib/activity';
 import { useTrail } from '../../store/useTrail';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Button, Link, Meter, Reveal, font, ink, sub, teal, u, useNow, useReduced } from './ui';
+import { Button, Link, Reveal, font, ink, sub, teal, u, useNow, useReduced } from './ui';
 import { useReader } from '../../store/useReaderSettings';
 import { Week } from './Week';
 import { Valley } from './Valley';
@@ -221,7 +222,11 @@ function ValleyHome({ onBack }: { onBack: () => void }) {
         <View style={{ flex: desktop ? 1.35 : 1 }}>
           <View style={{ paddingHorizontal: width < 360 ? 10 : 17, paddingBottom: 8, gap: 3 }}>
             <View style={u.between}>
-              <Link icon="arrow-back" label="Mi ruta" run={onBack} />
+              <View style={u.row}>
+                {!desktop && <Wordmark compact />}
+                <Ionicons name="star" color="#AB610C" size={16} />
+                <Text style={u.note}>{stats.stars}</Text>
+              </View>
               <View style={[u.row, { gap: 3 }]}>
                 <Pressable
                   accessibilityRole="button"
@@ -244,38 +249,7 @@ function ValleyHome({ onBack }: { onBack: () => void }) {
                 />
               </View>
             </View>
-            <View style={u.between}>
-              <Text style={u.label}>
-                Mundo 05 · {stats.completed === QUESTS.length ? 'Valle explorado' : 'El valle'}
-              </Text>
-              <View style={u.row}>
-                <Ionicons name="star" color="#AB610C" size={16} />
-                <Text style={u.note}>{stats.stars}</Text>
-              </View>
-            </View>
-            <Text
-              accessibilityRole="header"
-              style={[
-                u.h1,
-                {
-                  fontSize: width < 360 || compact ? 23 : desktop ? 39 : 30,
-                  lineHeight: width < 360 || compact ? 28 : desktop ? 45 : 36,
-                },
-              ]}
-            >
-              El valle de las pistas
-            </Text>
-            <View style={[u.row, {gap: width < 400 ? 5 : 9}]}>
-              <Text style={[u.note,{flexShrink:0}]}>
-                {stats.completed}{width < 400 ? '/' : ' de '}{QUESTS.length}
-              </Text>
-              <Meter value={stats.completed / QUESTS.length} />
-              <Link label="Hoy" icon="timer-outline" run={()=>router.push('/entrenamiento')} />
-              <SerialLink world={5} />
-            </View>
-            {!compact && !resume && !pendingCount && (
-              <Text style={u.note}>Elige una historia en cualquiera de las dos orillas.</Text>
-            )}
+            <RouteToolbar world={5} title="El valle de las pistas" completed={stats.completed} total={QUESTS.length} open={onBack} />
             {!!pendingCount && !resume && suggested && (
               <Pressable
                 accessibilityRole="button"

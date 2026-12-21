@@ -1,3 +1,4 @@
+import { ProfileIcon, type ProfileSymbol } from './ProfileIcon';
 import React, { useState } from 'react';
 import {
   Image,
@@ -40,7 +41,6 @@ import {
   u,
   useNow,
   useReduced,
-  type Icon,
 } from './ui';
 import { Daylight } from './Daylight';
 import { Guide } from './Guide';
@@ -87,13 +87,11 @@ function Row({
   title,
   sub,
   run,
-  color = '#E6EDDF',
 }: {
-  icon: Icon;
+  icon: ProfileSymbol;
   title: string;
   sub?: string;
   run: () => void;
-  color?: string;
 }) {
   return (
     <Pressable
@@ -111,18 +109,7 @@ function Row({
         },
       ]}
     >
-      <View
-        style={{
-          height: 41,
-          width: 41,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 15,
-          backgroundColor: color,
-        }}
-      >
-        <Ionicons name={icon} color={ink} size={21} />
-      </View>
+      <ProfileIcon name={icon} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[u.body, { fontFamily: font.bodyBold }]}>{title}</Text>
         {!!sub && <Text style={u.note}>{sub}</Text>}
@@ -368,47 +355,42 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
           </View>
           <View style={wide ? { flex: 1.16 } : undefined}>
             <Text style={u.label}>Tu espacio de lectura</Text>
-            {account&&<Row icon="camera-outline" title={profile?.avatar_url?'Cambiar foto':'Añadir foto de perfil'} run={account.avatar}/>}
-            <Row icon="person-outline" title="Editar perfil" run={() => show('edit')} />
-            <Row icon="chatbubbles-outline" title="Mis guías" sub={local.coachHints===false?'Consejos personalizados desactivados':'Atención, lectura y memoria'} run={()=>router.push('/guias')} />
+            {account&&<Row icon="photo" title={profile?.avatar_url?'Cambiar foto':'Añadir foto de perfil'} run={account.avatar}/>}
+            <Row icon="reader" title="Editar perfil" run={() => show('edit')} />
+            <Row icon="guides" title="Mis guías" sub={local.coachHints===false?'Consejos personalizados desactivados':'Atención, lectura y memoria'} run={()=>router.push('/guias')} />
             <Row
-              icon="calendar-outline"
+              icon="week"
               title="Mi ritmo semanal"
               sub={local.goal + (local.goal === 1 ? ' día' : ' días') + ' a la semana'}
               run={() => show('rhythm')}
-              color="#F6E7CD"
             />
             <Row
-              icon="color-palette-outline"
+              icon="shop"
               title="Tienda y personajes"
               sub={theme?.title}
               run={() => router.navigate('/(tabs)/tienda')}
-              color="#EEE5F6"
             />
             {!installed && (
               <Row
-                icon="download-outline"
+                icon="install"
                 title="Instalar LectorApp"
                 sub="Añadir a la pantalla de inicio"
-                color="#E4EED6"
                 run={() => router.push('/instalar')}
               />
             )}
             <Row
-              icon="card-outline"
+              icon="subscription"
               title="Mi suscripción"
               sub="Plan, facturas y renovación"
-              color="#F6E8CA"
               run={() => router.push('/suscripcion')}
             />
             <Row
-              icon="albums-outline"
+              icon="cards"
               title="Mis tarjetas"
-              color="#F8DFD9"
               run={() => router.push('/flashcards')}
             />
             <Row
-              icon="options-outline"
+              icon="preferences"
               title="Lectura y movimiento"
               sub={reduced ? 'Movimiento reducido' : undefined}
               run={account?.access ?? (() => show('access'))}
@@ -416,31 +398,30 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
             {account && (
               <>
                 <Row
-                  icon="notifications-outline"
+                  icon="reminders"
                   title="Lectura y recordatorios"
                   sub={prefs.notifications_enabled ? prefs.notifications_time : 'Desactivados'}
                   run={account.reminders}
                 />
-                <Row icon="flag-outline" title="Metas diarias clásicas" run={account.goals} />
+                <Row icon="goals" title="Metas diarias clásicas" run={account.goals} />
                 <Row
-                  icon="medal-outline"
+                  icon="medals"
                   title="Liga, logros y perfil clásico"
                   run={account.classic}
                 />
                 <Row
-                  icon="ribbon-outline"
+                  icon="account"
                   title="Cuenta LectorLab"
                   sub={account.premium ? 'Premium' : 'Gratuito'}
                   run={account.plan}
                 />
               </>
             )}
-            {!account && <Row icon="ribbon-outline" title="Cuenta LectorLab" sub="Acceso y beneficios de tu libro" run={() => router.push('/cuenta')} />}
+            {!account && <Row icon="account" title="Cuenta LectorLab" sub="Acceso y beneficios de tu libro" run={() => router.push('/cuenta')} />}
             <Row
-              icon="shield-checkmark-outline"
+              icon="privacy"
               title="Cuenta y privacidad"
               sub={account ? 'Sincronización y datos' : 'Solo en este dispositivo'}
-              color="#E0EBF5"
               run={() => show('account')}
             />
             <View style={{ marginTop: 18 }}>

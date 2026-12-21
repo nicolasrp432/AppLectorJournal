@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { BrandMark, BrandName } from './Brand';
 import { useTrail } from '../../store/useTrail';
-import { ink, paper, useReduced } from './ui';
+import { paper, useReduced } from './ui';
 
 // Overlay while session and fonts hydrate. The navigator stays mounted for deep links.
 export function Opening() {
@@ -62,20 +62,15 @@ export function Opening() {
       <Animated.View
         style={{
           transform: [
-            { scaleX: open.interpolate({ inputRange: [0, 1], outputRange: [0.34, 1] }) },
+            { scale: open.interpolate({ inputRange: [0, 1], outputRange: [0.87, 1] }) },
             { translateY: open.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
           ],
         }}
       >
-        <Svg width={82} height={78} viewBox="0 0 34 32">
-          <Path fill={ink} d="M1 5Q10 5 15 11V30Q9 25 1 25ZM18 11Q23 5 33 5V25Q24 25 18 30Z" />
-          <Path fill="#BE542C" d="M15 8Q11 3 6 2Q14 -1 18 3L22 1Q21 5 15 8" />
-        </Svg>
+        <BrandMark size={76} />
       </Animated.View>
       <View accessible accessibilityLabel="Abriendo LectorApp">
-        <Text style={{ fontWeight: '700', fontSize: 35, letterSpacing: -1.6, color: ink }}>
-          Lector<Text style={{ fontWeight: '400' }}>App</Text>
-        </Text>
+        <BrandName size={30} />
       </View>
     </Animated.View>
   );

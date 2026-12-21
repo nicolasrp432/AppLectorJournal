@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#22C55E"
+      "backgroundColor": "#F9F8F2"
     },
     "ios": {
       "supportsTablet": false,
@@ -23,7 +23,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#22C55E"
+        "backgroundColor": "#103C31"
       },
       "package": "com.lectorapp.neurojourney",
       "edgeToEdgeEnabled": true,
@@ -41,16 +41,16 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#22C55E",
+          "backgroundColor": "#F9F8F2",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 200
+          "imageWidth": 92
         }
       ],
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
-          "color": "#22C55E",
+          "icon": "./assets/notification.png",
+          "color": "#103C31",
           "defaultChannel": "default"
         }
       ],

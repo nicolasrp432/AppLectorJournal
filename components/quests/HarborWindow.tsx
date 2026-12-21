@@ -13,17 +13,17 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { ReadingGuide } from './Daylight';
-import { Guide, type GuideMood } from './Guide';
+import { type GuideMood } from './Guide';
 import { useReduced } from './ui';
 
 // Keep the landscape still. The little launch and each guide move independently.
 export function HarborWindow({
   wide,
-  step = -1,
+  step,
   mood,
 }: {
   wide: boolean;
-  step?: number;
+  step: number;
   mood?: GuideMood;
 }) {
   const { width, height } = useWindowDimensions();
@@ -46,8 +46,8 @@ export function HarborWindow({
   }, [reduced, focused, tide]);
   const h = wide
     ? Math.min(626, Math.max(406, height - 176))
-    : Math.min(322, Math.max(156, height * (step < 0 ? 0.33 : 0.26)), width * 0.79);
-  const size = Math.round(Math.min(wide ? 204 : 138, h * 0.45));
+    : Math.min(322, Math.max(156, height * 0.24), width * 0.79);
+  const size = Math.round(Math.min(wide ? 166 : 103, h * 0.41));
   const paint = (key: string) => 'url(#' + id + key + ')';
   const lead = step === 1 ? 'swift' : step === 2 ? 'memo' : 'focus';
   return (
@@ -236,19 +236,9 @@ export function HarborWindow({
           alignItems: 'flex-end',
         }}
       >
-        {step < 0 && (
-          <View style={{ marginRight: -size * 0.11 }}>
-            <Guide name="memo" size={size * 0.59} interactive mood="think" />
-          </View>
-        )}
         <View style={{ zIndex: 1 }} key={lead}>
           <ReadingGuide name={lead} size={size} mood={mood} interactive />
         </View>
-        {step < 0 && (
-          <View style={{ marginLeft: -size * 0.11 }}>
-            <Guide name="swift" size={size * 0.57} interactive />
-          </View>
-        )}
       </View>
     </View>
   );

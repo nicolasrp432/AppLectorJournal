@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
@@ -78,28 +78,50 @@ export function Intro({ welcome, done }: { welcome: boolean; done: () => void })
             flexGrow: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            gap: wide ? 54 : small ? 14 : 23,
+            gap: wide ? 54 : small ? 14 : 22,
           }}
         >
-          <HarborWindow
-            wide={wide}
-            step={step}
-            mood={
-              step === 0
-                ? reached
-                  ? 'success'
-                  : 'think'
-                : step === 2
-                  ? answer === undefined
-                    ? 'think'
-                    : answer === 1
-                      ? 'success'
-                      : 'retry'
-                  : step === 1 && !block
-                    ? 'idle'
-                    : 'read'
-            }
-          />
+          {!page ? (
+            <View
+              style={{
+                width: wide ? '48%' : '100%',
+                maxWidth: wide
+                  ? Math.min(548, Math.max(346, height - 144))
+                  : Math.min(460, height * 0.48),
+                aspectRatio: wide ? 1 : small ? 1.14 : 1,
+                borderRadius: wide ? 34 : 24,
+                overflow: 'hidden',
+                backgroundColor: '#001F0E',
+              }}
+            >
+              <Image
+                source={require('../../assets/quests/folio.jpg')}
+                resizeMode="cover"
+                style={{ width: '100%', height: '100%' }}
+                accessible={false}
+              />
+            </View>
+          ) : (
+            <HarborWindow
+              wide={wide}
+              step={step}
+              mood={
+                step === 0
+                  ? reached
+                    ? 'success'
+                    : 'think'
+                  : step === 2
+                    ? answer === undefined
+                      ? 'think'
+                      : answer === 1
+                        ? 'success'
+                        : 'retry'
+                    : step === 1 && !block
+                      ? 'idle'
+                      : 'read'
+              }
+            />
+          )}
           <View
             style={{
               width: '100%',
@@ -110,13 +132,13 @@ export function Intro({ welcome, done }: { welcome: boolean; done: () => void })
           >
             {!page ? (
               <Reveal reduced={reduced} style={{ gap: small ? 10 : 17 }}>
-                <Text style={u.label}>LectorApp · por LectorLab</Text>
                 <Text
                   accessibilityRole="header"
                   style={[
                     u.h1,
                     {
-                      fontSize: wide ? 55 : width < 360 ? 33 : 41,
+                      fontFamily: font.bodyBold,
+                      fontSize: wide ? 53 : width < 360 ? 33 : 40,
                       lineHeight: wide ? 61 : width < 360 ? 38 : 46,
                       letterSpacing: -1.9,
                     },
@@ -135,8 +157,7 @@ export function Intro({ welcome, done }: { welcome: boolean; done: () => void })
                   </Text>
                 </Text>
                 <Text style={[u.body, { fontSize: wide ? 19 : 16, lineHeight: wide ? 29 : 24 }]}>
-                  Recorre la costa con retos de lectura, atención y memoria. Tu primera misión dura
-                  unos 3 minutos.
+                  Entrena tu atención y comprensión con lecturas breves. Empieza con tres minutos.
                 </Text>
                 <Button label="Probar sin cuenta" run={() => move(0)} />
                 <View style={[u.between, { flexWrap: 'wrap', gap: 0 }]}>

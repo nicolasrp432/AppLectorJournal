@@ -18,7 +18,7 @@ import { useAppearance } from './useAppearance';
 export function openSeries(world: SerialWorld) {
   router.push({ pathname: '/historias', params: { mundo: String(world) } });
 }
-export function SerialLink({ world }: { world: SerialWorld }) {
+export function SerialLink({ world, compact = false }: { world: SerialWorld; compact?: boolean }) {
   const { journal } = useReader();
   const { accent, tint } = useAppearance();
   const day = calendarDay(useNow());
@@ -51,7 +51,7 @@ export function SerialLink({ world }: { world: SerialWorld }) {
             backgroundColor: tint,
             borderRadius: 18,
             paddingVertical: 7,
-            paddingHorizontal: 10,
+            paddingHorizontal: compact ? 7 : 10,
           },
         ]}
       >
@@ -62,9 +62,9 @@ export function SerialLink({ world }: { world: SerialWorld }) {
         />
         <Text style={{ fontFamily: font.bodyBold, color: accent, fontSize: 13 }}>
           {title}
-          {completed && !due && !nextLab ? ' · ' + completed + '/8' : ''}
+          {!compact && completed && !due && !nextLab ? ' · ' + completed + '/8' : ''}
         </Text>
-        <Ionicons name="chevron-forward" size={14} color={accent} />
+        {!compact && <Ionicons name="chevron-forward" size={14} color={accent} />}
       </View>
     </Pressable>
   );

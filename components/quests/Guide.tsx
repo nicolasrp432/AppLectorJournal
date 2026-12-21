@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { MascotKey } from '../ui/MascotChar';
-import { ink, u, useReduced } from './ui';
+import { useReduced } from './ui';
 
 type Shape = { color:string; y:number; path:string };
 const cast: Record<MascotKey,Shape> = {
@@ -245,12 +245,4 @@ export function Guide({name='focus',size=56,still=false,mood='idle',interactive=
   </Pressable>;
 }
 
-export function Wordmark(){
-  return <View style={[u.row,{gap:7}]} accessibilityLabel="LectorApp">
-    <Svg width={31} height={30} viewBox="0 0 34 32">
-      <Path fill={ink} d="M1 5Q10 5 15 11V30Q9 25 1 25ZM18 11Q23 5 33 5V25Q24 25 18 30Z"/>
-      <Path fill="#BE542C" d="M15 8Q11 3 6 2Q14 -1 18 3L22 1Q21 5 15 8"/>
-    </Svg>
-    <Text style={{fontFamily:u.h1.fontFamily,fontSize:21,color:ink,letterSpacing:-1}}>Lector<Text style={{fontFamily:u.body.fontFamily}}>App</Text></Text>
-  </View>;
-}
+export { Wordmark } from './Brand';
