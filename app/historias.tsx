@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../components/ui/Icon';
 import { extended, included } from '../lib/learningPlan';
 import { usePlan, PlanLink } from '../components/quests/LearningPlan';
 import { serials } from '../constants/serials';

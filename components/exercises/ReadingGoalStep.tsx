@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle, withSpring, withTiming, withDelay,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 
 import { READING_GOALS, ReadingGoalId, wpmForGoal } from '../../lib/readingGoals';
 import { useReducedMotion } from '../../hooks/useReducedMotion';

@@ -2,7 +2,7 @@ import { LibraryCover } from '../../components/quests/LibraryCover';
 import { OfflineStatus } from '../../components/quests/OfflineStatus';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, ActivityIndicator, Image, Modal, KeyboardAvoidingView, Platform, Dimensions, Animated, PanResponder, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../../components/ui/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { router } from 'expo-router';

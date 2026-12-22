@@ -36,6 +36,7 @@ export default function TabLayout() {
       {TABS.map((name) => (
         <Tabs.Screen key={name} name={name} options={{ title: TAB_LABELS[name] }} />
       ))}
+      <Tabs.Screen name="progreso" options={{ href: null, title: 'Progreso' }} />
       <Tabs.Screen name="tienda" options={{ href: null }} />
       <Tabs.Screen name="clasica" options={{ href: null }} />
       <Tabs.Screen name="historial" options={{ href: null }} />

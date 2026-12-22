@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../../../components/ui/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import {useTrail} from '../../../store/useTrail';
 import {useProfileStore} from '../../../store/useProfileStore';

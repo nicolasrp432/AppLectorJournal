@@ -1,4 +1,4 @@
--- Ejecutar solo en una base desechable con la migración detour_levels.
+-- Ejecutar solo en una base desechable con las migraciones detour_levels y six_detour_levels.
 begin;
 insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),
                                   ('00000000-0000-4000-8000-000000000002');
@@ -9,10 +9,10 @@ declare n integer;
 begin
   insert into public.detour_levels
     select auth.uid(), game, level from unnest(array['tray','radar','intruder','switch']) game
-    cross join generate_series(1,3) level;
+    cross join generate_series(1,6) level;
   insert into public.detour_levels values (auth.uid(),'tray',1)
     on conflict (user_id, game, level) do nothing;
-  if (select count(*) from public.detour_levels) <> 12 then
+  if (select count(*) from public.detour_levels) <> 24 then
     raise exception 'Se perdieron o duplicaron marcas';
   end if;
   begin
@@ -25,7 +25,7 @@ begin
     raise exception 'Se admitió texto libre';
   exception when check_violation then null;
   end;
-  foreach n in array array[0,4] loop
+  foreach n in array array[0,7] loop
     begin
       insert into public.detour_levels values (auth.uid(),'tray',n);
       raise exception 'Se admitió un nivel inválido';

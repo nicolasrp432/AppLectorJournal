@@ -3,18 +3,10 @@ import { landscape, landmarkY } from '../../lib/landscape';
 import { Fieldbook, TrailGuide } from './Fieldbook';
 import { Scenery } from './Landmark';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SceneEdges, WorldScene } from './WorldScene';
 import { MapPreview } from './MapPreview';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { useIsFocused } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { cameraY, harborLayout, trace } from '../../lib/harbor';
@@ -22,7 +14,8 @@ import type { Detour } from '../../lib/harbor';
 import { useReader } from '../../store/useReaderSettings';
 import { Guide } from './Guide';
 import { worldThemes, type WorldStep, type MapWorld } from './worldKit';
-import { Weather, RouteStroke, plates } from './CoastMap';
+import { Weather, RouteStroke } from './CoastMap';
+import { useAppearance } from './useAppearance';
 import { font, useReduced } from './ui';
 import * as haptics from '../../lib/haptics';
 
@@ -272,6 +265,7 @@ export function HarborMap({
   const [away, setAway] = useState(false);
   const index = stepOf(completed);
   const previous = useRef(index);
+  const { paper } = useAppearance();
   const motion = focused && !paused && !reduced;
   const target = cameraY(points[index].y, height, total);
   const home = (animated: boolean) => scroll.current?.scrollTo({ y: target, animated });
@@ -303,7 +297,14 @@ export function HarborMap({
   const solid = trip && !preview ? trip.start : index;
   return (
     <View
-      style={{ flex: 1, marginHorizontal:10, borderRadius:26, overflow: 'hidden', backgroundColor: world === 6 ? '#0E1E3C' : '#FBECC6' }}
+      style={{
+        flex: 1,
+        overflow: 'hidden',
+        // Daylight worlds melt into the page. The night sky is the only one with an edge.
+        ...(world === 6
+          ? { marginHorizontal: 10, borderRadius: 26, backgroundColor: '#0E1E3C' }
+          : { backgroundColor: paper, borderRadius: width >= 560 ? 28 : 0 }),
+      }}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         measure({ width: w, height: h });
@@ -323,12 +324,7 @@ export function HarborMap({
             }}
             contentContainerStyle={{ height: total }}
           >
-            <Image
-              accessible={false}
-              source={plates[world]}
-              resizeMode="stretch"
-              style={{ width, height: total, position: 'absolute' }}
-            />
+            <WorldScene world={world} width={width} height={total} />
             <Scenery
               atlas={atlas}
               width={width}
@@ -464,11 +460,19 @@ export function HarborMap({
                         { backgroundColor: done || active ? sea : world === 6 ? '#162648' : cream },
                       ]}
                     >
-                      <LinearGradient pointerEvents="none" colors={active?['#FFFFFF35','#FFFFFF00','#00000018']:['#FFFFFF12','#0000000A']} style={[StyleSheet.absoluteFill,shape,{borderRadius:48}]}/>
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={
+                          active
+                            ? ['#FFFFFF35', '#FFFFFF00', '#00000018']
+                            : ['#FFFFFF12', '#0000000A']
+                        }
+                        style={[StyleSheet.absoluteFill, shape, { borderRadius: 48 }]}
+                      />
                       <Ionicons
                         name={done ? 'checkmark' : active && waiting ? 'time-outline' : item.icon}
                         size={Math.round(size * 0.46)}
-                        color={active&&world===1?'#DAFF6B':active || done ? cream : color}
+                        color={active && world === 1 ? '#DAFF6B' : active || done ? cream : color}
                       />
                     </View>
                     {!active && !done && (
@@ -506,6 +510,7 @@ export function HarborMap({
               );
             })}
           </ScrollView>
+          {world !== 6 && width < 560 && <SceneEdges paper={paper} />}
           {!trip && (
             <Fieldbook
               atlas={atlas}

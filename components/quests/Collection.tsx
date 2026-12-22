@@ -3,18 +3,16 @@ import { useIsFocused } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AppState,
-  Image,
   View,
   Text,
   ScrollView,
   Pressable,
   StyleSheet,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useReaderSettings } from '../../store/useReaderSettings';
+import { Icon as Ionicons } from '../ui/Icon';
+import { useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { useAdventureWeek } from './AdventureBar';
 import { useTrail } from '../../store/useTrail';
 import { milestones } from '../../lib/expedition';
@@ -25,14 +23,13 @@ import { useProfileStore } from '../../store/useProfileStore';
 import { useRewardsStore } from '../../store/useRewardsStore';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import { FONTS } from '../../constants/typography';
-import type { RewardItem, RewardCategory, RewardType } from '../../types/rewards';
+import type { RewardItem, RewardCategory } from '../../types/rewards';
 import { Reveal, useReduced, choiceProps } from './ui';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Guide } from './Guide';
+import { LookStage, RewardArt } from './RewardArt';
 import { extraWorlds } from '../../lib/worlds';
 import { worldThemes, type MapWorld } from './worldKit';
 import { WorldMedal } from './CoastReward';
-import { useAdventure, useAppearance, useGuestLook, palette, papers } from './useAppearance';
+import { useAdventure, useAppearance, useGuestLook } from './useAppearance';
 
 const names: Record<RewardCategory, string> = {
   themes: 'Colores',
@@ -42,15 +39,6 @@ const names: Record<RewardCategory, string> = {
   reading: 'Lectura',
   powerups: 'Extras clásicos',
 };
-const icons: Record<RewardType, React.ComponentProps<typeof Ionicons>['name']> = {
-  theme: 'color-palette',
-  avatar: 'person-circle',
-  background: 'image',
-  badge: 'ribbon',
-  pack: 'book',
-  powerup: 'flash',
-};
-const serif = Platform.OS === 'android' ? 'serif' : 'Georgia';
 const rewardName = (item: RewardItem) =>
   item.id === 'pkg-dyslexia' ? 'Lectura espaciada' : item.title;
 function description(item: RewardItem) {
@@ -78,16 +66,7 @@ export function AdventureBadge({ world, earned }: { world: MapWorld; earned: boo
       ]}
     >
       <View style={{ opacity: earned ? 1 : 0.6 }}>
-        {world === 1 ? (
-          <Image
-            source={require('../../assets/quests/chest.jpg')}
-            accessible={false}
-            style={{ width: 70, height: 60, borderRadius: 12 }}
-            resizeMode="cover"
-          />
-        ) : (
-          <WorldMedal world={world} diameter={58} />
-        )}
+        <WorldMedal world={world} diameter={58} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={s.name}>{badge}</Text>
@@ -109,6 +88,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
   const { accent, tint, paper, theme, guest, avatar, badge, background } = useAppearance();
   const setLook = useGuestLook((s) => s.setLook);
   const { width } = useWindowDimensions();
+  const world = useReader().mapWorld ?? 1;
   const [intense, setIntense] = useState(true);
   const [filter, setFilter] = useState<RewardCategory>('themes');
   const [confirm, setConfirm] = useState<RewardItem>();
@@ -246,6 +226,32 @@ export function Collection({ onBack }: { onBack: () => void }) {
       setBusy(false);
     }
   };
+  const notes = (
+    <>
+      <Text style={s.muted}>
+        Los premios por progreso se desbloquean gratis. Solo gastas XP al confirmar una compra.
+      </Text>
+      {guest ? (
+        <Text style={s.muted}>
+          Prueba los estilos aquí. Entra en tu cuenta para guardar tus compras.
+        </Text>
+      ) : pending > 0 ? (
+        <Text style={s.muted}>{pending} XP pendientes de sincronizar antes de usarlos.</Text>
+      ) : null}
+      {guest && (
+        <Pressable
+          accessibilityRole="button"
+          style={s.reset}
+          onPress={() => {
+            setLook();
+            setMessage('Aspecto original restaurado.');
+          }}
+        >
+          <Text style={[s.action, { color: accent }]}>Restaurar aspecto original</Text>
+        </Pressable>
+      )}
+    </>
+  );
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: paper }}
@@ -257,52 +263,36 @@ export function Collection({ onBack }: { onBack: () => void }) {
             <Ionicons name="arrow-back" size={20} color={accent} />
             <Text style={[s.action, { color: accent }]}>Volver</Text>
           </Pressable>
-          <Text style={s.label}>{points} XP disponibles</Text>
+          <View
+            accessible
+            accessibilityLabel={points + ' XP disponibles'}
+            style={[s.balance, { backgroundColor: tint }]}
+          >
+            <Ionicons name="star" size={18} color="#C47F08" />
+            <Text style={s.name}>{points} XP</Text>
+          </View>
         </View>
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 44 : 18 }}>
           <View style={{ width: wide ? '32%' : '100%', gap: 14 }}>
-            <Text style={s.title}>{guest ? 'A tu manera' : 'Tu colección'}</Text>
-            <Text style={s.muted}>
-              Los premios por progreso se desbloquean gratis. Solo gastas XP al confirmar una
-              compra.
+            <Text accessibilityRole="header" style={s.title}>
+              {guest ? 'A tu manera' : 'Tu colección'}
             </Text>
-            {guest ? (
-              <Text style={s.muted}>
-                Prueba los estilos aquí. Entra en tu cuenta para guardar tus compras.
-              </Text>
-            ) : pending > 0 ? (
-              <Text style={s.muted}>{pending} XP pendientes de sincronizar antes de usarlos.</Text>
-            ) : null}
-            <LinearGradient
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              colors={['#FFFFFF', tint]}
-              style={[s.preview, { borderColor: tint, borderWidth: 1, borderRadius: 24 }]}
-            >
-              <Guide name={avatar} key={avatar} size={78} interactive />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={[s.name, { color: accent }]}>
-                  {theme?.title} · {background?.title ?? 'Papel'}
-                </Text>
-                <Text style={s.muted}>{badge?.title ?? 'Así se verá tu selección'}</Text>
-              </View>
-              <Ionicons name="checkmark-circle" size={23} color={accent} />
-            </LinearGradient>
-            {guest && (
-              <Pressable
-                accessibilityRole="button"
-                style={s.reset}
-                onPress={() => {
-                  setLook();
-                  setMessage('Aspecto original restaurado.');
-                }}
-              >
-                <Text style={[s.action, { color: accent }]}>Restaurar aspecto original</Text>
-              </Pressable>
-            )}
+            <LookStage
+              avatar={avatar}
+              world={world}
+              height={wide ? 340 : 232}
+              title={(theme?.title ?? 'Esmeralda') + ' · ' + (background?.title ?? 'Papel')}
+              detail={badge?.title ?? 'Tu aspecto ahora'}
+            />
+            {wide && notes}
           </View>
           <View style={{ flex: 1, gap: 16 }}>
-            <View style={s.filters}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0, marginHorizontal: wide ? 0 : -18 }}
+              contentContainerStyle={{ gap: 7, paddingHorizontal: wide ? 0 : 18 }}
+            >
               {categories.map((key) => (
                 <Pressable
                   key={key}
@@ -313,14 +303,16 @@ export function Collection({ onBack }: { onBack: () => void }) {
                     setConfirm(undefined);
                     setMessage('');
                   }}
-                  style={[s.filter, filter === key && { backgroundColor: accent }]}
+                  style={[s.filter, { backgroundColor: filter === key ? accent : tint }]}
                 >
-                  <Text style={[s.action, { color: filter === key ? '#fff' : accent }]}>
+                  <Text
+                    style={[s.action, { fontSize: 15, color: filter === key ? '#fff' : '#122F29' }]}
+                  >
                     {names[key]}
                   </Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
             {filter === 'themes' && (
               <View style={{ gap: 10 }}>
                 <View
@@ -406,7 +398,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                   (applied && r.id !== 'pkg-dyslexia');
                 const label =
                   threshold && !have
-                    ? threshold - lifetime + ' XP más'
+                    ? 'Faltan ' + (threshold - lifetime) + ' XP'
                     : unavailable
                       ? ((r.id === 'avatar-boss' ? 'Completa un mundo' : r.requires) ??
                         (have ? 'En colección' : 'No disponible'))
@@ -417,82 +409,57 @@ export function Collection({ onBack }: { onBack: () => void }) {
                         : have
                           ? r.consumable
                             ? 'En inventario'
-                            : 'Aplicar'
+                            : 'Usar'
                           : r.cost + ' XP';
                 const shade = r.type === 'theme' && intense ? vividThemes[r.id] : undefined;
+                // One place for the price and one look per state, on every kind of reward.
+                const short = !have && !unavailable && points < r.cost;
+                const symbol =
+                  unavailable || short
+                    ? 'lock-closed-outline'
+                    : applied
+                      ? 'checkmark'
+                      : have
+                        ? undefined
+                        : 'star';
                 const selected = !have && confirm?.id === r.id && confirm.value === r.value;
                 return (
                   <View
                     key={r.id}
                     style={[
                       s.card,
-                      { width: wide ? '31%' : width >= 560 ? '31%' : '48%' },
-                      applied && { borderColor: accent, backgroundColor: tint },
+                      { width: width >= 560 ? '31.8%' : '48.2%' },
+                      applied && { borderColor: accent },
                     ]}
                   >
-                    <View style={{ height: 62, justifyContent: 'center', alignItems: 'center' }}>
-                      {r.mascot ? (
-                        <Guide name={r.mascot} size={56} />
-                      ) : r.type === 'theme' ? (
+                    <RewardArt item={r} intense={intense} height={width < 400 ? 96 : 112} />
+                    <View style={{ paddingHorizontal: 4, gap: 3, flexGrow: 1 }}>
+                      <Text style={s.name}>{rewardName(r)}</Text>
+                      <Text style={[s.muted, { flexGrow: 1, fontSize: 13, lineHeight: 18 }]}>
+                        {r.type === 'theme' && !intense && vividThemes[r.id]
+                          ? 'Incluye ' + vividThemes[r.id].title
+                          : description(r)}
+                      </Text>
+                      {!!threshold && !have && (
                         <View
                           style={{
-                            width: '100%',
-                            height: 60,
-                            overflow: 'hidden',
-                            borderRadius: 13,
-                            backgroundColor: shade?.value ?? palette[r.id],
-                            justifyContent: 'center',
-                            paddingHorizontal: 12,
+                            height: 5,
+                            borderRadius: 5,
+                            marginTop: 4,
+                            backgroundColor: '#122F291C',
                           }}
                         >
                           <View
                             style={{
-                              position: 'absolute',
-                              height: 126,
-                              width: 104,
-                              right: -42,
-                              top: -22,
-                              borderRadius: 52,
-                              backgroundColor: shade?.accent ?? vividThemes[r.id]?.value,
-                              transform: [{ rotate: '32deg' }],
+                              height: 5,
+                              borderRadius: 5,
+                              backgroundColor: accent,
+                              width: `${Math.round((lifetime / threshold) * 100)}%`,
                             }}
                           />
-                          <View
-                            style={{
-                              position: 'absolute',
-                              height: 110,
-                              width: 104,
-                              right: -57,
-                              top: 15,
-                              borderRadius: 52,
-                              backgroundColor: '#FFFFFF46',
-                            }}
-                          />
-                          <Text
-                            style={{
-                              fontFamily: serif,
-                              fontStyle: 'italic',
-                              fontSize: 28,
-                              color: shade?.foreground ?? 'white',
-                            }}
-                          >
-                            Aa
-                          </Text>
                         </View>
-                      ) : r.type === 'background' ? (
-                        <View style={[s.paper, { backgroundColor: papers[r.id] }]}>
-                          <Text style={{ fontSize: 25, fontFamily: serif, color: accent }}>Aa</Text>
-                        </View>
-                      ) : (
-                        <Ionicons name={icons[r.type]} size={34} color={r.color ?? accent} />
                       )}
                     </View>
-                    <Text style={s.name}>{rewardName(r)}</Text>
-                    <Text style={[s.muted, { flexGrow: 1, fontSize: 13, lineHeight: 18 }]}>
-                      {r.type === 'theme' && !intense && vividThemes[r.id]
-                        ? 'Incluye ' + vividThemes[r.id].title
-                        : description(r)}
-                    </Text>
                     {selected && <Text style={s.muted}>¿Usar {r.cost} XP?</Text>}
                     <Pressable
                       accessibilityRole="button"
@@ -504,20 +471,41 @@ export function Collection({ onBack }: { onBack: () => void }) {
                       accessibilityState={{ selected: applied, disabled: !!disabled }}
                       disabled={!!disabled}
                       onPress={() => apply(r, selected)}
-                      style={[
+                      style={({ pressed }) => [
                         s.button,
                         {
                           backgroundColor:
-                            applied || selected ? (shade?.value ?? accent) : '#ECEFE9',
+                            applied || selected
+                              ? accent
+                              : unavailable || short
+                                ? 'transparent'
+                                : tint,
+                          borderColor: unavailable || short ? '#122F2924' : 'transparent',
+                          opacity: pressed ? 0.7 : 1,
                         },
                       ]}
                     >
+                      {symbol && !selected && (
+                        <Ionicons
+                          name={symbol}
+                          size={16}
+                          color={applied ? 'white' : symbol === 'star' ? '#C47F08' : '#526159'}
+                        />
+                      )}
                       <Text
                         style={[
                           s.action,
                           {
+                            fontFamily: FONTS.bodyBold,
+                            fontSize: 14,
+                            flexShrink: 1,
                             textAlign: 'center',
-                            color: applied || selected ? (shade?.foreground ?? 'white') : accent,
+                            color:
+                              applied || selected
+                                ? 'white'
+                                : unavailable || short
+                                  ? '#526159'
+                                  : '#122F29',
                           },
                         ]}
                       >
@@ -538,6 +526,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                 );
               })}
             </Reveal>
+            {!wide && notes}
           </View>
         </View>
       </ScrollView>
@@ -548,7 +537,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
 const s = StyleSheet.create({
   wrap: {
     width: '100%',
-    maxWidth: 1120,
+    maxWidth: 1158,
     alignSelf: 'center',
     paddingHorizontal: 18,
     paddingTop: 12,
@@ -561,34 +550,39 @@ const s = StyleSheet.create({
   name: { fontFamily: FONTS.bodyBold, fontSize: 16, color: '#122F29' },
   muted: { fontFamily: FONTS.bodyLight, fontSize: 14, lineHeight: 21, color: '#526159' },
   action: { fontFamily: FONTS.body, fontSize: 13, color: '#123E34' },
-  label: { fontFamily: FONTS.bodyBold, color: '#944625', fontSize: 13, letterSpacing: 1 },
   preview: { borderRadius: 18, padding: 12, alignItems: 'center', flexDirection: 'row', gap: 9 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  balance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 40,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+  },
   filter: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    paddingHorizontal: 17,
+    borderRadius: 22,
     justifyContent: 'center',
-    backgroundColor: '#EAECE3',
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, columnGap: '2.2%' },
   card: {
-    padding: 12,
-    borderRadius: 17,
-    backgroundColor: '#FFFEFA',
-    borderWidth: 1,
-    borderColor: '#DBDED3',
-    gap: 8,
+    padding: 8,
+    borderRadius: 26,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    gap: 10,
   },
-  paper: {
-    width: 54,
-    height: 54,
+  button: {
+    minHeight: 46,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#D1D4C9',
-    borderRadius: 10,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    padding: 6,
   },
-  button: { minHeight: 44, borderRadius: 12, justifyContent: 'center', padding: 6 },
   reset: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
 });

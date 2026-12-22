@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { router } from 'expo-router';
 import { font, u } from './ui';
 import { useAppearance } from './useAppearance';

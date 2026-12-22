@@ -4,7 +4,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle,
   withTiming, withSequence, withDelay, Easing,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from './Icon';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { FONTS } from '../../constants/typography';
 

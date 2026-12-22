@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../../components/ui/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTrail } from '../../store/useTrail';
 import { useProfileStore } from '../../store/useProfileStore';

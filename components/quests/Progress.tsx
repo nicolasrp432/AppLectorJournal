@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { useAdventure, useAppearance } from './useAppearance';
 import { SyncPanel } from './SyncPanel';
 import { extraWorlds } from '../../lib/worlds';

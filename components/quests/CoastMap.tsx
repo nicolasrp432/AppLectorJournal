@@ -1,18 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { Path } from 'react-native-svg';
 import { worldThemes, type MapWorld } from './worldKit';
 const native = Platform.OS !== 'web';
 const paper = '#FFFAE9';
-
-export const plates = {
-  1: require('../../assets/quests/harbor.jpg'),
-  2: require('../../assets/quests/atlas2.jpg'),
-  3: require('../../assets/quests/atlas3.jpg'),
-  4: require('../../assets/quests/atlas4.jpg'),
-  6: require('../../assets/quests/atlas6.jpg'),
-};
 
 export function RouteStroke({ world, d, done }: { world: MapWorld; d: string; done: boolean }) {
   const ink = worldThemes[world].color;

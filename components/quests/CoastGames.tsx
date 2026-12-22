@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import Svg, { Circle, Path } from 'react-native-svg';
 import {
   cargo,
@@ -8,32 +8,54 @@ import {
   describeSignal,
   isCorrect,
   levels,
-  required,
-  rounds,
+  series,
   toggleChoice,
   type CoastGame,
   type Round,
 } from '../../lib/coastGames';
-import { Coach, Segment } from './Coach';
+import { Coach } from './Coach';
+import { Countdown } from './Countdown';
+import { LevelPicker } from './LevelPicker';
+import { isLevel, maxLevel } from '../../lib/levels';
 import { Button, Link, Reveal, choiceProps, font, ink, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 
 type Props = {
   initialLevel?: number;
+  best?: number;
   game: CoastGame;
   onWin: (level: number) => void;
   onExit: () => void;
   onTutor?: () => void;
 };
+const steps: Record<CoastGame, string[]> = {
+  tray: [
+    'Tres objetos. Falta uno.',
+    'Cinco objetos y más alternativas.',
+    'Seis objetos y cinco alternativas.',
+    'Ocho objetos a la vez.',
+    'Nueve segundos para mirar. Al volver, los objetos cambian de sitio.',
+    'Faltan dos objetos de nueve, con reloj y cambio de sitio.',
+  ],
+  radar: [
+    'Forma y símbolo.',
+    'Se añade un código.',
+    'Códigos de cuatro caracteres y tres señales.',
+    'La franja también cuenta. Quince banderas muy parecidas.',
+    'El modelo se oculta a los cinco segundos.',
+    'Dos modelos que recordar y veinte banderas.',
+  ],
+};
 type Stage = 'intro' | 'observe' | 'choose' | 'review' | 'finish';
 
 function Signal({ value, level }: { value: number; level: number }) {
-  const { code } = describeSignal(value, level);
+  const { code, band } = describeSignal(value, level);
   return (
     <View style={s.symbol}>
       <Svg width={46} height={35} viewBox="0 0 46 35">
         <Path d="M5 33V2" stroke="#674E34" strokeWidth={3} strokeLinecap="round" />
         <Path d={value & 1 ? 'M7 3H44L34 15L44 27H7Z' : 'M7 3H44V27H7Z'} fill="#0C5E59" />
+        {band === 'con franja' && <Path d="M7 22H40.500V25.500H7Z" fill="#F0A07A" />}
         {value & 2 ? (
           <Path d="M21 6L30 15L21 24L12 15Z" fill="#FFE3A0" />
         ) : (
@@ -55,12 +77,13 @@ function Item({ value }: { value: number }) {
   );
 }
 
-function Tray({ items, missing }: { items: number[]; missing?: number }) {
+function Tray({ items, missing = [] }: { items: number[]; missing?: number[] }) {
+  const small = items.length > 6;
   return (
     <View style={s.tray}>
       {items.map((value) => (
-        <View key={value} style={s.slot}>
-          {value === missing ? (
+        <View key={value} style={[s.slot, small && { width: '25%' }]}>
+          {missing.includes(value) ? (
             <View accessibilityLabel="Hueco" accessible style={s.empty}>
               <Text style={u.h2}>?</Text>
             </View>
@@ -86,7 +109,7 @@ function Demo({ game, level }: { game: CoastGame; level: number }) {
         {tray ? (
           <>
             <Reveal key={Number(uncovered)} reduced={reduced} style={{ width: '100%' }}>
-              <Tray items={[0, 1, 2]} missing={uncovered ? 1 : undefined} />
+              <Tray items={[0, 1, 2]} missing={uncovered ? [1] : undefined} />
             </Reveal>
             <Text style={s.caption} accessibilityLiveRegion="polite">
               {stage === 1
@@ -143,12 +166,14 @@ function Demo({ game, level }: { game: CoastGame; level: number }) {
           tray
             ? 'Observa los ' +
               config.objects +
-              ' objetos. Cuando estés listo, ocultaré uno. Elige cuál falta.'
+              (level === 6
+                ? ' objetos. Después faltarán dos. Elige cuáles.'
+                : ' objetos. Cuando estés listo, ocultaré uno. Elige cuál falta.')
             : 'Marca ' +
               (config.targets === 1
                 ? 'la única señal idéntica'
                 : 'las ' + config.targets + ' señales idénticas') +
-              ' al modelo entre ' +
+              (level === 6 ? ' a uno de los dos modelos entre ' : ' al modelo entre ') +
               config.signals +
               '. Compara la forma y el símbolo' +
               (level > 1 ? ' y revisa el código.' : '.')
@@ -160,7 +185,8 @@ function Demo({ game, level }: { game: CoastGame; level: number }) {
         }
       />
       <Text style={[u.note, s.center]}>
-        Supera {required} de {rounds} rondas a tu ritmo.
+        Supera {series(level).required} de {series(level).rounds} rondas
+        {config.watch ? '. Puedes pausar cuando quieras.' : ' a tu ritmo.'}
       </Text>
     </>
   );
@@ -197,7 +223,7 @@ function Choices({
             style={[
               s.slot,
               tray && round.choices.length === 4 && { width: '50%' },
-              !tray && level === 3 && { width: '25%' },
+              !tray && level >= 3 && { width: '25%' },
             ]}
           >
             <Pressable
@@ -238,8 +264,13 @@ function Choices({
 function feedback(round: Round, selected: number[], level: number) {
   const hit = isCorrect(round, selected);
   if (round.game === 'tray') {
-    const missing = cargo[round.choices[round.answers[0]]][0];
-    return (hit ? '¡Eso es! ' : '') + 'El objeto que falta es «' + missing + '».';
+    const names = round.answers.map((i) => '«' + cargo[round.choices[i]][0] + '»').join(' y ');
+    return (
+      (hit ? '¡Eso es! ' : '') +
+      (round.answers.length > 1 ? 'Los objetos que faltan son ' : 'El objeto que falta es ') +
+      names +
+      '.'
+    );
   }
   if (hit)
     return level === 1
@@ -247,13 +278,19 @@ function feedback(round: Round, selected: number[], level: number) {
       : 'Coinciden las banderas y sus códigos. ¡Bien visto!';
   const mismatch = selected.find((i) => !round.answers.includes(i))!;
   const wrong = describeSignal(round.choices[mismatch], level);
+  if (round.model.length > 1)
+    return (
+      'La señal ' + (mismatch + 1) + ' no coincide con ningún modelo. Las correctas están en verde.'
+    );
   const target = describeSignal(round.model[0], level);
   const detail =
     wrong.shape !== target.shape
       ? 'la forma de la bandera'
       : wrong.mark !== target.mark
         ? 'el símbolo'
-        : 'el código';
+        : wrong.band !== target.band
+          ? 'la franja'
+          : 'el código';
   return (
     'Revisa ' +
     detail +
@@ -267,9 +304,14 @@ export function CoastGames(props: Props) {
   return <Game key={props.game} {...props} />;
 }
 
-function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
+function Game({ game, onWin, onExit, onTutor, initialLevel = 1, best = 0 }: Props) {
   const tray = game === 'tray';
-  const [level, setLevel] = useState(initialLevel);
+  const [level, setLevel] = useState(isLevel(initialLevel) ? initialLevel : 1);
+  const { rounds, required } = series(level);
+  const watch = levels[level - 1].watch?.[game];
+  const left = useRef<number>(undefined);
+  // From level five the radar's model is shown for a moment and then hidden.
+  const [hidden, hide] = useState(false);
   const [stage, setStage] = useState<Stage>('intro');
   const [round, draw] = useState(() => coastRound(game, 1));
   const [selected, select] = useState<number[]>([]);
@@ -284,7 +326,7 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
   const hits = results.filter(Boolean).length;
   const won = hits >= required;
   const last = results.length === rounds;
-  const missing = round.choices[round.answers[0]];
+  const missing = round.answers.map((i) => round.choices[i]);
 
   useEffect(() => {
     if (!playing) return;
@@ -304,6 +346,8 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
     select([]);
     draw(coastRound(game, nextLevel));
     checked.current = false;
+    left.current = undefined;
+    hide(false);
     setStage(tray ? 'observe' : 'choose');
   }
   function answer() {
@@ -343,10 +387,11 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
               </View>
             ) : stage === 'intro' ? (
               <>
-                <Segment
-                  values={['Nivel 1', 'Nivel 2', 'Nivel 3']}
-                  selected={level - 1}
-                  onChange={(i) => setLevel(i + 1)}
+                <LevelPicker
+                  level={level}
+                  best={best}
+                  note={steps[game][level - 1]}
+                  onChange={setLevel}
                 />
                 <Demo key={level} game={game} level={level} />
                 <Button label={tray ? 'Observar' : 'Empezar'} run={() => start(level, true)} />
@@ -370,11 +415,11 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
                         : 'Mira primero el borde, después el símbolo y por último el código, si aparece.'
                   }
                 />
-                {won && level < levels.length && (
+                {won && level < maxLevel && (
                   <Button label={'Jugar nivel ' + (level + 1)} run={() => start(level + 1, true)} />
                 )}
                 <Button
-                  secondary={won && level < levels.length}
+                  secondary={won && level < maxLevel}
                   label="Repetir nivel"
                   icon="refresh"
                   run={() => start(level, true)}
@@ -397,44 +442,65 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1 }: Props) {
                 {tray ? (
                   <>
                     <Text style={u.h2}>
-                      {stage === 'observe' ? 'Recuerda los objetos' : '¿Qué objeto falta?'}
+                      {stage === 'observe'
+                        ? 'Recuerda los objetos'
+                        : missing.length > 1
+                          ? '¿Qué dos objetos faltan?'
+                          : '¿Qué objeto falta?'}
                     </Text>
+                    {stage === 'observe' && !!watch && (
+                      <Countdown seconds={watch} left={left} onEnd={() => setStage('choose')} />
+                    )}
                     <View style={s.sample}>
                       <Tray
-                        items={round.model}
+                        items={stage === 'observe' ? round.model : round.rest}
                         missing={stage === 'observe' ? undefined : missing}
                       />
                     </View>
                   </>
                 ) : (
-                  <View style={[s.sample, u.row]}>
-                    <View
-                      accessible
-                      accessibilityLabel={'Modelo, ' + describeSignal(round.model[0], level).name}
-                    >
-                      <Signal level={level} value={round.model[0]} />
+                  <>
+                    {!!watch && !hidden && !review && (
+                      <Countdown seconds={watch} left={left} onEnd={() => hide(true)} />
+                    )}
+                    <View style={[s.sample, u.row]}>
+                      {hidden && !review ? (
+                        <View accessible accessibilityLabel="Modelo oculto" style={s.empty}>
+                          <Ionicons name="eye-off-outline" size={24} color="#995307" />
+                        </View>
+                      ) : (
+                        round.model.map((value) => (
+                          <View
+                            key={value}
+                            accessible
+                            accessibilityLabel={'Modelo, ' + describeSignal(value, level).name}
+                          >
+                            <Signal level={level} value={value} />
+                          </View>
+                        ))
+                      )}
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={s.caption}>
+                          {level === 1
+                            ? 'Marca la señal idéntica'
+                            : 'Marca las ' + round.answers.length + ' señales idénticas'}
+                        </Text>
+                        <Text style={u.note}>
+                          {review
+                            ? isCorrect(round, selected)
+                              ? '¡Correcto!'
+                              : 'Revisa la selección.'
+                            : selected.length === round.answers.length
+                              ? 'Toca para desmarcar.'
+                              : selected.length + ' de ' + round.answers.length + ' seleccionadas'}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={s.caption}>
-                        {level === 1
-                          ? 'Marca la señal idéntica'
-                          : 'Marca las ' + round.answers.length + ' señales idénticas'}
-                      </Text>
-                      <Text style={u.note}>
-                        {review
-                          ? isCorrect(round, selected)
-                            ? '¡Correcto!'
-                            : 'Revisa la selección.'
-                          : selected.length === round.answers.length
-                            ? 'Toca para desmarcar.'
-                            : selected.length + ' de ' + round.answers.length + ' seleccionadas'}
-                      </Text>
-                    </View>
-                  </View>
+                  </>
                 )}
                 {stage === 'observe' ? (
                   <Button
-                    label="Ocultar un objeto"
+                    label={level === 6 ? 'Ocultar dos objetos' : 'Ocultar un objeto'}
                     icon="eye-off-outline"
                     run={() => setStage('choose')}
                   />

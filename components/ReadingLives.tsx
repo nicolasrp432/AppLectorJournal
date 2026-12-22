@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from './ui/Icon';
 import { COLORS } from '../constants/colors';
 import { FONTS } from '../constants/typography';
 import { MAX_READING_LIVES } from '../constants/lives';

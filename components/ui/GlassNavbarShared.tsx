@@ -1,22 +1,31 @@
-import Svg, { Circle, Path } from 'react-native-svg';
 import React from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 
-export const TABS = ['ruta', 'ejercicios', 'libros', 'progreso', 'perfil'] as const;
+export const TABS = ['ruta', 'academia', 'ejercicios', 'libros', 'perfil'] as const;
 export const TAB_LABELS = {
   ruta: 'Inicio',
-  ejercicios: 'Ejercicios',
+  academia: 'Academia',
+  ejercicios: 'Practicar',
   libros: 'Libros',
-  progreso: 'Progreso',
   perfil: 'Perfil',
 };
 type Route = (typeof TABS)[number];
 const symbols = {
-  ruta: ['home-outline', 'home'],
-  ejercicios: ['grid-outline', 'grid'],
-  libros: ['book-outline', 'book'],
-  progreso: ['bar-chart-outline', 'bar-chart'],
+  ruta: 'tab-inicio',
+  academia: 'tab-academia',
+  ejercicios: 'tab-practicar',
+  libros: 'tab-libros',
+  perfil: 'tab-perfil',
 } as const;
+
+// Screens without a tab light up the one that leads to them.
+const parents: Record<string, Route> = {
+  tienda: 'perfil',
+  progreso: 'perfil',
+  historial: 'perfil',
+  clasica: 'ruta',
+};
+export const tabOf = (route: string) => parents[route] ?? (route as Route);
 
 export function TabIcon({
   name,
@@ -29,29 +38,14 @@ export function TabIcon({
   size: number;
   selected: boolean;
 }) {
-  if (name === 'perfil')
-    return (
-      <Svg accessible={false} width={size} height={size} viewBox="0 0 24 24">
-        <Circle
-          cx={12}
-          cy={6.4}
-          r={3.7}
-          stroke={color}
-          strokeWidth={1.75}
-          fill={selected ? color : 'none'}
-        />
-        <Path
-          d="M3 11.5Q8 11 12 14Q16 11 21 11.5V20Q16 19.5 12 22Q8 19.5 3 20Z"
-          fill={selected ? color : 'none'}
-          stroke={color}
-          strokeLinejoin="round"
-          strokeWidth={1.7}
-        />
-        <Path d="M12 14V21" stroke={selected ? '#164638' : color} strokeWidth={1.4} />
-      </Svg>
-    );
+  const symbol = symbols[name];
   return (
-    <Ionicons name={symbols[name][selected ? 1 : 0]} size={size} color={color} accessible={false} />
+    <Icon
+      name={selected ? symbol : `${symbol}-outline`}
+      size={size}
+      color={color}
+      accessible={false}
+    />
   );
 }
 

@@ -3,7 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../components/ui/Icon';
 import { Dictation } from '../components/ui/Dictation';
 import { Guide } from '../components/quests/Guide';
 import { Button, Link, Reveal, font, ink, serif, u, useReduced } from '../components/quests/ui';

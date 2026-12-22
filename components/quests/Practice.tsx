@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import { coastState } from '../../lib/coast';
 import { worldState } from '../../lib/worlds';
 import { worldThemes } from './worldKit';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { editions } from '../../constants/editions';
 import { EditionCard, Newsroom } from './Newsroom';
 import { useEdition } from './useEdition';
@@ -31,14 +31,14 @@ import { Attention } from './Attention';
 import { Baseline } from './Baseline';
 import { ladder } from '../../lib/training';
 import { Schulte } from './Schulte';
+import { maxLevel, levelNames } from '../../lib/levels';
 import { isDetour } from '../../lib/harbor';
 import { LearningLink } from './LearningLink';
 import { ExerciseTile } from './ExerciseTile';
 import { DailyPractice } from './DailyPractice';
 import { TextGames } from './TextGames';
 import { CoastGames } from './CoastGames';
-import { academyLessons } from '../../constants/lessons';
-import { VideoLesson } from './VideoLesson';
+import { NextClass } from './NextClass';
 import { Rhythm } from './StoryReader';
 import { useAppearance } from './useAppearance';
 import { Button, Link, font, ink, u, useReduced, type Icon, Reveal } from './ui';
@@ -204,24 +204,46 @@ function Studio() {
   const { width, height } = useWindowDimensions();
   const wide = width >= 980;
   const compact = !wide && height < 720;
-  const twoRows = width < 535;
   const { accent, paper, tint } = useAppearance();
   const reader = useReader();
   const path = ladder(reader.attempts ?? []);
   const world = reader.mapWorld ?? 1;
   const route =
     world === 1 ? coastState(reader.attempts ?? []) : worldState(world, reader.attempts ?? []);
-  const [fromClass, setFromClass] = useState(false);
   const [filter, select] = useState<Filter>('Todos');
   const all = filter === 'Todos';
-  const featured = academyLessons.find(
-    (c) => c.skill === (all || filter === 'Lectura' ? 'Fluidez' : filter),
-  );
+  const skill =
+    filter === 'Lectura'
+      ? 'Fluidez'
+      : filter === 'Atención' || filter === 'Memoria'
+        ? filter
+        : undefined;
+  const pad = wide ? 24 : 18,
+    gap = wide ? 16 : 12;
+  const room = Math.min(width, wide ? 1170 : 680) - pad * 2;
+  const columns = room >= 1000 ? 4 : room >= 620 ? 3 : room >= 300 ? 2 : 1;
+  const tile = Math.floor((room - gap * (columns - 1)) / columns);
+  // Only games with real steps show bars. The rest keep a plain description.
+  const reached = (key: string) => {
+    if (isDetour(key)) {
+      const value = reader.discoveries?.[key] ?? 0;
+      return { value, total: maxLevel, label: value ? levelNames[value - 1] : 'Sin empezar' };
+    }
+    if (key === 'schulte')
+      return {
+        value: path.stage,
+        total: 15,
+        label: path.stage >= 15 ? 'Retos completados' : 'Reto ' + (path.stage + 1) + ' de 15',
+      };
+    if (key === 'shapes' || key === 'center') {
+      const value = (reader.levels?.[key] ?? 0) + 1;
+      return { value, total: 3, label: 'Nivel ' + value + ' de 3' };
+    }
+  };
   const reduced = useReduced();
   const edition = id === 'news' ? data?.current : undefined;
   const close = () => {
     if (edition?.stage === 2 && edition.results.length === 3) send({ type: 'next' });
-    setFromClass(false);
     choose(undefined);
   };
   return (
@@ -245,7 +267,7 @@ function Studio() {
             ]}
             accessibilityRole="header"
           >
-            Ejercicios
+            Practicar
           </Text>
           <View style={[u.row, { gap: 14 }]}>
             {wide && (
@@ -261,7 +283,7 @@ function Studio() {
             <Link icon="chatbubbles-outline" label="Mis guías" run={() => router.push('/guias')} />
           </View>
         </View>
-        {(all || featured) && (
+        {(all || skill) && (
           <View
             style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 18 : compact ? 8 : 12 }}
           >
@@ -270,29 +292,18 @@ function Studio() {
                 <DailyPractice />
               </View>
             )}
-            <View style={[wide && { flex: 1 }, { gap: 10 }]}>
-              {featured && (
-                <VideoLesson
-                  featured
-                  lesson={featured.lesson}
-                  run={() => {
-                    setFromClass(featured.exercise === 'rhythm');
-                    choose(featured.exercise);
-                  }}
-                />
-              )}
+            <View style={[wide && all && { flex: 1 }, wide && !all && { width: 430 }, { gap: 10 }]}>
+              <NextClass skill={skill} />
               {all && wide && <LearningLink />}
             </View>
           </View>
         )}
         {all && <SerialSummary practice />}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignSelf: wide ? 'flex-start' : 'stretch',
-            gap: 6,
-            flexWrap: 'wrap',
-          }}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -pad, flexGrow: 0 }}
+          contentContainerStyle={{ paddingHorizontal: pad, gap: 7 }}
         >
           {filters.map((label) => (
             <Pressable
@@ -301,12 +312,10 @@ function Studio() {
               accessibilityState={{ selected: filter === label }}
               onPress={() => select(label)}
               style={({ pressed }) => ({
-                flexBasis: wide ? undefined : twoRows ? '30%' : 0,
-                flexGrow: wide ? 0 : 1,
                 minHeight: 44,
                 alignItems: 'center',
                 justifyContent: 'center',
-                paddingHorizontal: wide ? 22 : 0,
+                paddingHorizontal: wide ? 22 : 17,
                 borderRadius: 22,
                 backgroundColor: filter === label ? accent : pressed ? tint : '#FFFFFF',
                 borderWidth: 1,
@@ -317,72 +326,41 @@ function Studio() {
                 style={{
                   fontFamily: font.bodyBold,
                   color: filter === label ? 'white' : ink,
-                  fontSize: wide ? 16 : 13,
+                  fontSize: wide ? 16 : 14,
                 }}
               >
                 {label}
               </Text>
             </Pressable>
           ))}
-        </View>
-        <Reveal reduced={reduced} key={filter} style={{ gap: 22 }}>
+        </ScrollView>
+        <Reveal reduced={reduced} key={filter} style={{ gap: wide ? 38 : 28 }}>
           {groups.map(({ tab, title: name, keys }) =>
             !all && filter !== tab ? null : (
               <View key={name} style={{ gap: 10 }}>
                 <View style={[u.between, { flexWrap: 'wrap', gap: 2 }]}>
-                  <Text style={[u.h2, { fontSize: wide ? 24 : 21 }]}>{name}</Text>
+                  <Text style={[u.h2, { fontSize: wide ? 25 : 22 }]}>{name}</Text>
                   {all && !wide && tab === 'Atención' && <LearningLink compact />}
                 </View>
-                <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: 10 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
                   {keys.map((key, index) => {
                     const item = classics[key];
-                    const label = item?.[0] ?? labs[key].title;
-                    const skill =
-                      isDetour(key) && reader.discoveries?.[key]
-                        ? 'Mejor nivel superado · ' + reader.discoveries[key]
-                        : key === 'schulte' && reader.schulte
-                          ? 'Reto ' +
-                            Math.min(15, path.stage + 1) +
-                            ' · ' +
-                            reader.schulte.rounds +
-                            (reader.schulte.rounds === 1
-                              ? ' tabla completada'
-                              : ' tablas completadas')
-                          : key === 'rhythm' && reader.pace
-                            ? 'Último ritmo elegido · ' + reader.pace + ' ppm'
-                            : (item?.[3] ?? QUESTS.find((q) => q.id === key)?.skill);
                     return (
-                      <Pressable
+                      <ExerciseTile
                         key={key}
-                        accessibilityRole="button"
-                        accessibilityLabel={label}
-                        onPress={() => choose(key)}
-                        style={({ pressed }) => [
-                          u.card,
-                          u.row,
-                          {
-                            width: wide ? '49%' : '100%',
-                            padding: 12,
-                            paddingRight: 16,
-                            gap: 14,
-                            backgroundColor: pressed ? tint : '#FFF',
-                          },
-                        ]}
-                      >
-                        <ExerciseTile id={key} index={index} icon={item?.[1]} />
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text
-                            style={[
-                              u.body,
-                              { fontFamily: font.bodyBold, fontSize: 16, lineHeight: 21 },
-                            ]}
-                          >
-                            {label}
-                          </Text>
-                          <Text style={u.note}>{skill}</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={17} color={accent} />
-                      </Pressable>
+                        id={key}
+                        index={index}
+                        icon={item?.[1]}
+                        title={item?.[0] ?? labs[key].title}
+                        note={
+                          key === 'rhythm' && reader.pace
+                            ? 'Último ritmo elegido · ' + reader.pace + ' ppm'
+                            : (item?.[3] ?? QUESTS.find((q) => q.id === key)?.skill)
+                        }
+                        level={reached(key)}
+                        width={tile}
+                        run={() => choose(key)}
+                      />
                     );
                   })}
                 </View>
@@ -420,8 +398,7 @@ function Studio() {
       {id && (id !== 'news' || edition) && (
         <Practice
           initial={id}
-          lessonSpan={fromClass ? 2 : undefined}
-          origin="Ejercicios"
+          origin="Practicar"
           onClose={close}
           news={edition ? { edition, send, temporary, choose } : undefined}
         />
@@ -471,7 +448,8 @@ export function Practice({
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   if (isDetour(id)) {
     const props = {
-      initialLevel: Math.min(3, (stamps?.[id] ?? 0) + 1),
+      initialLevel: Math.min(maxLevel, (stamps?.[id] ?? 0) + 1),
+      best: stamps?.[id] ?? 0,
       onExit: onClose,
       onTutor: () => chat(true),
       onWin: (level: number) => {
@@ -567,7 +545,7 @@ export function Practice({
               key={quest.id}
               id={quest.id}
               done={goBack}
-              doneLabel={origin === 'Ejercicios' ? 'Ver ejercicios' : origin}
+              doneLabel={origin === 'Practicar' ? 'Ver ejercicios' : origin}
             />
           ) : (
             <ScrollView

@@ -3,7 +3,7 @@ import { COLORS } from '../../constants/colors';
 import React from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { usePlan } from './LearningPlan';
 import { extended } from '../../lib/learningPlan';
 import { dailyCoach, extraPractice, stepTitle } from '../../lib/dailyCoach';

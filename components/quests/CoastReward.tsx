@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { coastXP } from '../../lib/coast';
 import type { ExtraWorld } from '../../lib/worlds';
@@ -53,7 +53,7 @@ export function WorldMedal({
   diameter,
   complete = false,
 }: {
-  world: ExtraWorld;
+  world: 1 | ExtraWorld;
   diameter: number;
   complete?: boolean;
 }) {

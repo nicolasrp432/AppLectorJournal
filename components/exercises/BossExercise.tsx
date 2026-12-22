@@ -12,7 +12,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { FONTS } from '../../constants/typography';
 import { COLORS } from '../../constants/colors';
 import { MascotChar } from '../ui/MascotChar';

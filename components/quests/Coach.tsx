@@ -3,7 +3,7 @@ import { useTrail } from '../../store/useTrail';
 import { useReaderSettings, useReader } from '../../store/useReaderSettings';
 import React, { useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Guide, type GuideMood } from './Guide';
 import { font, ink, u, Reveal, useReduced } from './ui';

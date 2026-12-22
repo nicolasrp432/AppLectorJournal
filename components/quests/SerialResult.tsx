@@ -1,7 +1,7 @@
 import { landscape, narrators as guides } from '../../lib/landscape';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { serials } from '../../constants/serials';
 import { calendarDay } from '../../lib/activity';
 import {

@@ -2,7 +2,7 @@ import { useDevice } from '../../lib/offline';
 import { OfflineStatus } from './OfflineStatus';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { QUESTS } from '../../constants/quests';
 import { useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { useTrainingStatus, useDetourStatus, refreshTraining } from '../../store/useTrainingSync';

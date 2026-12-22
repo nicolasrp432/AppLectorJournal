@@ -7,7 +7,7 @@ import Animated, {
   withSpring,
   runOnJS,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickPassage, type Passage } from '../../constants/passages';
 import { measuredWpm, wordCount, shuffleQuestions, summarizeAnswers, validQuestions } from '../../lib/assessment';

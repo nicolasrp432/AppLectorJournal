@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { XPBanner } from '../../components/ui/XPBanner';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../../components/ui/Icon';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, withSpring,
