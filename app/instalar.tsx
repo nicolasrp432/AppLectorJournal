@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../components/ui/Icon';
 import { device, inApp, useInstall } from '../lib/install';
 import { Wordmark } from '../components/quests/Guide';
 import {

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Pressable,
   Modal,
@@ -10,11 +9,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { Landscape, Scene } from '../../lib/landscape';
 import { Guide } from './Guide';
-import { plates } from './CoastMap';
+import { WorldScene } from './WorldScene';
 import { Landmark, Sky } from './Landmark';
 import { Button, font, ink, u, Reveal, type Icon } from './ui';
 import { worldThemes } from './worldKit';
@@ -76,12 +75,7 @@ function Postcard({ atlas, entry, reduced }: { atlas: Landscape; entry: Scene; r
     >
       {width > 0 && (
         <View style={{ position: 'absolute', top, left, width: full, height: total }}>
-          <Image
-            source={world === 5 ? require('../../assets/quests/atlas5.jpg') : plates[world]}
-            resizeMode="stretch"
-            accessible={false}
-            style={{ width: full, height: total }}
-          />
+          <WorldScene world={world} width={full} height={total} />
           <Sky world={world} index={atlas.entries.indexOf(entry)} />
           <Landmark
             entry={entry}
@@ -312,10 +306,9 @@ const s = StyleSheet.create({
     position: 'absolute',
     left: 8,
     top: 10,
-    backgroundColor: '#FFFAE9',
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 3px 12px rgba(18,47,41,.14)',
     minHeight: 44,
-    borderColor: '#DBBD8C',
-    borderWidth: 1,
     borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',

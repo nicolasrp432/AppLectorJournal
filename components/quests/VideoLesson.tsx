@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Image,
   Modal,
   Platform,
   Pressable,
@@ -11,25 +10,20 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Icon as Ionicons } from '../ui/Icon';
 import { type Lesson, lessonTime } from '../../constants/lessons';
 import { useAcademy, useAcademyStorage } from '../../store/useAcademy';
 import { useTrail } from '../../store/useTrail';
-import { worldThemes } from './worldKit';
 import { LessonFilm } from './LessonFilm';
 import { Button, Link, ink, u, useReduced } from './ui';
 
 type Props = {
   lesson: Lesson;
-  featured?: boolean;
-  shelf?: boolean;
   run: () => void;
   onVisibilityChange?: (visible: boolean) => void;
 };
-const cream = '#FBF5E8';
 
-export function SaveLesson({ lesson }: { lesson: Lesson }) {
+export function SaveLesson({ lesson, light = false }: { lesson: Lesson; light?: boolean }) {
   const owner = useTrail((s) => s.owner);
   const disabled = !useAcademyStorage((s) => s.ready) || !owner;
   const favorite = useAcademy((s) => (owner ? !!s.readers[owner]?.[lesson.src]?.favorite : false));
@@ -48,19 +42,25 @@ export function SaveLesson({ lesson }: { lesson: Lesson }) {
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? '#EADECA' : favorite ? '#FAE6BF' : 'transparent',
+        backgroundColor: light
+          ? pressed
+            ? '#FFFFFF2E'
+            : '#FFFFFF14'
+          : pressed
+            ? '#E4EADB'
+            : 'transparent',
       })}
     >
       <Ionicons
         name={favorite ? 'bookmark' : 'bookmark-outline'}
         size={21}
-        color={favorite ? '#884116' : ink}
+        color={light ? 'white' : ink}
       />
     </Pressable>
   );
 }
 
-export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }: Props) {
+export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
   const owner = useTrail((s) => s.owner);
   const second = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
   const [open, setOpen] = useState(false);
@@ -70,7 +70,6 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
   };
   const { width, height } = useWindowDimensions();
   const compact = width >= 600 && height < 815;
-  const wide = width >= 980 && !shelf;
   const reduced = useReduced();
   const playable = Platform.OS === 'web' || lesson.src.startsWith('https://');
   const duration = lessonTime(lesson.seconds);
@@ -84,130 +83,11 @@ export function VideoLesson({ lesson, featured, shelf, run, onVisibilityChange }
   const close = () => show(false);
   return (
     <>
-      {featured ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label + ' · ' + lesson.title + ' · ' + duration}
-          onPress={() => show(true)}
-          style={({ pressed }) => [
-            u.row,
-            {
-              gap: 0,
-              width: '100%',
-              borderRadius: 22,
-              overflow: 'hidden',
-              backgroundColor: cream,
-              borderWidth: 1,
-              borderColor: '#E8DCC8',
-              opacity: pressed ? 0.83 : 1,
-            },
-          ]}
-        >
-          <View
-            style={{
-              width: wide ? '35%' : '26%',
-              overflow: 'hidden',
-              alignSelf: 'stretch',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Image
-              source={worldThemes[lesson.artWorld].art}
-              style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-              resizeMode="cover"
-            />
-            <LinearGradient
-              colors={['#FBF5E800', cream]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ position: 'absolute', top: 0, bottom: 0, right: -1, width: '38%' }}
-            />
-            <View
-              style={{
-                backgroundColor: ink,
-                borderWidth: 2,
-                borderColor: cream,
-                borderRadius: 34,
-                width: wide ? 48 : 42,
-                aspectRatio: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: '12%',
-              }}
-            >
-              <Ionicons
-                name={playable ? 'play' : 'book-outline'}
-                size={wide ? 26 : 20}
-                color={cream}
-              />
-            </View>
-          </View>
-          <View
-            style={{
-              flex: 1,
-              paddingHorizontal: 9,
-              paddingVertical: wide ? 14 : 8,
-              minHeight: wide ? 108 : 66,
-              justifyContent: 'center',
-              gap: 3,
-            }}
-          >
-            <Text style={[u.label, !wide && { letterSpacing: 0.6, fontSize: 10 }]}>
-              {!playable
-                ? 'Clase breve'
-                : second >= lesson.seconds
-                  ? 'Vista · ' + duration
-                  : second
-                    ? 'Seguir · ' + lessonTime(second)
-                    : 'Clase · ' + duration}
-              {!wide && lesson.silent && playable ? ' · Sin sonido' : ''}
-            </Text>
-            <Text
-              style={[
-                u.h2,
-                wide
-                  ? { fontSize: 22, lineHeight: 26 }
-                  : { fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
-              ]}
-            >
-              {lesson.title}
-            </Text>
-            {wide && (
-              <Text style={u.note}>
-                Con {lesson.guide}
-                {lesson.silent && playable ? ' · Sin sonido' : ''}
-              </Text>
-            )}
-          </View>
-          {playable && second > 0 && (
-            <View
-              style={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: 4,
-                backgroundColor: '#DFE4D9',
-              }}
-            >
-              <View
-                style={{
-                  backgroundColor: ink,
-                  width: (Math.min(1, second / lesson.seconds) * 100 + '%') as `${number}%`,
-                  height: '100%',
-                }}
-              />
-            </View>
-          )}
-        </Pressable>
-      ) : (
-        <Link
-          run={() => show(true)}
-          icon={playable ? 'play-circle-outline' : 'book-outline'}
-          label={label + ' · ' + lesson.title + (playable ? ' · ' + duration : '')}
-        />
-      )}
+      <Link
+        run={() => show(true)}
+        icon={playable ? 'play-circle-outline' : 'book-outline'}
+        label={label + ' · ' + lesson.title + (playable ? ' · ' + duration : '')}
+      />
       {open && (
         <Modal transparent visible animationType={reduced ? 'none' : 'fade'} onRequestClose={close}>
           <SafeAreaView

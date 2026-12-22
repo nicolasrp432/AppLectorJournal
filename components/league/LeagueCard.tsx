@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-nati
 import Animated, {
   useSharedValue, useAnimatedStyle, withRepeat, withTiming, withSpring,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 
 import { LeagueBadge } from './LeagueBadge';
 import { LeaderboardRow } from './LeaderboardRow';

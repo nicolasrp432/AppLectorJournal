@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 it.each(['tray', 'radar'] as const)(
-  'Permite pausar, perder y repetir antes de completar los tres niveles de %s',
+  'Permite pausar, perder y repetir antes de completar los seis niveles de %s',
   (game) => {
     jest.spyOn(Math, 'random').mockReturnValue(0.61);
     const win = jest.fn(),
@@ -67,14 +67,15 @@ it.each(['tray', 'radar'] as const)(
       tree = create(<CoastGames game={game} onWin={win} onExit={exit} />);
     });
     tap(game === 'tray' ? 'Observar' : 'Empezar');
-    for (const level of [0, 1, 2, 3]) {
+    for (const level of [0, 1, 2, 3, 4, 5, 6]) {
+      const total = level < 5 ? 3 : 4;
       const r = coastRound(game, level || 1);
       const label = (index: number) =>
         game === 'tray'
           ? cargo[r.choices[index]][0]
           : 'Señal ' + (index + 1) + ', ' + describeSignal(r.choices[index], level || 1).name;
-      for (let i = 0; i < 3; i++) {
-        if (game === 'tray') tap('Ocultar un objeto');
+      for (let i = 0; i < total; i++) {
+        if (game === 'tray') tap(level === 6 ? 'Ocultar dos objetos' : 'Ocultar un objeto');
         expect(action('Comprobar')).toBeUndefined();
         if (level === 0) tap(label(r.choices.findIndex((_, j) => !r.answers.includes(j))));
         else r.answers.forEach((j) => tap(label(j)));
@@ -82,13 +83,13 @@ it.each(['tray', 'radar'] as const)(
         expect(action('Comprobar')).toBeUndefined();
         tap('Reanudar');
         tap('Comprobar');
-        expect(win).toHaveBeenCalledTimes(i === 2 ? level : Math.max(level - 1, 0));
-        tap(i === 2 ? 'Ver resultado' : 'Siguiente ronda');
+        expect(win).toHaveBeenCalledTimes(i === total - 1 ? level : Math.max(level - 1, 0));
+        tap(i === total - 1 ? 'Ver resultado' : 'Siguiente ronda');
       }
       if (level === 0) tap('Repetir nivel');
-      else if (level < 3) tap('Jugar nivel ' + (level + 1));
+      else if (level < 6) tap('Jugar nivel ' + (level + 1));
     }
-    expect(win.mock.calls).toEqual([[1], [2], [3]]);
+    expect(win.mock.calls).toEqual([[1], [2], [3], [4], [5], [6]]);
     expect(exit).not.toHaveBeenCalled();
     tap('Terminar');
     expect(exit).toHaveBeenCalledTimes(1);

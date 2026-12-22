@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { font, ink } from './ui';
 
 // Collapse on scroll so the button can't cover the stops on the right bank.
@@ -47,9 +47,8 @@ const s = StyleSheet.create({
     right: 10,
     borderRadius: 24,
     minHeight: 44,
-    backgroundColor: '#FFFAE9',
-    borderWidth: 1,
-    borderColor: '#DBBD8C',
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 3px 12px rgba(18,47,41,.14)',
     paddingHorizontal: 13,
     flexDirection: 'row',
     alignItems: 'center',

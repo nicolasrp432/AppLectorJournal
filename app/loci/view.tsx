@@ -4,7 +4,7 @@ import {
   Image, Dimensions, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../../components/ui/Icon';
 import { router } from 'expo-router';
 import { useLociStore, UserMemoryPalace } from '../../store/useLociStore';
 import { STARTER_PALACES, isStarterPalaceId } from '../../constants/lociStarterPalaces';

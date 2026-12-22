@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { FolioCover } from './FolioCover';
 import { HarborWindow } from './HarborWindow';
 import { Wordmark } from './Guide';

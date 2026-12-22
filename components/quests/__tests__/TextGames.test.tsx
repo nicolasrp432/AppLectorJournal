@@ -1,6 +1,6 @@
 import React from 'react';
 import { TextGames } from '../TextGames';
-import { textSet, type Trial } from '../../../lib/textGames';
+import { limit, textSet, type Trial } from '../../../lib/textGames';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../Coach', () => ({ Coach: () => null, Segment: 'Segment' }));
@@ -78,4 +78,51 @@ it.each(['switch', 'intruder'] as const)('Pausa, reintento y avance de nivel en 
   expect(win.mock.calls).toEqual([[2], [3]]);
   tap('Terminar');
   expect(exit).toHaveBeenCalledTimes(1);
+});
+
+it('en el nivel 5 el reloj oculta la historia y una pausa conserva el tiempo que quedaba', () => {
+  jest.useFakeTimers();
+  try {
+    jest.spyOn(Math, 'random').mockReturnValue(0.63);
+    act(() => {
+      root = create(
+        <TextGames game="intruder" onWin={jest.fn()} onExit={jest.fn()} initialLevel={5} />,
+      );
+    });
+    tap('Leer la primera historia');
+    const [story] = textSet('intruder', 5, Math.random);
+    const seconds = limit(story, 5);
+    act(() => jest.advanceTimersByTime((seconds - 2) * 1000));
+    tap('Pausar');
+    act(() => jest.advanceTimersByTime(60000));
+    tap('Reanudar');
+    expect(button('Ocultar el texto')).toBeDefined();
+    act(() => jest.advanceTimersByTime(1500));
+    expect(button('Ocultar el texto')).toBeDefined();
+    act(() => jest.advanceTimersByTime(700));
+    expect(button('Ocultar el texto')).toBeUndefined();
+    expect(button(story.choices[story.key])).toBeDefined();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+it('una señal sin respuesta a tiempo cuenta como fallo y explica la regla', () => {
+  jest.useFakeTimers();
+  try {
+    jest.spyOn(Math, 'random').mockReturnValue(0.63);
+    const win = jest.fn();
+    act(() => {
+      root = create(<TextGames game="switch" onWin={win} onExit={jest.fn()} initialLevel={6} />);
+    });
+    tap('Empezar');
+    const batch = textSet('switch', 6, Math.random);
+    batch.forEach((_, i) => {
+      act(() => jest.advanceTimersByTime(6100));
+      tap(i === batch.length - 1 ? 'Ver resultado' : 'Siguiente ronda');
+    });
+    expect(win).not.toHaveBeenCalled();
+    expect(button('Repetir nivel')).toBeDefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });

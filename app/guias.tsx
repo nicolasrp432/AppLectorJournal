@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../components/ui/Icon';
 import { useReader, useReaderSettings } from '../store/useReaderSettings';
 import { useTrail } from '../store/useTrail';
 import { guidance, priority, signals, strategies } from '../lib/guidance';

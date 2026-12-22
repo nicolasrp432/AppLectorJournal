@@ -1,19 +1,69 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { type Lesson, lessonTime } from '../../constants/lessons';
+import { Icon } from '../ui/Icon';
+import { lessonTime } from '../../constants/lessons';
+import { moduleTones } from '../../constants/course';
+import { hush, onVoices, say, spanishVoice } from '../../lib/narrator';
 import { useAcademy } from '../../store/useAcademy';
+import { useStudy } from '../../store/useStudy';
 import { useTrail } from '../../store/useTrail';
+import type { FilmProps } from './filmProps';
 import { font, ink, u } from './ui';
 
-export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => void }) {
+const speeds = [1, 1.25, 1.5, 0.75];
+const latest = (moments: readonly { at: number }[], time: number) =>
+  moments.reduce((found, m, i) => (m.at <= time + 0.05 ? i : found), 0);
+
+function Control({
+  label,
+  run,
+  on,
+  children,
+}: {
+  label: string;
+  run: () => void;
+  on?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={on === undefined ? undefined : { selected: on }}
+      aria-pressed={on}
+      onPress={run}
+      style={({ pressed }) => ({
+        minWidth: 42,
+        height: 44,
+        paddingHorizontal: 6,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: on ? '#FFFFFF24' : pressed ? '#FFFFFF1A' : 'transparent',
+      })}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: FilmProps) {
   const narrow = useWindowDimensions().width < 600;
   const media = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const owner = useTrail((s) => s.owner);
   const saved = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
+  const { voice, captions, speed, set } = useStudy();
   const resume = saved >= lesson.seconds ? 0 : saved;
-  const [chapter, highlight] = useState<number>();
   const playing = useRef(false);
+  const [clock, tick] = useState(resume);
+  const [active, activate] = useState(false);
+  const [full, fill] = useState(false);
+  const speakable = React.useSyncExternalStore(
+    onVoices,
+    () => !!spanishVoice(),
+    () => false,
+  );
   const checkpoint = React.useCallback(
     (video: HTMLVideoElement) => {
       if (owner && playing.current && !video.error) {
@@ -32,11 +82,15 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
     const background = () => {
       if (document.hidden) video?.pause();
     };
+    const resized = () => fill(!!document.fullscreenElement);
     document.addEventListener('visibilitychange', background);
+    document.addEventListener('fullscreenchange', resized);
     return () => {
       document.removeEventListener('visibilitychange', background);
+      document.removeEventListener('fullscreenchange', resized);
       if (video) checkpoint(video);
       video?.pause();
+      hush();
     };
   }, [checkpoint]);
   const play = (at: number) => {
@@ -44,159 +98,316 @@ export function LessonFilm({ lesson, onFail }: { lesson: Lesson; onFail: () => v
     if (!video) return;
     warn(false);
     video.currentTime = at;
+    tick(at);
+    video.playbackRate = speed;
     video.play().catch((e) => {
       if (e.name !== 'AbortError') warn(true);
     });
   };
+  const toggle = () => {
+    const video = media.current;
+    if (!video) return;
+    if (!started || ended) play(ended ? 0 : resume);
+    else if (video.paused) play(video.currentTime);
+    else video.pause();
+  };
+  const expand = () => {
+    const video = media.current as
+      | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+      | null;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else if (frame.current?.requestFullscreen)
+      void frame.current.requestFullscreen().catch(() => {});
+    else video?.webkitEnterFullscreen?.();
+  };
+  const skip = (delta: number) =>
+    play(Math.min(lesson.seconds - 0.5, Math.max(0, (media.current?.currentTime ?? 0) + delta)));
+  useEffect(() => {
+    if (control) control.current = { seek: play, pause: () => media.current?.pause() };
+  });
+  useEffect(() => {
+    if (media.current) media.current.playbackRate = speed;
+  }, [speed]);
+  useEffect(() => {
+    const track = media.current?.textTracks?.[0];
+    if (track) track.mode = captions ? 'showing' : 'hidden';
+  }, [captions, started]);
+
+  const line = latest(lesson.cues ?? [], clock);
+  useEffect(() => {
+    const text = lesson.cues?.[line]?.text;
+    if (voice && speakable && active && text) say(text.replace(/ \/ /g, ', '), speed);
+    else hush();
+  }, [voice, speakable, active, line, speed, lesson]);
+
+  const keys = useRef<(e: KeyboardEvent) => void>(undefined);
+  useEffect(() => {
+    keys.current = (e) => {
+      const target = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Clicking a control leaves the focus on it: letters must keep working, while Space
+      // still presses that control and the arrows still move between tabs.
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable) return;
+      const role = target.getAttribute('role');
+      if (e.key === ' ' && (role || /^(BUTTON|A)$/.test(target.tagName))) return;
+      if (e.key.startsWith('Arrow') && role === 'tab') return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const act = {
+        ' ': toggle,
+        k: toggle,
+        ArrowLeft: () => skip(-5),
+        ArrowRight: () => skip(5),
+        f: expand,
+        c: () => set({ captions: !captions }),
+      }[e.key];
+      if (!act) return;
+      e.preventDefault();
+      act();
+    };
+  });
+  useEffect(() => {
+    if (!room) return;
+    const listen = (e: KeyboardEvent) => keys.current?.(e);
+    document.addEventListener('keydown', listen);
+    return () => document.removeEventListener('keydown', listen);
+  }, [room]);
+
+  const tone = moduleTones[lesson.module ?? 'bases'];
+  const chapter = latest(lesson.chapters, clock);
+  const played = Math.min(100, (clock / lesson.seconds) * 100);
   return (
     <View style={{ gap: 14 }}>
       <div
+        ref={frame}
         style={{
-          position: 'relative',
-          background: '#142D25',
-          borderRadius: 18,
+          background: '#0A1613',
+          borderRadius: full || (room && narrow) ? 0 : 24,
           overflow: 'hidden',
-          aspectRatio: '16 / 9',
           width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
         }}
       >
-        <video
-          ref={media}
-          aria-label={lesson.title}
-          controls={started && !ended}
-          playsInline
-          preload="metadata"
-          style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
-          poster={lesson.poster}
-          src={lesson.src}
-          onError={onFail}
-          onPlay={() => {
-            playing.current = true;
-            begin(true);
-            finish(false);
-          }}
-          onPause={(e) => checkpoint(e.currentTarget)}
-          onEnded={(e) => {
-            checkpoint(e.currentTarget);
-            finish(true);
-          }}
-          onTimeUpdate={(e) => {
-            const time = e.currentTarget.currentTime;
-            if (Math.abs(Math.floor(time) - saved) >= 2) checkpoint(e.currentTarget);
-            highlight(lesson.chapters.reduce((selected, c, i) => (c.at <= time ? i : selected), 0));
+        <style>{`video::cue{background:rgba(6,18,15,.82);color:#fff;font-family:Lexend_500Medium,sans-serif;line-height:1.35}
+.film-seek{appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer;display:block}
+.film-seek::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:var(--rail)}
+.film-seek::-moz-range-track{height:6px;border-radius:6px;background:var(--rail)}
+.film-seek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;margin-top:-5px;border:0}
+.film-seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:0}
+.film-seek:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:8px}`}</style>
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            aspectRatio: '16 / 9',
+            ...(full ? { flex: '1 1 0', minHeight: 0, aspectRatio: 'auto' } : {}),
           }}
         >
-          {lesson.captions && (
-            <track kind="captions" label="Español" srcLang="es" src={lesson.captions} default />
-          )}
-        </video>
-        {(!started || ended) && (
-          <button
-            type="button"
-            aria-label={
-              ended || saved >= lesson.seconds
-                ? 'Repetir clase'
-                : resume
-                  ? 'Reanudar desde ' + lessonTime(resume)
-                  : 'Reproducir clase'
-            }
-            onClick={() => play(ended ? 0 : resume)}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              cursor: 'pointer',
-              paddingLeft: '10%',
-              alignItems: 'center',
-              border: 0,
-              background: 'linear-gradient(90deg,rgba(8,33,26,0.28), transparent 38%)',
+          <video
+            ref={media}
+            aria-label={lesson.title}
+            playsInline
+            preload="metadata"
+            style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
+            poster={lesson.poster}
+            src={lesson.src}
+            onClick={toggle}
+            onError={onFail}
+            onPlay={() => {
+              playing.current = true;
+              begin(true);
+              finish(false);
+              activate(true);
+            }}
+            onPause={(e) => {
+              activate(false);
+              checkpoint(e.currentTarget);
+            }}
+            onEnded={(e) => {
+              activate(false);
+              checkpoint(e.currentTarget);
+              finish(true);
+              onEnd?.();
+            }}
+            onTimeUpdate={(e) => {
+              const time = e.currentTarget.currentTime;
+              if (playing.current && Math.abs(Math.floor(time) - saved) >= 2)
+                checkpoint(e.currentTarget);
+              tick(time);
+              onTime?.(time);
             }}
           >
-            <span
+            {lesson.captions && (
+              <track kind="captions" label="Español" srcLang="es" src={lesson.captions} />
+            )}
+          </video>
+          {(!started || ended) && (
+            <button
+              type="button"
+              aria-label={
+                ended || saved >= lesson.seconds
+                  ? 'Repetir clase'
+                  : resume
+                    ? 'Reanudar desde ' + lessonTime(resume)
+                    : 'Reproducir clase'
+              }
+              onClick={() => play(ended ? 0 : resume)}
               style={{
-                display: 'grid',
-                placeItems: 'center',
-                borderRadius: '50%',
-                width: 'clamp(48px, 10vw, 72px)',
-                aspectRatio: '1',
-                background: '#14382E',
-                border: '2px solid #FFF6D6',
-                boxShadow: '0 4px 20px #0004',
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                cursor: 'pointer',
+                padding: narrow ? 14 : 24,
+                alignItems: 'flex-end',
+                border: 0,
+                background: 'linear-gradient(0deg,rgba(4,14,11,0.55), transparent 46%)',
               }}
             >
-              <Ionicons
-                name={ended || saved >= lesson.seconds ? 'refresh' : 'play'}
-                size={25}
-                color="white"
-              />
-            </span>
-            {!!resume && !ended && (
               <span
                 style={{
-                  position: 'absolute',
-                  bottom: 10,
-                  left: 10,
-                  background: '#14382E',
-                  color: 'white',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  borderRadius: 40,
+                  padding: narrow ? '11px 18px 11px 14px' : '15px 26px 15px 20px',
+                  background: tone.accent,
+                  color: '#10241E',
                   fontFamily: font.bodyBold,
-                  fontSize: 13,
-                  padding: '6px 10px',
-                  borderRadius: 14,
+                  fontSize: narrow ? 15 : 18,
                 }}
               >
-                Seguir · {lessonTime(resume)}
+                <Icon
+                  name={ended || saved >= lesson.seconds ? 'refresh' : 'play'}
+                  size={narrow ? 20 : 24}
+                  color="#10241E"
+                />
+                {ended || saved >= lesson.seconds
+                  ? 'Repetir'
+                  : resume
+                    ? 'Seguir desde ' + lessonTime(resume)
+                    : 'Ver clase'}
               </span>
+            </button>
+          )}
+        </div>
+        <div style={{ padding: narrow ? '2px 8px 6px' : '6px 16px 10px' }}>
+          <input
+            className="film-seek"
+            type="range"
+            min={0}
+            max={lesson.seconds}
+            step={0.5}
+            value={clock}
+            aria-label="Momento de la clase"
+            aria-valuetext={lessonTime(clock) + ' de ' + lessonTime(lesson.seconds)}
+            onChange={(e) => play(Number(e.currentTarget.value))}
+            style={
+              {
+                '--rail': `linear-gradient(90deg,${tone.accent} ${played}%,#FFFFFF33 ${played}%)`,
+              } as React.CSSProperties
+            }
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: narrow ? 0 : 4 }}>
+            <Control label={active ? 'Pausar' : 'Reproducir'} run={toggle}>
+              <Icon name={active ? 'pause' : 'play'} size={23} color="#FFFFFF" />
+            </Control>
+            <Control label="Retroceder 10 segundos" run={() => skip(-10)}>
+              <Text style={{ color: 'white', fontFamily: font.bodyBold, fontSize: 14 }}>−10</Text>
+            </Control>
+            <Text
+              numberOfLines={1}
+              style={{
+                color: '#C9D6CE',
+                fontFamily: font.body,
+                fontSize: 13,
+                flex: 1,
+                paddingLeft: 4,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {lessonTime(clock)}
+              {narrow
+                ? ''
+                : ' / ' + lessonTime(lesson.seconds) + '  ·  ' + lesson.chapters[chapter].label}
+            </Text>
+            {speakable && lesson.cues && (
+              <Control
+                label={voice ? 'Quitar la narración' : 'Escuchar con la voz del dispositivo'}
+                on={voice}
+                run={() => set({ voice: !voice })}
+              >
+                <View style={[u.row, { gap: 6 }]}>
+                  <Icon name="volume-high-outline" size={22} color="#FFFFFF" />
+                  {!narrow && (
+                    <Text style={{ color: 'white', fontFamily: font.body, fontSize: 14 }}>
+                      Narración
+                    </Text>
+                  )}
+                </View>
+              </Control>
             )}
-          </button>
-        )}
+            {lesson.captions && (
+              <Control
+                label={captions ? 'Quitar subtítulos' : 'Poner subtítulos'}
+                on={captions}
+                run={() => set({ captions: !captions })}
+              >
+                <Icon name="captions-outline" size={23} color="#FFFFFF" />
+              </Control>
+            )}
+            <Control
+              label={'Velocidad ' + String(speed).replace('.', ',') + '. Cambiar'}
+              run={() => set({ speed: speeds[(speeds.indexOf(speed) + 1) % speeds.length] })}
+            >
+              <Text style={{ color: 'white', fontFamily: font.bodyBold, fontSize: 14 }}>
+                {String(speed).replace('.', ',')}×
+              </Text>
+            </Control>
+            <Control label={full ? 'Salir de pantalla completa' : 'Pantalla completa'} run={expand}>
+              <Icon name={full ? 'contract-outline' : 'expand-outline'} size={22} color="#FFFFFF" />
+            </Control>
+          </View>
+        </div>
       </div>
       {error && (
-        <Text accessibilityRole="alert" style={u.note}>
-          Pulsa reproducir de nuevo o consulta la transcripción.
+        <Text accessibilityRole="alert" style={[u.note, room && { color: '#FFFFFF' }]}>
+          Pulsa reproducir de nuevo o consulta el guion.
         </Text>
       )}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {lesson.chapters.map(({ at, label }, i) => {
-          const selected =
-            chapter === undefined
-              ? at <= resume && (lesson.chapters[i + 1]?.at ?? lesson.seconds) > resume
-              : chapter === i;
-          return (
-            <Pressable
-              key={at}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              accessibilityLabel={label + ' desde ' + lessonTime(at)}
-              onPress={() => play(at)}
-              style={({ pressed }) => ({
-                flexGrow: 1,
-                flexBasis: narrow ? '45%' : lesson.chapters.length === 5 ? '17%' : '21%',
-                minHeight: 52,
-                justifyContent: 'center',
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 12,
-                backgroundColor: selected ? ink : pressed ? '#E2E8DA' : '#F0EDE3',
-              })}
-            >
-              <Text
-                style={{
-                  fontFamily: font.bodyBold,
-                  fontSize: 12,
-                  color: selected ? '#FFD78D' : '#84421C',
-                }}
+      {!room && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {lesson.chapters.map(({ at, label }, i) => {
+            const selected = chapter === i;
+            return (
+              <Pressable
+                key={at}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label + ' desde ' + lessonTime(at)}
+                onPress={() => play(at)}
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  justifyContent: 'center',
+                  paddingHorizontal: 14,
+                  borderRadius: 22,
+                  backgroundColor: selected ? ink : pressed ? '#E2E8DA' : '#F0EFE6',
+                })}
               >
-                {lessonTime(at)}
-              </Text>
-              <Text
-                style={{ fontFamily: font.bodyBold, fontSize: 14, color: selected ? 'white' : ink }}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  style={{
+                    fontFamily: font.bodyBold,
+                    fontSize: 13,
+                    color: selected ? 'white' : ink,
+                  }}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }

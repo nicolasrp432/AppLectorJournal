@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { usePracticeLog, useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { useTrail } from '../../store/useTrail';
 import { compareVisual } from '../../lib/guidance';

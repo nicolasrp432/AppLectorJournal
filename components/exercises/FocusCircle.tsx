@@ -7,7 +7,7 @@ import Animated, {
   withRepeat,
   withSequence,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { MascotChar } from '../ui/MascotChar';
 import { COLORS } from '../../constants/colors';

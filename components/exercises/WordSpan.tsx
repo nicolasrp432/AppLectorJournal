@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet, Dimensions } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, withSpring, withRepeat, withSequence, Easing,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickWords } from '../../constants/passages';
 import { COLORS } from '../../constants/colors';

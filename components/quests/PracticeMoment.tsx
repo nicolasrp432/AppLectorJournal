@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { Daylight } from './Daylight';
 import { Guide, type GuideMood } from './Guide';
 import { u, ink, useReduced } from './ui';

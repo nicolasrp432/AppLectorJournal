@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { useDevice } from '../../lib/offline';
 import { useTrail } from '../../store/useTrail';
 import { u } from './ui';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from './Icon';
 import { useProfileStore } from '../../store/useProfileStore';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';

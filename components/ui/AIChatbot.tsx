@@ -3,7 +3,7 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from './Icon';
 import { extended } from '../../lib/learningPlan';
 import { usePlan } from '../quests/LearningPlan';
 import { EXERCISES } from '../../constants/exercises';

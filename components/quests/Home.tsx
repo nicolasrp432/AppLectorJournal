@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { router } from 'expo-router';
 import { challenge, expeditionXP } from '../../lib/expedition';
 import { QUESTS } from '../../constants/quests';

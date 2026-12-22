@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { icons, SymbolView } from './VisualSymbol';
 import { ExerciseDemo } from './ExerciseDemo';
 import { attentionRound, ringParts } from '../../lib/training';

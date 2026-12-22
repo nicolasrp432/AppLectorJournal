@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import {
   type Signal,
   type Trial,
@@ -8,10 +8,14 @@ import {
   rules,
   weather,
   goal,
+  limit,
   textSet,
   explain,
 } from '../../lib/textGames';
-import { Coach, Segment } from './Coach';
+import { Coach } from './Coach';
+import { Countdown } from './Countdown';
+import { LevelPicker } from './LevelPicker';
+import { isLevel, maxLevel } from '../../lib/levels';
 import { Button, Link, Reveal, font, ink, serif, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 
@@ -21,6 +25,25 @@ type Props = {
   onExit: () => void;
   onTutor?: () => void;
   initialLevel?: number;
+  best?: number;
+};
+const steps: Record<TextGame, string[]> = {
+  intruder: [
+    'Historias de tres frases.',
+    'Historias de cuatro frases.',
+    'Historias de cinco frases.',
+    'Seis frases y un solo cambio.',
+    'Siete frases, con tiempo para una lectura.',
+    'Con reloj, y puede que nada haya cambiado.',
+  ],
+  switch: [
+    'Dos reglas y dos respuestas.',
+    'Tres respuestas y más señales.',
+    'Llega la tercera regla, la inicial.',
+    'Tres reglas y cinco respuestas.',
+    'Seis respuestas y siete segundos por señal.',
+    'Una cuarta regla, busca la pista que se repite. Seis segundos.',
+  ],
 };
 function Forecast({ signal }: { signal: Signal }) {
   const [symbol, word, letter] = signal.values;
@@ -83,21 +106,25 @@ function Intro({ memory, level }: { memory: boolean; level: number }) {
       ) : (
         <>
           <Reveal reduced={reduced} key={rule}>
-            <Forecast signal={{ rule, values: level === 3 ? [0, 1, 2] : [0, 1] }} />
+            <Forecast
+              signal={{ rule, values: rule === 3 ? [2, 1, 2] : level >= 3 ? [0, 1, 2] : [0, 1] }}
+            />
           </Reveal>
           <View style={[u.between, { flexWrap: 'wrap' }]}>
             <Text style={s.caption} accessibilityLiveRegion="polite">
-              Toca «{weather[rule][0]}»
+              Toca «{weather[rule === 3 ? 2 : rule][0]}»
             </Text>
             <Link
               label="Cambiar regla"
               icon="swap-horizontal-outline"
-              run={() => setRule((rule + 1) % (level === 3 ? 3 : 2))}
+              run={() => setRule((rule + 1) % (level === 6 ? 4 : level >= 3 ? 3 : 2))}
             />
           </View>
-          {level === 3 && (
+          {level >= 3 && (
             <Text style={u.note}>
-              La inicial N indica «Nube». Elige la palabra que empieza por esa letra.
+              {rule === 3
+                ? 'La nube y la inicial N dicen lo mismo. La palabra intenta distraerte.'
+                : 'La inicial N indica «Nube». Elige la palabra que empieza por esa letra.'}
             </Text>
           )}
         </>
@@ -108,11 +135,13 @@ function Intro({ memory, level }: { memory: boolean; level: number }) {
 export function TextGames(props: Props) {
   return <Session key={props.game} {...props} />;
 }
-function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
-  const [level, setLevel] = useState(initialLevel);
+function Session({ game, initialLevel = 1, best = 0, onWin, onExit, onTutor }: Props) {
+  const [level, setLevel] = useState(isLevel(initialLevel) ? initialLevel : 1);
+  const left = useRef<number>(undefined);
   const [trials, deal] = useState<Trial[]>([]);
   const [index, move] = useState(0);
   const [hits, score] = useState(0);
+  // -1 records a signal that ran out of time.
   const [chosen, pick] = useState<number>();
   const [stage, show] = useState<'intro' | 'read' | 'answer' | 'feedback' | 'finish'>('intro');
   const [paused, pause] = useState(false);
@@ -124,6 +153,7 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
   const playing = stage !== 'intro' && stage !== 'finish';
   const { total, required } = goal(game, level);
   const trial = trials[index];
+  const seconds = trial ? limit(trial, level) : 0;
   const won = hits >= required;
   const last = index === total - 1;
   const review = stage === 'feedback';
@@ -139,6 +169,7 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
   }, [stage, paused, index]);
   function open(n: number) {
     locked.current = false;
+    left.current = undefined;
     move(n);
     pick(undefined);
     show(memory ? 'read' : 'answer');
@@ -183,14 +214,16 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
               </View>
             ) : stage === 'intro' ? (
               <>
-                <Segment
-                  values={['Nivel 1', 'Nivel 2', 'Nivel 3']}
-                  selected={level - 1}
-                  onChange={(i) => setLevel(i + 1)}
+                <LevelPicker
+                  level={level}
+                  best={best}
+                  note={steps[game][level - 1]}
+                  onChange={setLevel}
                 />
                 <Intro key={level} memory={memory} level={level} />
                 <Text style={u.note}>
-                  Acierta {required} de {total} {memory ? 'historias' : 'señales'} a tu ritmo.
+                  Acierta {required} de {total} {memory ? 'historias' : 'señales'}
+                  {level < 5 ? ' a tu ritmo.' : '. Puedes pausar cuando quieras.'}
                 </Text>
                 <Button
                   label={memory ? 'Leer la primera historia' : 'Empezar'}
@@ -216,11 +249,11 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
                         : 'Antes de responder, dime en voz baja qué regla toca. Vuelve a leerla en cada señal.'
                   }
                 />
-                {won && level < 3 && (
+                {won && level < maxLevel && (
                   <Button label={'Jugar nivel ' + (level + 1)} run={() => start(level + 1)} />
                 )}
                 <Button
-                  secondary={won && level < 3}
+                  secondary={won && level < maxLevel}
                   icon="refresh"
                   label="Repetir nivel"
                   run={() => start(level)}
@@ -242,6 +275,9 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
                 </View>
                 {stage === 'read' && trial.game === 'intruder' ? (
                   <>
+                    {!!seconds && (
+                      <Countdown seconds={seconds} left={left} onEnd={() => show('answer')} />
+                    )}
                     <View style={[u.card, s.forecast]}>
                       <Text style={s.caption}>{trial.passage.title}</Text>
                       <Text style={s.read}>{trial.passage.text}</Text>
@@ -254,11 +290,18 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
                   </>
                 ) : (
                   <>
+                    {trial.game === 'switch' && !!seconds && !review && (
+                      <Countdown seconds={seconds} left={left} onEnd={() => answer(-1)} />
+                    )}
                     {trial.game === 'switch' ? (
                       <Forecast signal={trial.signal} />
                     ) : (
                       <Text style={s.caption}>
-                        {review ? 'La frase inventada' : '¿Qué frase ha cambiado?'}
+                        {review
+                          ? trial.passage.original
+                            ? 'La frase inventada'
+                            : 'Nada había cambiado'
+                          : '¿Qué frase ha cambiado?'}
                       </Text>
                     )}
                     <View style={memory ? { gap: 8 } : s.grid}>
@@ -311,6 +354,7 @@ function Session({ game, initialLevel = 1, onWin, onExit, onTutor }: Props) {
                     {review && chosen !== undefined && (
                       <>
                         <Text accessibilityLiveRegion="polite" style={u.body}>
+                          {chosen < 0 ? 'Se acabó el tiempo. ' : ''}
                           {explain(trial, chosen)}
                         </Text>
                         <Button

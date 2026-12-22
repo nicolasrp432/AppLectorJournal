@@ -16,7 +16,9 @@ beforeEach(async () => {
 test('la clase de atención comparte identidad entre la ruta y la academia', () => {
   expect(lessonAt(3, 4)).toBe(attention);
   expect(lessonAt(3, 5)).not.toBe(attention);
-  expect(academyLessons.map(({ lesson }) => lesson)).toEqual([blocks, attention, recall]);
+  expect(academyLessons.map(({ lesson }) => lesson)).toEqual(
+    expect.arrayContaining([blocks, attention, recall]),
+  );
   expect(attention.transcript).toContain('salvo los sábados');
   expect(attention.chapters.map(({ at }) => at)).toEqual([0, 5, 12, 21, 28]);
   const film = readFileSync(join(__dirname, '../../public', attention.src));

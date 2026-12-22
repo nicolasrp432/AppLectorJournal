@@ -13,7 +13,7 @@ import {
 } from '../../lib/memoLearning';
 import { Link, Reveal, font, u, useReduced } from '../quests/ui';
 import { useAppearance } from '../quests/useAppearance';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { COLORS } from '../../constants/colors';
 
 export function useEvidence(owner: string, cards: ReadingIdea[]) {

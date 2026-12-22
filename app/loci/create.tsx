@@ -4,7 +4,7 @@ import {
   TextInput, ActivityIndicator, Image, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../../components/ui/Icon';
 import { router } from 'expo-router';
 import { useLociStore } from '../../store/useLociStore';
 import { MascotChar } from '../../components/ui/MascotChar';

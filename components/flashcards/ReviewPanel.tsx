@@ -4,7 +4,7 @@ import { MemoCheck, Comparison } from './MemoCheck';
 import { COLORS } from '../../constants/colors';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import type { Grade } from '../../lib/cardScheduler';
 import { Button, Meter, Reveal, font, ink, teal, u, useReduced } from '../quests/ui';
 import { useAppearance } from '../quests/useAppearance';

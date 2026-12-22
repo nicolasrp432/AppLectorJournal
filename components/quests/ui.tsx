@@ -1,17 +1,18 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons, type IconName } from '../ui/Icon';
 import { useReader } from '../../store/useReaderSettings';
 import { useTrail } from '../../store/useTrail';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import { useAppearance } from './useAppearance';
 import { FONTS } from '../../constants/typography';
 
+export const hair = '#DEDCCF';
 export const ink = '#122F29', sub = '#586962', teal = '#123E34', green = teal, paper = '#F9F8F2';
 export const serif = Platform.OS==='android'?'serif':'Georgia';
 export const font = FONTS;
-export type Icon = React.ComponentProps<typeof Ionicons>['name'];
+export type Icon = IconName;
 // One OS subscription for the entire tree, including buttons in inactive tabs.
 const media = Platform.OS === 'web' && typeof window !== 'undefined'
   ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;

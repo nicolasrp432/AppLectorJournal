@@ -4,7 +4,7 @@ import {
   Platform, ActivityIndicator, Alert, Dimensions
 } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from './Icon';
 import { useSubscriptionStore } from '../../store/useSubscriptionStore';
 import * as haptics from '../../lib/haptics';
 import { COLORS } from '../../constants/colors';

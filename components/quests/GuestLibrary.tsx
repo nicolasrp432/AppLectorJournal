@@ -9,7 +9,7 @@ import { StoryReader } from './StoryReader';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QUESTS } from '../../constants/quests';
 import { Dictation } from '../ui/Dictation';

@@ -98,6 +98,35 @@ it('combina máximos de cuatro retos al activar sin duplicar la práctica ni mod
   expect(read).toHaveBeenCalledTimes(2);
   expect(train).toHaveBeenCalledTimes(1);
 });
+it('una tabla que aún admite tres niveles guarda el tercero y conserva el sexto en el dispositivo', async () => {
+  write.mockResolvedValueOnce({ error: { code: '23514' } });
+  recordDiscovery(owner, 'radar', 6, 20);
+  recordDiscovery(owner, 'tray', 2, 30);
+  await enable();
+  expect(upsert).toHaveBeenCalledTimes(2);
+  expect(upsert).toHaveBeenLastCalledWith(
+    [
+      { user_id: owner, game: 'tray', level: 2 },
+      { user_id: owner, game: 'radar', level: 3 },
+    ],
+    expect.anything(),
+  );
+  expect(useDetourStatus.getState().status).toBe('ok');
+  expect(data().discoveries).toEqual({ radar: 6, tray: 2 });
+  // The next exchange has nothing lower to send again.
+  read.mockResolvedValue({
+    data: [
+      { game: 'tray', level: 2 },
+      { game: 'radar', level: 3 },
+    ],
+  });
+  write.mockResolvedValueOnce({ error: { code: '23514' } });
+  await act(async () => refreshTraining());
+  await tick();
+  expect(upsert).toHaveBeenCalledTimes(3);
+  expect(useDetourStatus.getState().status).toBe('ok');
+  expect(data().discoveries).toEqual({ radar: 6, tray: 2 });
+});
 it('una tabla todavía no publicada no bloquea el intercambio de training_events', async () => {
   read.mockResolvedValueOnce({ error: { code: 'PGRST205' } });
   recordDiscovery(owner, 'radar', 2, 200);

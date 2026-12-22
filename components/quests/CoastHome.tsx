@@ -5,7 +5,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Modal,
   Platform,
   Pressable,
@@ -17,7 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { coastState, coastXP } from '../../lib/coast';
 import { useTrail } from '../../store/useTrail';
 import { addAttempts, useReader, useReaderSettings } from '../../store/useReaderSettings';
@@ -32,19 +31,19 @@ import { CoastReward } from './CoastReward';
 import { lessonAt } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Practice } from './Practice';
+import { WorldScene } from './WorldScene';
 import { HarborMap } from './HarborMap';
 import { isDetour, type Detour } from '../../lib/harbor';
 import { worldState, worldExercise } from '../../lib/worlds';
 import { type MapWorld, worldThemes } from './worldKit';
 import { WorldStage, routes } from './WorldStage';
 import { coastSteps } from './coastSteps';
-import { Button, Link, font, ink, serif, u, useNow, useReduced, Reveal } from './ui';
+import { Button, Link, font, hair, ink, serif, u, useNow, useReduced, Reveal } from './ui';
 import * as haptics from '../../lib/haptics';
 
 type Panel = Detour | 'detail' | 'worlds' | 'tour' | 'valley' | 'exercise' | 'reward';
 const destinations = [1, 2, 3, 4, 5, 6] as const;
 const pad = (n: number) => String(n).padStart(2, '0');
-const hair = '#DEDCCF';
 function Sheet({ children, close }: { children: React.ReactNode; close: () => void }) {
   const { paper } = useAppearance();
   const reduced = useReduced();
@@ -472,7 +471,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
         style={{
           flex: 1,
           width: '100%',
-          maxWidth: 1280,
+          maxWidth: 1122,
           alignSelf: 'center',
           flexDirection: wide ? 'row' : 'column',
         }}
@@ -501,7 +500,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
               <AdventureBar shop={shop} />
             </View>
           )}
-          <View style={{paddingHorizontal:landscape||width<360?10:wide?30:17, paddingTop:wide&&!landscape?12:0,paddingBottom:compact?4:9}}>
+          <View style={{paddingHorizontal:landscape||width<360?10:wide?4:17, paddingTop:wide&&!landscape?12:0,paddingBottom:compact?4:9}}>
             <RouteToolbar world={world} title={theme.title} completed={route.completed} total={12} open={()=>set('worlds')}/>
             {(failed || error) && (
               <Text style={u.note} accessibilityRole="alert">
@@ -611,7 +610,6 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                   ? {
                       title: 'El valle de las pistas',
                       focus: 'Comprensión aplicada',
-                      art: require('../../assets/quests/bakery.jpg'),
                       color: ink,
                     }
                   : worldThemes[id];
@@ -644,11 +642,9 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                     },
                   ]}
                 >
-                  <Image
-                    source={place.art}
-                    accessible={false}
-                    style={{ width: width < 360 ? 54 : 72, height: 68 }}
-                  />
+                  <View style={{ width: width < 360 ? 58 : 88, height: 74, overflow: 'hidden' }}>
+                    <WorldScene world={id} width={width < 360 ? 58 : 88} height={74} tall={270} from={0.62} />
+                  </View>
                   <View style={{ flex: 1, gap: 3, paddingVertical: 6 }}>
                     <Text
                       style={[

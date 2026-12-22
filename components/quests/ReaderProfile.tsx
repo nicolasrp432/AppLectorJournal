@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
 import { useReader, useReaderSettings } from '../../store/useReaderSettings';

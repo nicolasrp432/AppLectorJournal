@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { router } from 'expo-router';
 import { SerialLink } from './SerialLink';
 import type { SerialWorld } from '../../lib/serials';

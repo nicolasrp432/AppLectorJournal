@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { frame, wordList, type ReadingMode } from '../../lib/readingModes';
 import { readingLoad } from '../../lib/adaptive';
 import { readings, paceStep } from '../../lib/practice';

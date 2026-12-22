@@ -5,7 +5,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,8 +12,10 @@ import {
   View,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { WorldScene } from './WorldScene';
+import { useAppearance } from './useAppearance';
 import { MapPreview } from './MapPreview';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import Svg, { Path } from 'react-native-svg';
 import { QUESTS } from '../../constants/quests';
 import { valleyLayout, type valleySelection } from '../../lib/valleyMap';
@@ -40,6 +41,7 @@ export function ValleyMap({ selection, onChoose, paused, reduced }: Props) {
   const [preview, play] = useState(false);
   const [book, page] = useState<number>();
   const atlas = landscape(5, status.filter((s) => s.done).length, useReader().journal);
+  const { paper } = useAppearance();
   const focused = useIsFocused();
   const animate = focused && !paused && !reduced;
   const pulse = useRef(new Animated.Value(0)).current;
@@ -94,7 +96,7 @@ export function ValleyMap({ selection, onChoose, paused, reduced }: Props) {
 
   return (
     <View
-      style={s.wrap}
+      style={[s.wrap, { backgroundColor: paper }]}
       onLayout={(e) => {
         const { width, height } = e.nativeEvent.layout;
         measure({ width, height });
@@ -114,12 +116,7 @@ export function ValleyMap({ selection, onChoose, paused, reduced }: Props) {
               move(Math.abs(y - center) > height * 0.53);
             }}
           >
-            <Image
-              accessible={false}
-              style={{ width, height: total, position: 'absolute' }}
-              resizeMode="stretch"
-              source={require('../../assets/quests/atlas5.jpg')}
-            />
+            <WorldScene world={5} width={width} height={total} />
             <Scenery
               atlas={atlas}
               width={width}
@@ -271,7 +268,7 @@ export function ValleyMap({ selection, onChoose, paused, reduced }: Props) {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: '#F7E5C5', overflow: 'hidden' },
+  wrap: { flex: 1, overflow: 'hidden' },
   stop: { position: 'absolute', alignItems: 'center', gap: 6 },
   seal: {
     borderRadius: 42,

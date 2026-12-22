@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { activityReport, asLocalDate, calendarWindow } from '../../lib/activity';
 import { useReader } from '../../store/useReaderSettings';
 import { useAppearance } from './useAppearance';

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, AppState, Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { router } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { supabase } from '../../lib/supabase';

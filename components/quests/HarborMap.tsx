@@ -6,15 +6,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { WorldScene } from './WorldScene';
 import { MapPreview } from './MapPreview';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../ui/Icon';
 import { useIsFocused } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { cameraY, harborLayout, trace } from '../../lib/harbor';
@@ -22,7 +22,8 @@ import type { Detour } from '../../lib/harbor';
 import { useReader } from '../../store/useReaderSettings';
 import { Guide } from './Guide';
 import { worldThemes, type WorldStep, type MapWorld } from './worldKit';
-import { Weather, RouteStroke, plates } from './CoastMap';
+import { Weather, RouteStroke } from './CoastMap';
+import { useAppearance } from './useAppearance';
 import { font, useReduced } from './ui';
 import * as haptics from '../../lib/haptics';
 
@@ -173,10 +174,10 @@ function Tide({ width, total }: { width: number; total: number }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {[
-        [0.84, 0.113],
-        [0.82, 0.33],
-        [0.9, 0.441],
-        [0.79, 0.616],
+        [0.84, 0.13],
+        [0.88, 0.27],
+        [0.9, 0.46],
+        [0.86, 0.6],
       ].map(([x, y], i) => {
         const t = Animated.modulo(Animated.add(cycle, i * 0.29), 1);
         return (
@@ -216,7 +217,7 @@ function Tide({ width, total }: { width: number; total: number }) {
         style={{
           position: 'absolute',
           left: width * 0.86 - 17,
-          top: total * 0.721 - 17,
+          top: total * 0.742 - 17,
           width: 34,
           height: 34,
           borderRadius: 17,
@@ -272,6 +273,7 @@ export function HarborMap({
   const [away, setAway] = useState(false);
   const index = stepOf(completed);
   const previous = useRef(index);
+  const { paper } = useAppearance();
   const motion = focused && !paused && !reduced;
   const target = cameraY(points[index].y, height, total);
   const home = (animated: boolean) => scroll.current?.scrollTo({ y: target, animated });
@@ -303,7 +305,14 @@ export function HarborMap({
   const solid = trip && !preview ? trip.start : index;
   return (
     <View
-      style={{ flex: 1, marginHorizontal:10, borderRadius:26, overflow: 'hidden', backgroundColor: world === 6 ? '#0E1E3C' : '#FBECC6' }}
+      style={{
+        flex: 1,
+        overflow: 'hidden',
+        // Daylight worlds melt into the page. The night sky is the only one with an edge.
+        ...(world === 6
+          ? { marginHorizontal: 10, borderRadius: 26, backgroundColor: '#0F1B3B' }
+          : { backgroundColor: paper, borderRadius: width >= 560 ? 28 : 0 }),
+      }}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         measure({ width: w, height: h });
@@ -323,12 +332,7 @@ export function HarborMap({
             }}
             contentContainerStyle={{ height: total }}
           >
-            <Image
-              accessible={false}
-              source={plates[world]}
-              resizeMode="stretch"
-              style={{ width, height: total, position: 'absolute' }}
-            />
+            <WorldScene world={world} width={width} height={total} />
             <Scenery
               atlas={atlas}
               width={width}
