@@ -1,6 +1,8 @@
 import { vividChoices, vividThemes } from '../../constants/vividThemes';
-import React, { useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Image,
   View,
   Text,
@@ -16,6 +18,7 @@ import { useReaderSettings } from '../../store/useReaderSettings';
 import { useAdventureWeek } from './AdventureBar';
 import { useTrail } from '../../store/useTrail';
 import { milestones } from '../../lib/expedition';
+import { refreshShop } from '../../store/useAccountSync';
 import { settleXP } from '../../store/useReaderXP';
 import { REWARDS } from '../../constants/rewards';
 import { useProfileStore } from '../../store/useProfileStore';
@@ -118,6 +121,27 @@ export function Collection({ onBack }: { onBack: () => void }) {
   const earned = (id: string) => !guest && profile?.id === owner && owned.includes(id);
   const { owned, redeem } = useRewardsStore();
   const { best } = useAdventureWeek();
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused || guest || !owner) return;
+    const sync = () => {
+      if (processing.current || AppState.currentState === 'background') return;
+      void refreshShop(owner).catch(() => undefined);
+    };
+    sync();
+    const timer = setInterval(sync, 25000);
+    return () => clearInterval(timer);
+  }, [focused, guest, owner]);
+
+  // A notice or confirmation must not contradict a newer selection.
+  useEffect(() => {
+    if (confirm && owned.includes(confirm.id)) setConfirm(undefined);
+  }, [confirm, owned]);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(''), 5000);
+    return () => clearTimeout(timer);
+  }, [message]);
   const locked = (r: RewardItem) =>
     !!r.locked &&
     (r.id === 'bg-space'
@@ -171,15 +195,9 @@ export function Collection({ onBack }: { onBack: () => void }) {
     }
     const have = useRewardsStore.getState().isOwned(item.id);
     if (!have && locked(item)) return;
-    if (!have && item.cost > 0) {
-      if (points < item.cost) {
-        setMessage('Te faltan ' + (item.cost - points) + ' XP.');
-        return;
-      }
-      if (!approved) {
-        setConfirm(item);
-        return;
-      }
+    if (!have && item.cost > 0 && !approved && points >= item.cost) {
+      setConfirm(item);
+      return;
     }
     processing.current = true;
     setBusy(true);
@@ -190,13 +208,28 @@ export function Collection({ onBack }: { onBack: () => void }) {
         setMessage(spaced ? 'Espaciado habitual.' : 'Espaciado amplio en el lector.');
       } else {
         if (!have && item.cost > 0) {
-          await settleXP(current.id);
+          const settled = await settleXP(current.id);
+          if (!settled || (useProfileStore.getState().profile?.xp ?? 0) < item.cost || !approved) {
+            await refreshShop(current.id);
+          }
           const fresh = useProfileStore.getState().profile;
           if (!fresh || fresh.id !== current.id || useTrail.getState().owner !== current.id) return;
-          if (fresh.xp < item.cost) {
+          if (useRewardsStore.getState().isOwned(item.id)) {
+            setMessage(item.title + ' ya está en tu colección. No se han gastado más XP.');
+            return;
+          }
+          if (!settled) {
             setMessage(
-              'Saldo insuficiente. Sincroniza el progreso pendiente desde Cuenta y privacidad.',
+              'No se pudo verificar el saldo. Comprueba tu conexión e inténtalo de nuevo.',
             );
+            return;
+          }
+          if (fresh.xp < item.cost) {
+            setMessage('Te faltan ' + (item.cost - fresh.xp) + ' XP.');
+            return;
+          }
+          if (!approved) {
+            setConfirm(item);
             return;
           }
         }
@@ -208,7 +241,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
         'No se pudo completar la operación. Revisa tu colección antes de intentarlo de nuevo.',
       );
     } finally {
-      setConfirm(undefined);
+      if (approved) setConfirm(undefined);
       processing.current = false;
       setBusy(false);
     }
@@ -387,7 +420,7 @@ export function Collection({ onBack }: { onBack: () => void }) {
                             : 'Aplicar'
                           : r.cost + ' XP';
                 const shade = r.type === 'theme' && intense ? vividThemes[r.id] : undefined;
-                const selected = confirm?.id === r.id && confirm.value === r.value;
+                const selected = !have && confirm?.id === r.id && confirm.value === r.value;
                 return (
                   <View
                     key={r.id}

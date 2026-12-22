@@ -3,7 +3,13 @@ import React from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import * as queue from '../../lib/taskQueue';
-import { bindAccount, refreshAccount, useAccountStatus, useAccountSync } from '../useAccountSync';
+import {
+  bindAccount,
+  refreshAccount,
+  refreshShop,
+  useAccountStatus,
+  useAccountSync,
+} from '../useAccountSync';
 import { useProfileStore } from '../useProfileStore';
 import { useLibraryStore } from '../useLibraryStore';
 import { usePrefsStore } from '../usePrefsStore';
@@ -239,4 +245,47 @@ it('recupera en otra sesión el tono intenso de un tema adquirido sin volver a c
   } finally {
     save.mockRestore();
   }
+});
+
+it('recupera un canje remoto en la tienda sin recargar la biblioteca ni el plan', async () => {
+  await refreshAccount('qa');
+  purchased = true;
+  shade = '#1251F3';
+  jest.clearAllMocks();
+  await Promise.all([refreshShop('qa'), refreshShop('qa')]);
+  expect(profile().profile).toMatchObject({ xp: 0, avatar_url: 'foto' });
+  expect(prefs().prefs.theme_color).toBe(shade);
+  expect(inventory().equipped.theme).toBe('theme-blue');
+  expect(inventory().isOwned('theme-blue')).toBe(true);
+  expect(tables.mock.calls.map(([table]) => table).sort()).toEqual([
+    'owned_rewards',
+    'profiles',
+    'user_prefs',
+  ]);
+  expect(supabase.rpc).not.toHaveBeenCalled();
+});
+
+it('protege cambios sin conexión y descarta el saldo de una sesión anterior', async () => {
+  await refreshAccount('qa');
+  purchased = true;
+  const tablesPending = jest
+    .spyOn(queue, 'pendingMutationTables')
+    .mockResolvedValueOnce(new Set(['profiles', 'user_prefs']));
+  try {
+    await refreshShop('qa');
+    expect(profile().profile?.xp).toBe(250);
+    expect(prefs().prefs.theme_color).toBe('#22C55E');
+    expect(inventory().equipped.theme).toBe('theme-blue');
+  } finally {
+    tablesPending.mockRestore();
+  }
+  const resume = pause();
+  const old = refreshShop('qa');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  open('guest');
+  resume();
+  await old;
+  expect(profile().profile?.id).toBe('local');
+  expect(prefs().prefs.user_id).toBe('local');
+  expect(inventory().isOwned('theme-blue')).toBe(false);
 });

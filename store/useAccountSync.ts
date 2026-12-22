@@ -77,6 +77,44 @@ export async function refreshAccount(owner: string) {
   });
 }
 
+// An open shop can become stale while another device spends XP. Refresh only
+// shop data: don't download books or replace a plan resolved from a book/trial.
+export async function refreshShop(owner: string) {
+  const version = generation;
+  const active = () =>
+    generation === version &&
+    useAccountStatus.getState().owner === owner &&
+    useRewardsStore.getState().owner === owner;
+  if (!active() || (Platform.OS === 'web' && !navigator.onLine)) return;
+  return dedupe('shop:' + version, async () => {
+    if (useAccountStatus.getState().status === 'busy') return refreshAccount(owner);
+    if ((await supabase.auth.getSession()).data.session?.user.id !== owner || !active()) return;
+    const profile = useProfileStore.getState().profile;
+    const pending = await pendingMutationTables(owner);
+    if (!active() || profile?.id !== owner) return;
+    const wallet = async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,xp,route_xp,level,avatar,avatar_url')
+        .eq('id', owner)
+        .single();
+      if (
+        error ||
+        data?.id !== owner ||
+        !active() ||
+        useProfileStore.getState().profile !== profile
+      )
+        return;
+      useProfileStore.getState().setProfileLocal({ ...profile, ...data });
+    };
+    await Promise.allSettled([
+      !pending.has('profiles') && wallet(),
+      !pending.has('user_prefs') && usePrefsStore.getState().fetchPrefs(owner, active),
+      useRewardsStore.getState().fetchOwned(owner),
+    ]);
+  });
+}
+
 export function useAccountSync() {
   useEffect(() => {
     function refresh() {
