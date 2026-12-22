@@ -5,6 +5,7 @@ import { useInstall } from '../../lib/install';
 import { router } from 'expo-router';
 import { Icon as Ionicons } from '../ui/Icon';
 import { FolioCover } from './FolioCover';
+import { LegalNote } from './Legal';
 import { HarborWindow } from './HarborWindow';
 import { Wordmark } from './Guide';
 import { Button, Link, Meter, Reveal, font, ink, serif, u, useReduced } from './ui';
@@ -157,6 +158,7 @@ export function Intro({ welcome, done }: { welcome: boolean; done: () => void })
                     />
                   )}
                 </View>
+                <LegalNote />
               </Reveal>
             ) : (
               <>

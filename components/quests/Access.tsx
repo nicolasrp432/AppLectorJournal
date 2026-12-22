@@ -5,6 +5,7 @@ import { Icon as Ionicons } from '../ui/Icon';
 import { router } from 'expo-router';
 import { Guide, Wordmark } from './Guide';
 import { Reveal,useReduced,Button, Link, ink, paper, sub, u } from './ui';
+import { LegalNote } from './Legal';
 import { art } from './Valley';
 
 type Props = {
@@ -61,6 +62,7 @@ export function Access(props:Props){
               {!!props.error&&<Text accessibilityRole="alert" style={[u.note,{color:'#9F3F25'}]}>{props.error}</Text>}
               <Button label={props.busy?'Un momento…':register?'Crear cuenta':'Entrar'} disabled={props.busy} run={props.submit}/>
               <Button label="Continuar con Google" icon="logo-google" secondary run={props.google} disabled={props.busy}/>
+              <LegalNote agree/>
               <View style={{alignItems:'center'}}>
                 <Link label={register?'Ya tengo una cuenta':'Crear una cuenta'} run={()=>router.replace(register?'/(auth)/login':'/(auth)/register')}/>
                 <Pressable accessibilityRole="button" onPress={()=>router.replace('/(auth)/welcome')} style={{padding:13}}>

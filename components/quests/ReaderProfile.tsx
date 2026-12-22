@@ -44,6 +44,7 @@ import {
 } from './ui';
 import { Daylight } from './Daylight';
 import { Guide } from './Guide';
+import { LegalNote } from './Legal';
 import { SyncPanel } from './SyncPanel';
 import { Week } from './Week';
 import { Dictation } from '../ui/Dictation';
@@ -666,6 +667,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                       />
                     </>
                   ))}
+                {panel === 'account' && <LegalNote />}
                 {error && (
                   <Text accessibilityRole="alert" style={u.note}>
                     No se pudo guardar el perfil. Inténtalo otra vez.

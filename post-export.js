@@ -77,7 +77,29 @@ if (fs.existsSync(src)) {
     );
   if (!html.includes('rel="manifest"') || !fs.existsSync(path.join(dist, 'manifest.webmanifest')))
     throw Error('Missing LectorApp manifest');
+  // What the home page is for, for readers and crawlers that don't run the app.
+  const about =
+    'LectorApp entrena tu lectura, tu atención y tu memoria con clases, ejercicios y lecturas breves.';
+  html = html
+    .replace('</title>', '</title>\n<meta name="description" content="' + about + '" />')
+    .replace(
+      /<noscript>[\s\S]*?<\/noscript>/,
+      '<noscript><h1>LectorApp</h1><p>' + about + '</p><p>Activa JavaScript para usarla.</p>' +
+        '<p><a href="/privacidad">Política de privacidad</a> · <a href="/terminos">Términos</a></p></noscript>',
+    );
+  if (!html.includes('href="/privacidad"')) throw Error('Missing privacy link');
   fs.writeFileSync(src, html);
+  // The legal pages are plain HTML, so point their stylesheet at the exported fonts.
+  const sheet = path.join(dist, 'legal.css');
+  const fonts = fs.readdirSync(folder);
+  fs.writeFileSync(
+    sheet,
+    fs.readFileSync(sheet, 'utf8').replace(/\/fonts\/(Lexend_\w+)\.ttf/g, (_, name) => {
+      const file = fonts.find((f) => f.startsWith(name + '.'));
+      if (!file) throw Error('Missing font ' + name);
+      return '/fonts/' + file;
+    }),
+  );
   require('./scripts/public-supabase.cjs').verifyBundle(dist, process.env);
   require('./scripts/offline.cjs')(dist, hashed);
   fs.copyFileSync(src, dst);
