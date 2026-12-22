@@ -3,16 +3,8 @@ import { landscape, landmarkY } from '../../lib/landscape';
 import { Fieldbook, TrailGuide } from './Fieldbook';
 import { Scenery } from './Landmark';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { WorldScene } from './WorldScene';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SceneEdges, WorldScene } from './WorldScene';
 import { MapPreview } from './MapPreview';
 import { Icon as Ionicons } from '../ui/Icon';
 import { useIsFocused } from '@react-navigation/native';
@@ -174,10 +166,10 @@ function Tide({ width, total }: { width: number; total: number }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {[
-        [0.84, 0.13],
-        [0.88, 0.27],
-        [0.9, 0.46],
-        [0.86, 0.6],
+        [0.84, 0.113],
+        [0.82, 0.33],
+        [0.9, 0.441],
+        [0.79, 0.616],
       ].map(([x, y], i) => {
         const t = Animated.modulo(Animated.add(cycle, i * 0.29), 1);
         return (
@@ -217,7 +209,7 @@ function Tide({ width, total }: { width: number; total: number }) {
         style={{
           position: 'absolute',
           left: width * 0.86 - 17,
-          top: total * 0.742 - 17,
+          top: total * 0.721 - 17,
           width: 34,
           height: 34,
           borderRadius: 17,
@@ -310,7 +302,7 @@ export function HarborMap({
         overflow: 'hidden',
         // Daylight worlds melt into the page. The night sky is the only one with an edge.
         ...(world === 6
-          ? { marginHorizontal: 10, borderRadius: 26, backgroundColor: '#0F1B3B' }
+          ? { marginHorizontal: 10, borderRadius: 26, backgroundColor: '#0E1E3C' }
           : { backgroundColor: paper, borderRadius: width >= 560 ? 28 : 0 }),
       }}
       onLayout={(e) => {
@@ -468,11 +460,19 @@ export function HarborMap({
                         { backgroundColor: done || active ? sea : world === 6 ? '#162648' : cream },
                       ]}
                     >
-                      <LinearGradient pointerEvents="none" colors={active?['#FFFFFF35','#FFFFFF00','#00000018']:['#FFFFFF12','#0000000A']} style={[StyleSheet.absoluteFill,shape,{borderRadius:48}]}/>
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={
+                          active
+                            ? ['#FFFFFF35', '#FFFFFF00', '#00000018']
+                            : ['#FFFFFF12', '#0000000A']
+                        }
+                        style={[StyleSheet.absoluteFill, shape, { borderRadius: 48 }]}
+                      />
                       <Ionicons
                         name={done ? 'checkmark' : active && waiting ? 'time-outline' : item.icon}
                         size={Math.round(size * 0.46)}
-                        color={active&&world===1?'#DAFF6B':active || done ? cream : color}
+                        color={active && world === 1 ? '#DAFF6B' : active || done ? cream : color}
                       />
                     </View>
                     {!active && !done && (
@@ -510,6 +510,7 @@ export function HarborMap({
               );
             })}
           </ScrollView>
+          {world !== 6 && width < 560 && <SceneEdges paper={paper} />}
           {!trip && (
             <Fieldbook
               atlas={atlas}

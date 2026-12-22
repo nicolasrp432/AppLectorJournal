@@ -2,17 +2,9 @@ import { landscape, landmarkY } from '../../lib/landscape';
 import { Fieldbook, TrailGuide } from './Fieldbook';
 import { Scenery } from './Landmark';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { WorldScene } from './WorldScene';
+import { SceneEdges, WorldScene } from './WorldScene';
 import { useAppearance } from './useAppearance';
 import { MapPreview } from './MapPreview';
 import { Icon as Ionicons } from '../ui/Icon';
@@ -234,6 +226,7 @@ export function ValleyMap({ selection, onChoose, paused, reduced }: Props) {
               );
             })}
           </ScrollView>
+          <SceneEdges paper={paper} />
           {!preview && (
             <Fieldbook
               atlas={atlas}

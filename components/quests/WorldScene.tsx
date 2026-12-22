@@ -1,13 +1,19 @@
 import React from 'react';
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { backdrop } from '../../lib/scenery';
+import { Image, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { SerialWorld } from '../../lib/serials';
-import { useAppearance } from './useAppearance';
 
-const stops = [0, 0.12, 0.8, 1];
+const plates = {
+  1: require('../../assets/quests/harbor.jpg'),
+  2: require('../../assets/quests/atlas2.jpg'),
+  3: require('../../assets/quests/atlas3.jpg'),
+  4: require('../../assets/quests/atlas4.jpg'),
+  5: require('../../assets/quests/atlas5.jpg'),
+  6: require('../../assets/quests/atlas6.jpg'),
+};
 
-// The drawn ground of a world. `from` and `span` pick a strip of the full map (0 to 1), so
-// a card can show the same place the reader walks through.
+// The illustrated ground of a world. `from` picks a strip of the full map (0 to 1), so a
+// card can show the same place the reader walks through.
 export const WorldScene = React.memo(function WorldScene({
   world,
   width,
@@ -21,46 +27,40 @@ export const WorldScene = React.memo(function WorldScene({
   tall?: number;
   from?: number;
 }) {
-  const { paper } = useAppearance();
-  const id = 'sky' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const total = (tall / Math.max(1, width)) * 100;
-  const view = (height / Math.max(1, width)) * 100;
-  const scene = React.useMemo(() => backdrop(world, total, paper), [world, total, paper]);
   if (width <= 0 || height <= 0) return null;
   return (
-    <Svg
-      accessible={false}
+    <View
       pointerEvents="none"
-      width={width}
-      height={height}
-      viewBox={`0 ${from * total} 100 ${view}`}
-      preserveAspectRatio="none"
-      style={{ position: 'absolute', top: 0, left: 0 }}
+      style={{ position: 'absolute', top: 0, left: 0, width, height, overflow: 'hidden' }}
     >
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          {scene.sky.map((color, i) => (
-            <Stop
-              key={i}
-              offset={scene.sky.length === 4 ? stops[i] : i / (scene.sky.length - 1)}
-              stopColor={color}
-            />
-          ))}
-        </LinearGradient>
-      </Defs>
-      <Rect width={100} height={total} fill={`url(#${id})`} />
-      <G strokeLinecap="round" strokeLinejoin="round">
-        {scene.shapes.map((s, i) => (
-          <Path
-            key={i}
-            d={s.d}
-            fill={s.fill ?? 'none'}
-            stroke={s.stroke}
-            strokeWidth={s.width}
-            opacity={s.opacity}
-          />
-        ))}
-      </G>
-    </Svg>
+      <Image
+        accessible={false}
+        source={plates[world]}
+        resizeMode="stretch"
+        style={{ position: 'absolute', top: -from * tall, left: 0, width, height: tall }}
+      />
+    </View>
   );
 });
+
+// Melts the top and bottom of a map window into the page around it.
+export function SceneEdges({ paper }: { paper: string }) {
+  return (
+    <>
+      {[true, false].map((top) => (
+        <LinearGradient
+          key={String(top)}
+          pointerEvents="none"
+          colors={top ? [paper, paper + '00'] : [paper + '00', paper]}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            height: 22,
+            [top ? 'top' : 'bottom']: 0,
+          }}
+        />
+      ))}
+    </>
+  );
+}

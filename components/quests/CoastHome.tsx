@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -31,7 +32,6 @@ import { CoastReward } from './CoastReward';
 import { lessonAt } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Practice } from './Practice';
-import { WorldScene } from './WorldScene';
 import { HarborMap } from './HarborMap';
 import { isDetour, type Detour } from '../../lib/harbor';
 import { worldState, worldExercise } from '../../lib/worlds';
@@ -610,6 +610,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                   ? {
                       title: 'El valle de las pistas',
                       focus: 'Comprensión aplicada',
+                      art: require('../../assets/quests/bakery.jpg'),
                       color: ink,
                     }
                   : worldThemes[id];
@@ -643,7 +644,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                   ]}
                 >
                   <View style={{ width: width < 360 ? 58 : 88, height: 74, overflow: 'hidden' }}>
-                    <WorldScene world={id} width={width < 360 ? 58 : 88} height={74} tall={270} from={0.62} />
+                    <Image source={place.art} accessible={false} style={{ width: '100%', height: '100%' }} />
                   </View>
                   <View style={{ flex: 1, gap: 3, paddingVertical: 6 }}>
                     <Text
