@@ -4,6 +4,11 @@ insert into auth.users(id,email) values
   ('00000000-0000-4000-8000-000000000031','uno@example.invalid'),
   ('00000000-0000-4000-8000-000000000032','dos@example.invalid');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000031',true);
+-- Las imágenes empiezan apagadas.
+set local role authenticated;
+do $$ begin assert public.lectorapp_ai_access('ai-loci-images')='global'; end $$;
+reset role;
+update lectorlab.ai_limits set daily_images=15;
 set local role anon;
 do $$ begin
   assert not has_function_privilege(current_user,'public.lectorapp_ai_access(text)','execute');

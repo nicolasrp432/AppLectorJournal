@@ -8,7 +8,8 @@ create table lectorlab.ai_limits (
   daily_neurons integer not null default 9000 check(daily_neurons >= 0),
   -- Parte del tope que solo puede usar el tutor, que es una función Premium.
   tutor_reserve integer not null default 1500 check(tutor_reserve >= 0),
-  daily_images integer not null default 15 check(daily_images >= 0),
+  -- Cero apaga las imágenes. Ver docs/IA_CLOUDFLARE.md antes de activarlas.
+  daily_images integer not null default 0 check(daily_images >= 0),
   reader_neurons integer not null default 1500 check(reader_neurons >= 0),
   reader_images integer not null default 5 check(reader_images >= 0)
 );

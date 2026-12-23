@@ -7,7 +7,7 @@ Las seis funciones `ai-*` usan Cloudflare Workers AI: Gemma 4 26B para los texto
 1. Comprobar en Cloudflare que la cuenta tiene el plan Workers Free.
 2. Crear un token con permiso exclusivo para Workers AI.
 3. Medir la calidad en español (ver más abajo) y revisar el resultado a mano.
-4. Leer las condiciones de FLUX antes de activar las imágenes. Para dejarlas apagadas: `update lectorlab.ai_limits set daily_images = 0;`
+4. Las imágenes empiezan apagadas. Aclarar las condiciones de FLUX antes de activarlas con `update lectorlab.ai_limits set daily_images = 15;`
 
 ## Orden de publicación
 
@@ -29,7 +29,7 @@ La tabla `lectorlab.ai_limits` guarda los topes. Se cambian con un `update`, sin
 | --- | --- | --- |
 | `daily_neurons` | 9000 | Reserva diaria de toda la app |
 | `tutor_reserve` | 1500 | Parte del total que solo usa el tutor |
-| `daily_images` | 15 | Imágenes al día en toda la app |
+| `daily_images` | 0 | Imágenes al día en toda la app. Empiezan apagadas |
 | `reader_neurons` | 1500 | Reserva diaria por cuenta |
 | `reader_images` | 5 | Imágenes al día por cuenta |
 
