@@ -46,7 +46,7 @@ function Control({
   );
 }
 
-export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: FilmProps) {
+export function LessonFilm({ lesson, onFail, auto, room, control, onTime, onEnd }: FilmProps) {
   const narrow = useWindowDimensions().width < 600;
   const media = useRef<HTMLVideoElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -97,7 +97,9 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
     tick(at);
     video.playbackRate = speed;
     video.play().catch((e) => {
-      if (e.name !== 'AbortError' && (local || !video.error)) warn(true);
+      // The browser wants a tap on the player itself: offer the button again.
+      if (e.name === 'NotAllowedError') begin(false);
+      else if (e.name !== 'AbortError' && (local || !video.error)) warn(true);
     });
   };
   const fail = () => {
@@ -118,6 +120,11 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
     else if (video.paused) play(video.currentTime);
     else video.pause();
   };
+  useEffect(() => {
+    if (auto) play(resume);
+    // Once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const expand = () => {
     const video = media.current as
       | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })

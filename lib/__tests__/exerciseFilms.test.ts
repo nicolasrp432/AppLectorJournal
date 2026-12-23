@@ -26,6 +26,8 @@ test.each(films)('el vídeo de %s se puede ver y seguir, y no entra en la Academ
   const duration = film.readUInt32BE(header + 16) / film.readUInt32BE(header + 12);
   expect(Math.abs(duration - lesson.seconds)).toBeLessThan(1.1);
   expect(asset(lesson.poster!).readUInt16BE(0)).toBe(0xffd8);
+  for (const cover of ['.webp', '-grande.webp'])
+    expect(asset(lesson.src.replace('.mp4', cover)).length).toBeGreaterThan(5000);
   expect(asset(lesson.captions!).toString().match(/-->/g)).toHaveLength(lesson.cues!.length);
   expect(lesson.chapters.at(-1)?.label).toBe('Tu turno');
   expect(academyLessons.some((l) => l.lesson.src === lesson.src)).toBe(false);

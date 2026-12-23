@@ -15,6 +15,7 @@ import { Icon as Ionicons } from '../ui/Icon';
 import { type Lesson, lessonTime } from '../../constants/lessons';
 import { useAcademy, useAcademyStorage } from '../../store/useAcademy';
 import { useTrail } from '../../store/useTrail';
+import { FilmCard } from './FilmCard';
 import { LessonFilm } from './LessonFilm';
 import { Button, Link, ink, u, useReduced } from './ui';
 
@@ -22,8 +23,10 @@ type Props = {
   lesson: Lesson;
   // Without it, closing the film leaves the reader where they were.
   run?: () => void;
-  // Replaces the title on the link where the screen already says what it is about.
+  // Replaces the title where the screen already says what it is about.
   label?: string;
+  // The player takes one line. It does so by itself once the film has been started.
+  small?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
 };
 
@@ -64,7 +67,7 @@ export function SaveLesson({ lesson, light = false }: { lesson: Lesson; light?: 
   );
 }
 
-export function VideoLesson({ lesson, run, label: short, onVisibilityChange }: Props) {
+export function VideoLesson({ lesson, run, label, small, onVisibilityChange }: Props) {
   const owner = useTrail((s) => s.owner);
   const second = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
   const [open, setOpen] = useState(false);
@@ -77,21 +80,24 @@ export function VideoLesson({ lesson, run, label: short, onVisibilityChange }: P
   const reduced = useReduced();
   const playable = Platform.OS === 'web' || lesson.src.startsWith('https://');
   const duration = lessonTime(lesson.seconds);
-  const label = !playable
-    ? 'Leer clase'
-    : second >= lesson.seconds
-      ? 'Repetir clase'
-      : second
-        ? 'Reanudar desde ' + lessonTime(second)
-        : 'Ver clase';
   const close = () => show(false);
   return (
     <>
-      <Link
-        run={() => show(true)}
-        icon={playable ? 'play-circle-outline' : 'book-outline'}
-        label={(short ?? label + ' · ' + lesson.title) + (playable ? ' · ' + duration : '')}
-      />
+      {playable ? (
+        <FilmCard
+          lesson={lesson}
+          label={label ?? lesson.title}
+          second={second}
+          small={small ?? second > 0}
+          run={() => show(true)}
+        />
+      ) : (
+        <Link
+          run={() => show(true)}
+          icon="book-outline"
+          label={label ?? 'Leer clase · ' + lesson.title}
+        />
+      )}
       {open && (
         <Modal transparent visible animationType={reduced ? 'none' : 'fade'} onRequestClose={close}>
           <SafeAreaView
@@ -184,7 +190,7 @@ function LessonBody({ lesson, playable }: { lesson: Lesson; playable: boolean })
           El vídeo no se pudo cargar. Puedes leer la clase aquí.
         </Text>
       ) : (
-        <LessonFilm lesson={lesson} onFail={() => fail(true)} />
+        <LessonFilm lesson={lesson} onFail={() => fail(true)} auto />
       )}
       {playable && !failed && (
         <Link

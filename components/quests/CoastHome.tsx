@@ -461,9 +461,15 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
   );
   // Only until the first step is done. After that it stays in the list of worlds.
   const opener = worldOpeners[world];
+  // One line on a phone, so the map keeps its place, or beside a step with its own film.
   const welcome = opener && route.completed === 0 && (
-    <View style={{ alignItems: 'center' }}>
-      <VideoLesson label="Empieza con este vídeo" lesson={opener} run={() => start(1)} />
+    <View style={!wide && { paddingBottom: 8 }}>
+      <VideoLesson
+        label="Empieza con este vídeo"
+        lesson={opener}
+        small={!wide || !!lessonAt(world, current) || undefined}
+        run={() => start(1)}
+      />
     </View>
   );
   const finished = route.finished;
@@ -681,6 +687,14 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
               );
             })}
           </View>
+          {opener && (
+            <VideoLesson
+              small
+              label={'Así es ' + opener.title}
+              lesson={opener}
+              run={() => start(active)}
+            />
+          )}
           <View style={[u.row, { flexWrap: 'wrap', gap: 5 }]}>
             <Link
               label="Tienda"
@@ -691,13 +705,6 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
               }}
             />
             <Link label="Ver tour" icon="help-circle-outline" run={() => set('tour')} />
-            {opener && (
-              <VideoLesson
-                label={'Vídeo de ' + opener.title}
-                lesson={opener}
-                run={() => start(active)}
-              />
-            )}
             {guest ? (
               <Link
                 label="Entrar"

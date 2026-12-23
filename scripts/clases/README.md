@@ -55,9 +55,9 @@ Graba las frases del guion en orden, saca la transcripción con tiempos y ejecut
 
 La voz actual es «Laura» (español de España) de ElevenLabs, modelo `eleven_v4`.
 
-## Portadas de la Academia
+## Portadas
 
-`public/clases/<clase>.webp` (480 px) y `<clase>-grande.webp` (1280 px) son la lámina `a` de cada clase, reducida. Si cambias esa lámina, vuelve a generarlas:
+`public/clases/<vídeo>.webp` (480 px) y `<vídeo>-grande.webp` (1280 px) son la lámina `a` de cada vídeo, reducida. Salen en la Academia y en el reproductor que se ve en la ruta y en los ejercicios (`FilmCard`). Si cambias esa lámina, vuelve a generarlas:
 
 ```sh
 ffmpeg -y -i scripts/clases/laminas/la-promesa-a.webp -vf scale=480:270 -quality 80 public/clases/la-promesa.webp

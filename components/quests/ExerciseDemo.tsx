@@ -260,12 +260,14 @@ type DemoProps = {
   onVisibility?: (shown: boolean) => void;
   // The film tells the solution of the stories in the valley: there it waits until the end.
   spoils?: boolean;
+  // The exercise is already on the screen and the film must not push it away.
+  small?: boolean;
 };
 export function ExerciseDemo(props: DemoProps) {
   return examples[props.id] ? <Example key={props.id + (props.direction ?? 0)} {...props} /> : null;
 }
 
-function Example({ id, onOpen, onVisibility, direction = 0, level = 0, spoils }: DemoProps) {
+function Example({ id, onOpen, onVisibility, direction = 0, level = 0, spoils, small }: DemoProps) {
   const reduced = useReduced();
   const [shown, show] = useState(false);
   const [running, play] = useState(false);
@@ -339,12 +341,15 @@ function Example({ id, onOpen, onVisibility, direction = 0, level = 0, spoils }:
   const film = spoils ? undefined : exerciseFilms[id];
   if (!shown)
     return (
-      <View style={s.row}>
-        {action('play-circle-outline', 'Ver ejemplo y por qué funciona', begin)}
+      <View style={{ gap: 6 }}>
+        <View style={s.row}>
+          {action('play-circle-outline', 'Ver ejemplo y por qué funciona', begin)}
+        </View>
         {film && (
           <VideoLesson
-            label="Vídeo"
+            label="Cómo funciona y para qué sirve"
             lesson={film}
+            small={small}
             onVisibilityChange={(visible) => {
               if (visible) onOpen?.();
               onVisibility?.(visible);
