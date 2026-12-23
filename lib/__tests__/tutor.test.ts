@@ -12,7 +12,7 @@ describe('Tutor de lectura', () => {
       const [hint, check] = strategies[id];
       expect(hint.length > 10 && check.includes('¿')).toBe(true);
       const body = parseTutorPayload({ ...request, context: { exerciseId: id, step: 'lab' } });
-      const prompt = body?.systemInstruction.parts[0].text ?? '';
+      const prompt = body?.[0].content ?? '';
       expect(prompt.includes('Práctica adicional')).toBe(true);
       return prompt;
     }));
@@ -27,7 +27,7 @@ describe('Tutor de lectura', () => {
       expect(body.messages.map(m => m.text)).toEqual(['Q2','R2','Q3','R3','Q4','R4','¿Una pista?']);
       expect(JSON.stringify(body).includes(q.story)).toBe(false);
       expect(JSON.stringify(body).includes('privado')).toBe(false);
-      expect(parseTutorPayload(body)?.contents.map(m => m.role)).toEqual(['user','model','user','model','user','model','user']);
+      expect(parseTutorPayload(body)?.map(m => m.role)).toEqual(['system','user','assistant','user','assistant','user','assistant','user']);
     }
   });
 
@@ -37,7 +37,7 @@ describe('Tutor de lectura', () => {
     }));
     for (const context of [null, {exerciseId: 'reading'}]) {
       const result = parseTutorPayload({messages, context});
-      expect(result?.contents.map(m => m.parts[0].text)).toEqual(messages.slice(-7).map(m => m.text));
+      expect(result?.slice(1).map(m => m.content)).toEqual(messages.slice(-7).map(m => m.text));
     }
     expect(parseTutorPayload({...request, messages})).toBeNull();
     expect(parseTutorPayload({messages: messages.slice(0, -1)})).toBeNull();
@@ -47,8 +47,8 @@ describe('Tutor de lectura', () => {
   it('ignora campos no fiables del cliente para construir las instrucciones del sistema', () => {
     const context = {...request.context, step:'privado', exerciseTitle:'privado', exerciseId:'constructor'};
     const body = parseTutorPayload({ ...request, context });
-    expect(body?.systemInstruction.parts[0].text.includes('privado')).toBe(false);
-    expect(body?.contents[0].parts[0].text).toBe('¿Cómo empiezo?');
+    expect(body?.[0].content.includes('privado')).toBe(false);
+    expect(body?.[1].content).toBe('¿Cómo empiezo?');
   });
 
   it('rechaza roles erróneos, mensajes vacíos e historiales excesivos', () => {
@@ -59,11 +59,9 @@ describe('Tutor de lectura', () => {
     }
   });
 
-  it('admite solo respuestas completas y excluye las partes internas del modelo', () => {
-    const content = {parts:[{thought:true,text:'oculto'},{text:'Una '},{text:'pista'}]};
-    expect(tutorReply({candidates:[{finishReason:'STOP',content}]})).toBe('Una pista');
-    expect(tutorReply({candidates:[{finishReason:'MAX_TOKENS',content}]})).toBeNull();
-    expect(tutorReply({candidates:[]})).toBeNull();
+  it('admite solo respuestas que quepan en el historial', () => {
+    expect(tutorReply('Una pista')).toBe('Una pista');
+    expect(tutorReply('a'.repeat(1201))).toBeNull();
     expect(tutorReply(null)).toBeNull();
   });
 
@@ -71,6 +69,7 @@ describe('Tutor de lectura', () => {
     const error = (code:number) => tutorError(new Error('Edge Function falló con estado ' + code + ': privado'));
     expect(error(401).includes('sesión')).toBe(true);
     expect(error(429).includes('límite')).toBe(true);
+    expect(tutorError(new Error('Edge Function falló con estado 429: El cupo común de IA de hoy se ha agotado.'))).toContain('00:00 UTC');
     expect(error(500).includes('privado')).toBe(false);
     expect(tutorError(new Error('timeout')).includes('conectar')).toBe(true);
   });

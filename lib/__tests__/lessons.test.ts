@@ -15,6 +15,6 @@ test('la clase tiene capítulos navegables dentro del vídeo', () => {
     expect(at).toBeGreaterThan(blocks.chapters[i - 1]?.at ?? -1);
     expect(at).toBeLessThan(blocks.seconds);
   });
-  expect(lessonTime(blocks.seconds)).toBe('0:24');
+  expect(lessonTime(blocks.seconds)).toBe('0:48');
   expect(lessonTime(65)).toBe('1:05');
 });

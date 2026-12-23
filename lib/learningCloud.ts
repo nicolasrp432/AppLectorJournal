@@ -231,7 +231,9 @@ export function mergeLearning(a: State, b: State): State {
       Object.assign(entry, { [field]: (fromRight ? y : x)[field] });
       at[field] = Math.max(l, r);
     }
-    valid(typeof entry.favorite === 'boolean' && int(entry.second, 0, lesson.seconds));
+    valid(typeof entry.favorite === 'boolean' && int(entry.second, 0, 3600));
+    // A lesson can be filmed again and end sooner than when it was watched.
+    entry.second = Math.min(entry.second, lesson.seconds);
     result.academy.books[k] = entry;
     result.academy.at[k] = at;
   }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../ui/Icon';
 import type { MascotKey } from '../ui/MascotChar';
@@ -7,7 +7,13 @@ import type { Lesson } from '../../constants/lessons';
 import { moduleTones } from '../../constants/course';
 import { Guide } from './Guide';
 
-// The still frame of a lesson: its module's light, and the guide who presents it.
+// The plates in public/ travel only with the web build. Elsewhere the guide takes their place.
+export const plate = (lesson: Lesson, large = false) =>
+  Platform.OS === 'web'
+    ? { uri: lesson.src.replace(/\.mp4$/, large ? '-grande.webp' : '.webp') }
+    : undefined;
+
+// The still frame of a lesson: its illustration, or its module's light and the guide.
 export function LessonThumb({
   lesson,
   size,
@@ -22,6 +28,7 @@ export function LessonThumb({
   radius?: number;
 }) {
   const tone = moduleTones[lesson.module ?? 'bases'];
+  const art = plate(lesson);
   return (
     <View
       style={{
@@ -39,9 +46,18 @@ export function LessonThumb({
         end={{ x: 0.85, y: 1 }}
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
       />
-      <View style={{ marginBottom: -size * 0.12 }}>
-        <Guide name={lesson.guide.toLowerCase() as MascotKey} size={size * 0.92} still />
-      </View>
+      {art ? (
+        <Image
+          source={art}
+          accessible={false}
+          resizeMode="cover"
+          style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+        />
+      ) : (
+        <View style={{ marginBottom: -size * 0.12 }}>
+          <Guide name={lesson.guide.toLowerCase() as MascotKey} size={size * 0.92} still />
+        </View>
+      )}
       {done && (
         <View
           style={{

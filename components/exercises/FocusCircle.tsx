@@ -10,8 +10,7 @@ import Animated, {
 import { Icon as Ionicons } from '../ui/Icon';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { MascotChar } from '../ui/MascotChar';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -242,22 +241,18 @@ const styles = StyleSheet.create({
   footer: {
     padding: 16,
     paddingBottom: 24,
-    backgroundColor: COLORS.white,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surface,
+    backgroundColor: COLORS.canvas,
   },
   ctaBtn: {
-    borderRadius: 14,
+    borderRadius: 26,
     paddingVertical: 14,
     alignItems: 'center',
     width: '100%',
   },
   ctaBtnText: {
     fontFamily: FONTS.heading,
-    fontSize: 14,
+    fontSize: 16,
     color: '#fff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   sandbox: {
     flex: 1,

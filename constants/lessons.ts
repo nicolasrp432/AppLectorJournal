@@ -1,5 +1,7 @@
 import { course, modules, type CourseEntry, type ModuleId } from './course';
-import { courseScripts, timing, type CourseSlug, type Cue } from './courseScripts';
+import type { CourseSlug, FilmSlug } from './courseScripts';
+import filmFiles from './filmFiles.json';
+import { timing, type Cue } from './filmTiming';
 
 // Media is loaded only when the reader chooses a lesson. Use an app-relative
 // public path or the HTTPS URL of the video file, not a hosting page.
@@ -7,10 +9,11 @@ export type Lesson = {
   title: string;
   guide: string;
   artWorld: 1 | 2 | 3;
-  silent?: boolean;
   goal?: string;
   seconds: number;
   src: string;
+  // The same film on Cloudflare. The player goes back to src if it does not answer.
+  hosted?: string;
   poster?: string;
   captions?: string;
   transcript: string;
@@ -19,40 +22,43 @@ export type Lesson = {
   slug?: string;
   hook?: string;
   module?: ModuleId;
-  // One line per moment of the film. Used to follow, seek and narrate.
+  // One line per moment of the film. Used to follow and seek.
   cues?: Cue[];
   check?: CourseEntry['check'];
   sources?: CourseEntry['sources'];
 };
 
-// The first three films keep their paths: saved positions and favourites use them as keys.
-const spoken = (chapters: Lesson['chapters'], transcript: string): Cue[] =>
-  transcript.split('\n\n').map((text, i) => ({ at: chapters[i].at, text }));
+// Written by scripts/clases/subir.cjs. A film without an entry plays from src.
+const films: Partial<Record<string, string>> = filmFiles;
+const filmHost = 'https://lectorapp-videos.nicolasrp432.workers.dev/';
+
+// Everything that comes with a film. The path is also the key of saved positions and
+// favourites, so it never changes.
+function film(slug: FilmSlug) {
+  const { cues, chapters, seconds } = timing(slug);
+  const src = '/clases/' + slug;
+  return {
+    cues,
+    chapters,
+    seconds,
+    src: src + '.mp4',
+    hosted: films[slug] && filmHost + films[slug],
+    poster: src + '.jpg',
+    captions: src + '.vtt',
+    transcript: cues.map((c) => c.text).join('\n\n'),
+  };
+}
 
 export const blocks: Lesson = {
   title: 'Lee por bloques',
   guide: 'Swift',
   artWorld: 2,
-  silent: true,
   goal: 'Sigue las palabras de dos en dos. Al final, intenta recordar un detalle sin volver a leer.',
-  seconds: 24,
-  src: '/clases/bloques-demo.mp4',
-  poster: '/clases/bloques-demo.jpg',
+  ...film('bloques-demo'),
   demo: true,
-  chapters: [
-    { at: 0, label: 'La técnica' },
-    { at: 4, label: 'Sigue la guía' },
-    { at: 12, label: 'Recuerda' },
-    { at: 18, label: 'Comprueba' },
-  ],
-  transcript:
-    'Prueba con dos palabras cada vez que avance la guía.\n\nEl tren / cruzó lentamente / el puente / al amanecer.\n\nSin volver al texto, ¿cuándo cruzó el puente?\n\nAl amanecer. ¿Perdiste el hilo? Baja el ritmo y prueba con otra frase.',
   slug: 'lee-por-bloques',
   module: 'bases',
   hook: 'Dos palabras en cada parada.',
-  get cues() {
-    return spoken(this.chapters, this.transcript);
-  },
   check: {
     question: 'Pierdes el hilo al leer por bloques. ¿Qué haces?',
     choices: ['Bajo el ritmo', 'Acelero', 'Leo más palabras por bloque'],
@@ -65,26 +71,11 @@ export const recall: Lesson = {
   title: 'Recuerda sin mirar',
   guide: 'Memo',
   artWorld: 1,
-  silent: true,
   goal: 'Practica el recuerdo activo. Cuando desaparezca la frase, intenta contarla con tus palabras.',
-  seconds: 36,
-  src: '/clases/recuerdo.mp4',
-  poster: '/clases/recuerdo.jpg',
-  chapters: [
-    { at: 0, label: 'La técnica' },
-    { at: 5, label: 'Lee una vez' },
-    { at: 13, label: 'Sin mirar' },
-    { at: 23, label: 'Comprueba' },
-    { at: 29, label: 'Tu turno' },
-  ],
-  transcript:
-    'Lee, tapa y comprueba.\n\nLee una vez. Al caer la tarde, Nora guardó la brújula bajo el banco del muelle.\n\nDilo sin mirar. ¿Qué guardó Nora? ¿Dónde lo dejó?\n\nComprueba. Una brújula, bajo el banco del muelle. ¿Recordaste los dos detalles?\n\nAhora te toca. Al terminar un párrafo, aparta la vista. Cuéntalo con tus palabras y vuelve a leer lo que te faltó.',
+  ...film('recuerdo'),
   slug: 'recuerda-sin-mirar',
   module: 'mejor',
   hook: 'Lee, tapa y comprueba.',
-  get cues() {
-    return spoken(this.chapters, this.transcript);
-  },
   check: {
     question: 'Terminas un párrafo. ¿Qué te ayuda más a recordarlo?',
     choices: ['Leerlo otra vez enseguida', 'Contarlo sin mirar y comprobar', 'Copiarlo entero'],
@@ -97,41 +88,381 @@ export const attention: Lesson = {
   title: 'Busca la excepción',
   guide: 'Calm',
   artWorld: 3,
-  silent: true,
   goal: 'Lee un horario y decide qué dato te sirve. Una sola palabra puede cambiar la respuesta.',
-  seconds: 35,
-  src: '/clases/atencion.mp4',
-  poster: '/clases/atencion.jpg',
-  chapters: [
-    { at: 0, label: 'La técnica' },
-    { at: 5, label: 'El objetivo' },
-    { at: 12, label: 'Lee el aviso' },
-    { at: 21, label: 'Comprueba' },
-    { at: 28, label: 'Tu turno' },
-  ],
-  transcript:
-    'Busca la excepción. Una palabra cambia el plan.\n\nDefine tu objetivo. Es sábado. ¿A qué hora abre la biblioteca?\n\nLee el aviso. La biblioteca abre a las nueve, salvo los sábados, que abre a las once.\n\nComprueba. Salvo los sábados. Ese día abre a las once. «Salvo» indica que la regla de las nueve cambia.\n\nAhora te toca. Cuando veas un número, piensa en lo que indica. ¿A qué se refiere?',
+  ...film('atencion'),
   slug: 'busca-la-excepcion',
   module: 'bases',
   hook: 'Una palabra cambia el plan.',
-  get cues() {
-    return spoken(this.chapters, this.transcript);
-  },
   check: {
     question: '«Abre a las nueve, salvo los sábados.» ¿Qué indica «salvo»?',
-    choices: ['Que los sábados siguen la misma regla', 'Que los sábados son la excepción', 'Que los sábados cierra'],
+    choices: [
+      'Que los sábados siguen la misma regla',
+      'Que los sábados son la excepción',
+      'Que los sábados cierra',
+    ],
     correct: 1,
     why: 'Salvo, excepto y aunque avisan de que la regla cambia.',
   },
 };
 
-type Item = { lesson: Lesson; exercise: string; skill: CourseEntry['skill']; module: ModuleId; slug: string };
+// Short films outside the Academy. The first one welcomes you to a world, beside its route
+// and never as a step of it; the others explain an exercise: how it works, where it comes
+// from and what it is good for.
+export const worldOpeners: Partial<Record<number, Lesson>> = {
+  1: {
+    title: 'El despertar',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'Qué vas a entrenar en este mundo y qué puedes esperar.',
+    module: 'ojos',
+    ...film('mundo-despertar'),
+  },
+  2: {
+    title: 'El ritmo',
+    guide: 'Swift',
+    artWorld: 2,
+    goal: 'Por qué una pausa cambia lo que entiendes, y qué practicarás aquí.',
+    module: 'bases',
+    ...film('mundo-ritmo'),
+    sources: [
+      {
+        label: 'Rayner y otros, 2016: velocidad y comprensión',
+        url: 'https://journals.sagepub.com/doi/pdf/10.1177/1529100615623267',
+      },
+    ],
+  },
+  3: {
+    title: 'La concentración',
+    guide: 'Focus',
+    artWorld: 3,
+    goal: 'Atender es dejar fuera casi todo. Qué harás en este mundo con esa idea.',
+    module: 'mejor',
+    ...film('mundo-concentracion'),
+    sources: [
+      {
+        label: 'Atención selectiva: el experimento de Cherry, 1953',
+        url: 'https://pressbooks.cuny.edu/sensationandperception/chapter/selective-attention/',
+      },
+    ],
+  },
+  4: {
+    title: 'Las conexiones',
+    guide: 'Memo',
+    artWorld: 2,
+    goal: 'Se recuerda lo que se entiende. Un tablero de ajedrez lo demuestra.',
+    module: 'origen',
+    ...film('mundo-conexiones'),
+    sources: [
+      {
+        label: 'Simon y Chase, 1973: habilidad en ajedrez',
+        url: 'https://www.gwern.net/doc/psychology/chess/1973-simon.pdf',
+      },
+    ],
+  },
+  6: {
+    title: 'El dominio',
+    guide: 'Joy',
+    artWorld: 3,
+    goal: 'Cómo comprueban una página quienes viven de verificarla.',
+    module: 'maximo',
+    ...film('mundo-dominio'),
+    sources: [
+      {
+        label: 'Stanford, 2017: verificadores, historiadores y estudiantes',
+        url: 'https://news.stanford.edu/stories/2017/10/fact-checkers-outperform-historians-evaluating-online-information',
+      },
+    ],
+  },
+};
+export const exerciseFilms: Partial<Record<string, Lesson>> = {
+  schulte: {
+    title: 'La tabla de Schulte',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'De dónde viene, cómo se juega y qué no puede hacer por ti.',
+    module: 'ojos',
+    ...film('ej-schulte'),
+    sources: [
+      {
+        label: 'Tabla de Schulte: origen atribuido',
+        url: 'https://handwiki.org/wiki/Schulte_table',
+      },
+    ],
+  },
+  intruder: {
+    title: 'El intruso',
+    guide: 'Memo',
+    artWorld: 1,
+    goal: 'Un detalle cambia sin avisar. Comprueba si tu memoria se da cuenta.',
+    module: 'mejor',
+    ...film('ej-intruso'),
+    sources: [
+      {
+        label: 'Loftus, Miller y Burns, 1978',
+        url: 'https://faculty.kutztown.edu/rryan/classes/cog/resources/Loftus,%20Miller,%20&%20Burns%201978%20Post%20event%20misinformation%20effect.pdf',
+      },
+    ],
+  },
+  shapes: {
+    title: 'Buscar figuras',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'Por qué unas figuras saltan a la vista y otras te obligan a comparar.',
+    module: 'ojos',
+    ...film('ej-figuras'),
+    sources: [
+      {
+        label: 'Teoría de la integración de rasgos: Treisman y Gelade, 1980',
+        url: 'https://en.wikipedia.org/wiki/Feature_integration',
+      },
+    ],
+  },
+  switch: {
+    title: 'Cambio de regla',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'Cambiar de tarea cuesta. De dónde sale la prueba y cómo se juega.',
+    module: 'ojos',
+    ...film('ej-cambio-de-regla'),
+    sources: [
+      {
+        label: 'Cambio de tarea: Jersild, 1927, y Rogers y Monsell, 1995',
+        url: 'https://en.wikipedia.org/wiki/Task_switching_(psychology)',
+      },
+    ],
+  },
+  center: {
+    title: 'Punto central',
+    guide: 'Calm',
+    artWorld: 1,
+    goal: 'Mover la atención sin mover los ojos, y el límite que tiene.',
+    module: 'ojos',
+    ...film('ej-punto-central'),
+    sources: [
+      { label: 'Tarea de Posner, 1980', url: 'https://en.wikipedia.org/wiki/Posner_cueing_task' },
+    ],
+  },
+  radar: {
+    title: 'Radar del puerto',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'El reloj que inventaron para los operadores de radar y cómo buscar por filas.',
+    module: 'ojos',
+    ...film('ej-radar'),
+    sources: [
+      { label: 'Reloj de Mackworth, 1948', url: 'https://en.wikipedia.org/wiki/Mackworth_Clock' },
+    ],
+  },
+  focus_circle: {
+    title: 'Pausa de enfoque',
+    guide: 'Calm',
+    artWorld: 1,
+    goal: 'Qué se ha medido sobre parar un momento y qué puedes esperar tú.',
+    module: 'bases',
+    ...film('ej-pausa'),
+    sources: [
+      {
+        label: 'Mrazek y otros, 2013: atención plena y lectura',
+        url: 'https://news.ucsb.edu/2013/013489/mindfulness-improves-reading-ability-working-memory-and-task-focus-say-uc-santa-barbara',
+      },
+    ],
+  },
+  rhythm: {
+    title: 'Ritmo de lectura',
+    guide: 'Swift',
+    artWorld: 1,
+    goal: 'La máquina que prometía lectores rápidos y para qué sirve el ritmo.',
+    module: 'bases',
+    ...film('ej-ritmo'),
+    sources: [
+      {
+        label: 'Taquistoscopio en las escuelas',
+        url: 'https://en.wikipedia.org/wiki/Tachistoscope',
+      },
+      {
+        label: 'Rayner y otros, 2016: velocidad y comprensión',
+        url: 'https://journals.sagepub.com/doi/pdf/10.1177/1529100615623267',
+      },
+    ],
+  },
+  reading_test: {
+    title: 'Ritmo y detalle',
+    guide: 'Swift',
+    artWorld: 1,
+    goal: 'Guardas el sentido y pierdes las palabras exactas. Qué hacer con los datos.',
+    module: 'bases',
+    ...film('ej-ritmo-y-detalle'),
+    sources: [
+      {
+        label: 'Sachs, 1967: memoria del sentido y de la forma',
+        url: 'https://link.springer.com/article/10.3758/BF03208784',
+      },
+    ],
+  },
+  comprehension: {
+    title: 'Comprensión',
+    guide: 'Joy',
+    artWorld: 1,
+    goal: 'Un texto que nadie entiende hasta que sabe de qué trata.',
+    module: 'bases',
+    ...film('ej-comprension'),
+    sources: [{ label: 'Bransford y Johnson, 1972', url: 'https://memlab.yale.edu/node/19' }],
+  },
+  tray: {
+    title: 'La bandeja',
+    guide: 'Memo',
+    artWorld: 1,
+    goal: 'El juego que salió de una novela y cómo mirar para recordar.',
+    module: 'mejor',
+    ...film('ej-bandeja'),
+    sources: [
+      {
+        label: 'El juego de Kim: novela y uso en los exploradores',
+        url: 'https://en.wikipedia.org/wiki/Kim%27s_Game',
+      },
+    ],
+  },
+  wordspan: {
+    title: 'Cadena de palabras',
+    guide: 'Memo',
+    artWorld: 1,
+    goal: 'Dos grupos, las mismas listas y una historia de diferencia.',
+    module: 'mejor',
+    ...film('ej-cadena'),
+    sources: [
+      { label: 'Bower y Clark, 1969', url: 'https://link.springer.com/article/10.3758/BF03332778' },
+    ],
+  },
+  boss: {
+    title: 'Reto combinado',
+    guide: 'Joy',
+    artWorld: 1,
+    goal: 'Por qué mezclar tareas se siente peor y suele enseñar más.',
+    module: 'maximo',
+    ...film('ej-reto-combinado'),
+    sources: [
+      {
+        label: 'Taylor y Rohrer, 2010: práctica mezclada',
+        url: 'https://digitalcommons.usf.edu/psy_facpub/1760/',
+      },
+    ],
+  },
+  panaderia: {
+    title: 'La cola del sábado',
+    guide: 'Joy',
+    artWorld: 1,
+    goal: 'Cómo encontrar el punto donde algo deja de avanzar.',
+    module: 'origen',
+    ...film('ej-panaderia'),
+    sources: [
+      {
+        label: 'La meta, de Goldratt: la excursión y el cuello de botella',
+        url: 'https://www.slate.com/articles/business/operations/2012/06/the_goal_eli_goldratt_s_gripping_thriller_about_operations_theory_.html',
+      },
+    ],
+  },
+  audio: {
+    title: 'El último ferry',
+    guide: 'Memo',
+    artWorld: 1,
+    goal: 'Una cosa es cuándo pasó y otra cuándo te enteras.',
+    module: 'ojos',
+    ...film('ej-ferry'),
+    sources: [
+      {
+        label: 'Fábula y trama en el formalismo ruso',
+        url: 'https://en.wikipedia.org/wiki/Fabula_and_syuzhet',
+      },
+    ],
+  },
+  butacas: {
+    title: 'Las butacas vacías',
+    guide: 'Joy',
+    artWorld: 1,
+    goal: 'Una encuesta enorme que se equivocó porque faltaba gente.',
+    module: 'maximo',
+    ...film('ej-butacas'),
+    sources: [
+      {
+        label: 'La encuesta de 1936: cifras',
+        url: 'https://en.wikipedia.org/wiki/The_Literary_Digest',
+      },
+      {
+        label: 'Squire, 1988: por qué falló',
+        url: 'https://www.cambridge.org/core/journals/social-science-history/article/president-landon-and-the-1936-literary-digest-poll/E360C38884D77AA8D71555E7AB6B822C',
+      },
+    ],
+  },
+  tazas: {
+    title: 'Doce tazas rotas',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'Por qué un número suelto engaña y cómo compararlo.',
+    module: 'origen',
+    ...film('ej-tazas'),
+    sources: [
+      {
+        label: 'Gigerenzer y Hoffrage, 1995, resumen de 1999',
+        url: 'https://pure.mpg.de/pubman/item/item_2102742_6/component/file_2102741/GG_Overcoming_1999.pdf',
+      },
+    ],
+  },
+  terraza: {
+    title: 'La mesa de la azotea',
+    guide: 'Joy',
+    artWorld: 1,
+    goal: 'Lo que hace falta no siempre asegura algo.',
+    module: 'mejor',
+    ...film('ej-azotea'),
+    sources: [
+      {
+        label: 'Tarea de selección de Wason, 1966',
+        url: 'https://en.wikipedia.org/wiki/Wason_test',
+      },
+    ],
+  },
+  zumbido: {
+    title: 'El invitado invisible',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'Cambiar una sola cosa para saber qué causó qué.',
+    module: 'bases',
+    ...film('ej-zumbido'),
+    sources: [
+      {
+        label: 'La prueba de Lind y sus dudas',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3536506',
+      },
+    ],
+  },
+  maleta: {
+    title: 'El traje de boda',
+    guide: 'Memo',
+    artWorld: 1,
+    goal: 'Tachar lo que no cumple hasta que quede una opción.',
+    module: 'maximo',
+    ...film('ej-traje'),
+    sources: [
+      {
+        label: 'George Boole y Las leyes del pensamiento, 1854',
+        url: 'https://plato.stanford.edu/entries/Boole',
+      },
+    ],
+  },
+};
+
+type Item = {
+  lesson: Lesson;
+  exercise: string;
+  skill: CourseEntry['skill'];
+  module: ModuleId;
+  slug: string;
+};
 
 function produced(slug: CourseSlug): Item {
   const { title, hook, guide, module, exercise, skill, check, sources } = course[slug];
-  const { cues, chapters, seconds } = timing(slug);
-  const src = '/clases/' + slug;
   const lesson: Lesson = {
+    ...film(slug),
     title,
     hook,
     guide,
@@ -139,16 +470,8 @@ function produced(slug: CourseSlug): Item {
     slug,
     check,
     sources,
-    cues,
-    chapters,
-    seconds,
     artWorld: 1,
-    silent: true,
     goal: hook,
-    src: src + '.mp4',
-    poster: src + '.jpg',
-    captions: src + '.vtt',
-    transcript: cues.map((c) => c.text).join('\n\n'),
   };
   return { lesson, exercise, skill, module, slug };
 }

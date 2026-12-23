@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '../lib/supabase';
+import { supabase, invokeEdgeFunction } from '../lib/supabase';
+import { LOCI_BUCKET, imageError, isStoredPath, signImages } from '../lib/lociImages';
 import { getStarterPalace, isStarterPalaceId } from '../constants/lociStarterPalaces';
 import { calculateSM2 } from '../lib/sm2';
 import { isDue } from '../lib/loci';
@@ -41,7 +42,8 @@ interface LociStoreState {
   createPalace: (topic: string, theme: 'casa' | 'oficina' | 'naturaleza' | 'cuerpo' | 'mano' | 'custom', memories: Omit<LociMemoryItem, 'id' | 'palace_id'>[]) => Promise<UserMemoryPalace | null>;
   getPalace: (id: string) => UserMemoryPalace | undefined;
   deletePalace: (id: string) => Promise<void>;
-  updateMemoryImage: (palaceId: string, memoryId: string, imageUrl: string) => Promise<void>;
+  /** Pide la ilustración de un lugar. Devuelve un aviso para el lector si no se pudo. */
+  createMemoryImage: (palaceId: string, memoryId: string) => Promise<string | null>;
   /** Programa el siguiente repaso del palacio con SM-2 a partir de la calidad [0,5]. */
   reviewPalace: (palaceId: string, quality: number) => Promise<void>;
   /** Palacios propios (no de ejemplo) cuyo repaso ya vence. */
@@ -86,9 +88,11 @@ export const useLociStore = create<LociStoreState>()(
               .from('loci_memories')
               .select('*')
               .in('palace_id', pData.map(p => p.id))
+              .order('position')
               .limit(2000); // guardrail
 
             if (mError) throw mError;
+            const urls = await signImages((mData || []).map(m => m.image_url));
 
             const formatted: UserMemoryPalace[] = pData.map(p => {
               const palaceMemories = (mData || [])
@@ -99,7 +103,7 @@ export const useLociStore = create<LociStoreState>()(
                   room: m.room,
                   item: m.item,
                   story: m.story,
-                  image_url: m.image_url || undefined,
+                  image_url: isStoredPath(m.image_url) ? urls.get(m.image_url) : m.image_url || undefined,
                 }));
 
               return {
@@ -170,19 +174,21 @@ export const useLociStore = create<LociStoreState>()(
               const realPalaceId = pRes.id;
               
               // 2. Insert memories linked to the new palace_id
-              const memoriesToInsert = memories.map(m => ({
+              const memoriesToInsert = memories.map((m, position) => ({
                 user_id: userId,
                 palace_id: realPalaceId,
                 room: m.room,
                 item: m.item,
                 story: m.story,
                 image_url: m.image_url,
+                position,
               }));
 
               const { data: mRes, error: mErr } = await supabase
                 .from('loci_memories')
                 .insert(memoriesToInsert)
-                .select();
+                .select()
+                .order('position');
 
               if (mErr) throw mErr;
 
@@ -232,6 +238,10 @@ export const useLociStore = create<LociStoreState>()(
         try {
           const { data: { session } } = await supabase.auth.getSession();
           if (session) {
+            // Primero los archivos: sin la fila ya no se sabría cuáles eran.
+            const { data: rows } = await supabase.from('loci_memories').select('image_url').eq('palace_id', id);
+            const files = (rows ?? []).map(m => m.image_url).filter(isStoredPath);
+            if (files.length) await supabase.storage.from(LOCI_BUCKET).remove(files);
             await supabase.from('user_memory_palaces').delete().eq('id', id);
           }
         } catch (err) {
@@ -239,21 +249,16 @@ export const useLociStore = create<LociStoreState>()(
         }
       },
 
-      // Persiste la imagen de UN locus (generación bajo demanda en el visor).
-      updateMemoryImage: async (palaceId, memoryId, imageUrl) => {
+      // La función guarda la imagen en Storage y en la fila; aquí solo se muestra.
+      createMemoryImage: async (palaceId, memoryId) => {
+        const { data, error } = await invokeEdgeFunction<{ url: string }>('ai-loci-images', { memoryId });
+        if (error || !data?.url) return imageError(error?.message ?? '');
         set(state => ({
           palaces: state.palaces.map(p => p.id === palaceId
-            ? { ...p, memories: p.memories.map(m => m.id === memoryId ? { ...m, image_url: imageUrl } : m) }
+            ? { ...p, memories: p.memories.map(m => m.id === memoryId ? { ...m, image_url: data.url } : m) }
             : p),
         }));
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session) {
-            await supabase.from('loci_memories').update({ image_url: imageUrl }).eq('id', memoryId);
-          }
-        } catch (err) {
-          console.warn('Could not persist loci image to Supabase:', err);
-        }
+        return null;
       },
 
       // Programa el siguiente repaso del palacio con SM-2 (mismo motor que las

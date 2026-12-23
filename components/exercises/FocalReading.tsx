@@ -11,8 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickPassage } from '../../constants/passages';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 import { supabase, invokeEdgeFunction } from '../../lib/supabase';
 import { simpleHash } from '../../lib/text';
 import { dedupe } from '../../lib/taskQueue';
@@ -597,9 +596,9 @@ const styles = StyleSheet.create({
   chunkBtnText:  { fontFamily: FONTS.heading, fontSize: 13, color: COLORS.ink },
   tipBox:        { borderRadius: 14, padding: 12, borderWidth: 1, marginBottom: 8 },
   tipText:       { fontFamily: FONTS.body, fontSize: 12, lineHeight: 18 },
-  footer:        { padding: 16, paddingBottom: 24, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.surface },
-  startBtn:      { borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  startBtnText:  { fontFamily: FONTS.heading, fontSize: 14, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
+  footer:        { padding: 16, paddingBottom: 24, backgroundColor: COLORS.canvas },
+  startBtn:      { borderRadius: 26, paddingVertical: 14, alignItems: 'center' },
+  startBtnText:  { fontFamily: FONTS.heading, fontSize: 16, color: '#fff' },
   displayArea:   { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   controls: {
     paddingHorizontal: 20,

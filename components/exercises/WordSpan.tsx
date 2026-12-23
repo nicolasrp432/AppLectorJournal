@@ -6,8 +6,7 @@ import Animated, {
 import { Icon as Ionicons } from '../ui/Icon';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickWords } from '../../constants/passages';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 
 type Phase = 'show' | 'recall';
 
@@ -138,11 +137,11 @@ export function WordSpanExercise({ level = 6, showMs = 1100, distractorCount = 4
           {/* AI Story Linker Box to assist user retention */}
           <View style={styles.storyCard}>
             <View style={styles.storyCardHeader}>
-              <Ionicons name="sparkles" size={16} color="#8B5CF6" />
-              <Text style={styles.storyCardTitle}>CONEXIÓN Mnémica DE IA</Text>
+              <Ionicons name="bulb-outline" size={16} color={COLORS.ink} />
+              <Text style={styles.storyCardTitle}>Una historia para enlazarlas</Text>
             </View>
             <Text style={styles.storyCardText}>{surrealStory}</Text>
-            <Text style={styles.storyCardCaption}>Visualiza esta escena surrealista para retener la secuencia fácilmente.</Text>
+            <Text style={styles.storyCardCaption}>Imagínala mientras aparecen las palabras.</Text>
           </View>
         </View>
       </View>
@@ -327,24 +326,11 @@ const styles = StyleSheet.create({
   counter:    { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 2 },
   waitBox:    { padding: 32, alignItems: 'center' },
   waitText:   { fontFamily: FONTS.heading, fontSize: 18, color: COLORS.ink },
-  storyCard:  {
-    backgroundColor: '#FAF5FF',
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1.5,
-    borderColor: '#E9D5FF',
-    width: '100%',
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 2,
-    marginTop: 20,
-  },
-  storyCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  storyCardTitle: { fontFamily: FONTS.headingSemi, fontSize: 10, color: '#8B5CF6', letterSpacing: 1.5 },
-  storyCardText: { fontFamily: FONTS.headingSemi, fontSize: 13, lineHeight: 19, color: '#5B21B6' },
-  storyCardCaption: { fontFamily: FONTS.body, fontSize: 10, color: COLORS.muted, marginTop: 8 },
+  storyCard: { backgroundColor: COLORS.white, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.border, width: '100%', marginTop: 20 },
+  storyCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  storyCardTitle: { fontFamily: FONTS.bodyBold, fontSize: 14, color: COLORS.ink },
+  storyCardText: { fontFamily: FONTS.bodyLight, fontSize: 15, lineHeight: 23, color: COLORS.ink },
+  storyCardCaption: { fontFamily: FONTS.bodyLight, fontSize: 13, color: COLORS.muted, marginTop: 8 },
   hintRow:    { paddingHorizontal: 20, paddingTop: 10, alignItems: 'center' },
   hint:       { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 1.5 },
   slotArea:   { paddingHorizontal: 20, paddingTop: 14 },

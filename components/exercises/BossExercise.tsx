@@ -13,8 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon as Ionicons } from '../ui/Icon';
-import { FONTS } from '../../constants/typography';
-import { COLORS } from '../../constants/colors';
+import { FONTS } from './look';
 import { MascotChar } from '../ui/MascotChar';
 
 const BOSS_ACCENT = '#DC2626';

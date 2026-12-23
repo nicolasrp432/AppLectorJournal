@@ -1,406 +1,227 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View, Text, Pressable, ScrollView, StyleSheet,
-  Image, Dimensions, ActivityIndicator,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon as Ionicons } from '../../components/ui/Icon';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, Text, View, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
-import { useLociStore, UserMemoryPalace } from '../../store/useLociStore';
+import { Icon as Ionicons } from '../../components/ui/Icon';
+import { SceneImage } from '../../components/loci/SceneImage';
+import { LociShell } from '../../components/loci/LociShell';
+import { Button, Link, font, ink, u } from '../../components/quests/ui';
+import { useAppearance } from '../../components/quests/useAppearance';
 import { STARTER_PALACES, isStarterPalaceId } from '../../constants/lociStarterPalaces';
-import { invokeEdgeFunction } from '../../lib/supabase';
-import { MascotChar } from '../../components/ui/MascotChar';
-import { PushButton } from '../../components/ui/PushButton';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { memoryImage } from '../../constants/lociScenes';
+import { useLociStore, type UserMemoryPalace } from '../../store/useLociStore';
+import { useTrail } from '../../store/useTrail';
 
-const { width } = Dimensions.get('window');
+const practise = (palaceId: string) =>
+  router.push({ pathname: '/exercise/loci' as any, params: { palaceId } });
 
 export default function LociViewScreen() {
-  const { palaces, fetchPalaces, deletePalace, updateMemoryImage, getDuePalaces, isLoading } = useLociStore();
-  const [selectedPalace, setSelectedPalace] = useState<UserMemoryPalace | null>(null);
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [generatingImg, setGeneratingImg] = useState(false);
-  const attemptedRef = React.useRef<Set<string>>(new Set());
+  const { palaces, fetchPalaces, getDuePalaces, isLoading } = useLociStore();
+  const { accent } = useAppearance();
+  const [selected, select] = useState<UserMemoryPalace | null>(null);
 
   useEffect(() => {
-    fetchPalaces();
-  }, []);
+    void fetchPalaces();
+  }, [fetchPalaces]);
 
-  // El palacio en estado actual (re-derivado del store para ver imágenes nuevas).
-  const livePalace = selectedPalace ? palaces.find(p => p.id === selectedPalace.id) ?? selectedPalace : null;
+  if (selected) {
+    // Se vuelve a leer del store para mostrar las imágenes recién creadas.
+    const live = palaces.find((p) => p.id === selected.id) ?? selected;
+    return <Walk palace={live} close={() => select(null)} />;
+  }
 
-  // Palacios cuyo repaso espaciado (SM-2) ya vence: "a repasar hoy".
-  const duePalaces = getDuePalaces();
-  const dueIds = React.useMemo(() => new Set(duePalaces.map(p => p.id)), [duePalaces]);
-
-  // Genera la imagen del locus que se está viendo, UNA A UNA (bajo demanda) con
-  // Nano Banana, para no exceder la cuota. La persiste al terminar.
-  useEffect(() => {
-    const mem = livePalace?.memories[activeSlide];
-    if (!livePalace || !mem || mem.image_url) return;
-    // Los palacios de ejemplo funcionan offline (con emoji); no gastamos IA en ellos.
-    if (isStarterPalaceId(livePalace.id)) return;
-    if (attemptedRef.current.has(mem.id)) return;
-    attemptedRef.current.add(mem.id);
-
-    let active = true;
-    (async () => {
-      setGeneratingImg(true);
-      try {
-        const { data } = await invokeEdgeFunction<{ imageBase64?: string; mimeType?: string }>('ai-loci-images', {
-          room: mem.room,
-          items: [mem.item],
-          hook: mem.story,
-        });
-        if (active && data?.imageBase64) {
-          const uri = `data:${data.mimeType || 'image/png'};base64,${data.imageBase64}`;
-          await updateMemoryImage(livePalace.id, mem.id, uri);
-        }
-      } catch (e) {
-        console.warn('Loci image gen failed:', e);
-      } finally {
-        if (active) setGeneratingImg(false);
-      }
-    })();
-    return () => { active = false; };
-  }, [livePalace?.id, activeSlide]);
-
-  const handleLaunchPalaceRecall = (palaceId: string) => {
-    router.push({
-      pathname: '/exercise/loci' as any,
-      params: { palaceId }
-    });
-  };
-
-  const handleDelete = async (palaceId: string) => {
-    if (confirm('¿Estás seguro de que deseas eliminar este palacio de memoria?')) {
-      await deletePalace(palaceId);
-      if (selectedPalace?.id === palaceId) {
-        setSelectedPalace(null);
-      }
-    }
-  };
+  const due = getDuePalaces();
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/clasica' as any));
 
   return (
-    <SafeAreaView style={styles.safe}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable 
-          onPress={() => selectedPalace ? setSelectedPalace(null) : router.back()} 
-          style={styles.backBtn} 
-          hitSlop={8}
-        >
-          <Ionicons name="arrow-back" size={20} color={COLORS.ink} />
-        </Pressable>
-        <Text style={styles.headerTitle}>
-          {selectedPalace ? selectedPalace.topic : 'Mis Palacios de Memoria'}
-        </Text>
-        {selectedPalace && !isStarterPalaceId(selectedPalace.id) ? (
-          <Pressable onPress={() => handleDelete(selectedPalace.id)} style={styles.deleteBtn}>
-            <Ionicons name="trash-outline" size={18} color="#EF4444" />
-          </Pressable>
-        ) : !selectedPalace ? (
-          <Pressable onPress={() => router.push('/loci/create' as any)} style={styles.addBtn}>
-            <Text style={styles.addBtnText}>+ Crear</Text>
-          </Pressable>
-        ) : (
-          <View style={{ width: 38 }} />
-        )}
-      </View>
-
-      {/* LOADING */}
-      {isLoading && (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator color={COLORS.loci} size="large" />
-          <Text style={styles.loadingText}>Cargando palacios desde la nube...</Text>
-        </View>
-      )}
-
-      {/* PALACES LIST VIEW */}
-      {!isLoading && !selectedPalace && (
-        <ScrollView contentContainerStyle={styles.listContainer} showsVerticalScrollIndicator={false}>
-          <View style={styles.mascotRow}>
-            <MascotChar which="loci" size={70} />
-            <View style={styles.mascotBalloon}>
-              <Text style={styles.balloonText}>
-                Practica con un palacio de ejemplo o construye el tuyo sobre cualquier tema. Repásalos deslizando y pon a prueba tu recuerdo.
-              </Text>
-            </View>
-          </View>
-
-          <Pressable onPress={() => router.push('/loci/tutorial' as any)} style={styles.howToBtn}>
-            <Ionicons name="school-outline" size={16} color={COLORS.loci} />
-            <Text style={styles.howToText}>¿Cómo funciona? Aprende la técnica en 1 minuto</Text>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.loci} />
-          </Pressable>
-
-          {/* Repaso espaciado: palacios a repasar hoy */}
-          {duePalaces.length > 0 && (
-            <>
-              <View style={styles.dueHeaderRow}>
-                <Ionicons name="alarm-outline" size={16} color={COLORS.loci} />
-                <Text style={styles.sectionTitle}>Repasar hoy</Text>
-                <View style={styles.dueCountPill}>
-                  <Text style={styles.dueCountText}>{duePalaces.length}</Text>
-                </View>
-              </View>
-              <Text style={styles.sectionSub}>El repaso espaciado refuerza estos palacios justo antes de olvidarlos.</Text>
-              <View style={styles.palacesGrid}>
-                {duePalaces.map(p => (
-                  <PalaceRow
-                    key={`due_${p.id}`}
-                    topic={p.topic}
-                    theme={p.theme}
-                    count={p.memories.length}
-                    coverUri={p.memories?.[0]?.image_url}
-                    due
-                    onPress={() => handleLaunchPalaceRecall(p.id)}
-                  />
-                ))}
-              </View>
-              <View style={{ height: 24 }} />
-            </>
-          )}
-
-          {/* Palacios propios */}
-          {palaces.length > 0 ? (
-            <>
-              <Text style={styles.sectionTitle}>Mis palacios</Text>
-              <View style={styles.palacesGrid}>
-                {palaces.map(p => (
-                  <PalaceRow
-                    key={p.id}
-                    topic={p.topic}
-                    theme={p.theme}
-                    count={p.memories.length}
-                    coverUri={p.memories?.[0]?.image_url}
-                    due={dueIds.has(p.id)}
-                    onPress={() => { setSelectedPalace(p); setActiveSlide(0); }}
-                  />
-                ))}
-              </View>
-            </>
-          ) : (
-            <View style={styles.emptyInline}>
-              <Text style={styles.emptyTitle}>Aún no tienes palacios propios</Text>
-              <Text style={styles.emptySub}>Empieza practicando con un ejemplo de abajo, o crea uno sobre cualquier tema.</Text>
-              <View style={{ height: 12 }} />
-              <PushButton color={COLORS.loci} onPress={() => router.push('/loci/create' as any)}>
-                Construir mi primer palacio
-              </PushButton>
-            </View>
-          )}
-
-          {/* Palacios de ejemplo (pre-construidos) */}
-          <Text style={[styles.sectionTitle, { marginTop: 28 }]}>Palacios de ejemplo</Text>
-          <Text style={styles.sectionSub}>Listos para practicar ahora mismo, sin crear nada.</Text>
-          <View style={styles.palacesGrid}>
-            {STARTER_PALACES.map(p => (
-              <PalaceRow
-                key={p.id}
-                topic={p.topic}
-                theme={p.theme}
-                count={p.memories.length}
-                starter
-                onPress={() => { setSelectedPalace(p); setActiveSlide(0); }}
-              />
-            ))}
-          </View>
-          <View style={{ height: 40 }} />
-        </ScrollView>
-      )}
-
-      {/* SELECTED PALACE SLIDESHOW WALKTHROUGH */}
-      {!isLoading && livePalace && (
-        <View style={{ flex: 1 }}>
-          <ScrollView
-            contentContainerStyle={styles.walkthroughScroll}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Slide Carousel Card */}
-            <View style={styles.slideCard}>
-              <View style={styles.slideImgBox}>
-                {livePalace.memories[activeSlide]?.image_url ? (
-                  <Image
-                    source={{ uri: livePalace.memories[activeSlide].image_url }}
-                    style={styles.slideImg}
-                  />
-                ) : (
-                  <View style={styles.slideImgPlaceholder}>
-                    {generatingImg ? (
-                      <>
-                        <ActivityIndicator color={COLORS.loci} size="large" />
-                        <Text style={styles.genImgText}>Creando imagen con IA…</Text>
-                      </>
-                    ) : (
-                      <Ionicons name="image-outline" size={48} color={COLORS.subtle} />
-                    )}
-                  </View>
-                )}
-                <View style={styles.slideRoomBadge}>
-                  <Text style={styles.slideRoomText}>Locus {activeSlide + 1}: {livePalace.memories[activeSlide]?.room}</Text>
-                </View>
-              </View>
-
-              <View style={styles.slideInfo}>
-                <Text style={styles.slideConcept}>{livePalace.memories[activeSlide]?.item}</Text>
-                <Text style={styles.slideStory}>{livePalace.memories[activeSlide]?.story}</Text>
-              </View>
-            </View>
-
-            {/* Slide indicators / selectors */}
-            <View style={styles.indicatorsRow}>
-              {livePalace.memories.map((_, idx) => (
-                <Pressable
-                  key={idx}
-                  onPress={() => setActiveSlide(idx)}
-                  style={[styles.indicatorDot, activeSlide === idx && { backgroundColor: COLORS.loci, width: 24 }]}
-                />
-              ))}
-            </View>
-
-            {/* Slide Navigation Buttons */}
-            <View style={styles.slideNavButtons}>
-              <Pressable
-                onPress={() => setActiveSlide(s => Math.max(0, s - 1))}
-                disabled={activeSlide === 0}
-                style={[styles.slideNavBtn, activeSlide === 0 && { opacity: 0.4 }]}
-              >
-                <Ionicons name="chevron-back" size={24} color={COLORS.ink} />
-                <Text style={styles.navBtnText}>Anterior</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setActiveSlide(s => Math.min(livePalace.memories.length - 1, s + 1))}
-                disabled={activeSlide === livePalace.memories.length - 1}
-                style={[styles.slideNavBtn, activeSlide === livePalace.memories.length - 1 && { opacity: 0.4 }]}
-              >
-                <Text style={styles.navBtnText}>Siguiente</Text>
-                <Ionicons name="chevron-forward" size={24} color={COLORS.ink} />
-              </Pressable>
-            </View>
-
-            <View style={{ height: 24 }} />
-            <PushButton
-              color={COLORS.loci}
-              onPress={() => handleLaunchPalaceRecall(livePalace.id)}
-            >
-              Comenzar Test de Recuerdo
-            </PushButton>
-            <View style={{ height: 40 }} />
-          </ScrollView>
-        </View>
-      )}
-    </SafeAreaView>
+    <LociShell banner title="Palacios de memoria" back={back} step="lista">
+      <Text style={u.body}>
+        Coloca lo que quieras recordar en un lugar conocido y recórrelo con la mente.
+      </Text>
+      <Button label="Crear un palacio" icon="add" run={() => router.push('/loci/create' as any)} />
+      <Link label="Cómo funciona, en un minuto" icon="school-outline" run={() => router.push('/loci/tutorial' as any)} />
+      {isLoading && !palaces.length && <ActivityIndicator color={accent} />}
+      {/* El repaso va directo a recordar: ver antes el recorrido daría las respuestas. */}
+      {!!due.length && <Group title="Para repasar hoy" palaces={due} open={(p) => practise(p.id)} />}
+      {!!palaces.length && <Group title="Tus palacios" palaces={palaces} open={select} />}
+      <Group title="Ejemplos" palaces={STARTER_PALACES} open={select} />
+    </LociShell>
   );
 }
 
-function PalaceRow({ topic, theme, count, coverUri, starter, due, onPress }: {
-  topic: string;
-  theme: string;
-  count: number;
-  coverUri?: string;
-  starter?: boolean;
-  due?: boolean;
-  onPress: () => void;
+function Group({ title, palaces, open }: {
+  title: string;
+  palaces: UserMemoryPalace[];
+  open: (palace: UserMemoryPalace) => void;
 }) {
+  const { accent, tint } = useAppearance();
   return (
-    <Pressable onPress={onPress} style={[styles.palaceCard, due && styles.palaceCardDue]}>
-      <View style={styles.palaceCover}>
-        {coverUri ? (
-          <Image source={{ uri: coverUri }} style={styles.coverImg} />
-        ) : (
-          <View style={[styles.coverPlaceholder, { backgroundColor: COLORS.loci + '15' }]}>
-            <Ionicons name={starter ? 'sparkles' : 'home'} size={22} color={COLORS.loci} />
+    <View>
+      <Text accessibilityRole="header" style={u.h2}>{title}</Text>
+      {palaces.map((p) => {
+        const cover = memoryImage(p.memories[0]);
+        return (
+          <Pressable
+            key={p.id}
+            accessibilityRole="button"
+            onPress={() => open(p)}
+            style={({ pressed }) => [
+              u.row,
+              { gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: '#DBDFD5', opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={{ width: 62, height: 62, borderRadius: 16, overflow: 'hidden', backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+              {cover
+                ? <Image source={cover} style={{ width: 62, height: 62 }} />
+                : <Ionicons name="business-outline" size={24} color={accent} />}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[u.body, { fontFamily: font.bodyBold }]}>{p.topic}</Text>
+              <Text style={u.note}>{p.memories.length} lugares</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={ink} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Walk({ palace, close }: { palace: UserMemoryPalace; close: () => void }) {
+  const { accent, tint } = useAppearance();
+  const deletePalace = useLociStore((s) => s.deletePalace);
+  const [at, go] = useState(0);
+  const [confirming, confirm] = useState(false);
+  const own = !isStarterPalaceId(palace.id);
+  const memory = palace.memories[at];
+  const last = at + 1 >= palace.memories.length;
+
+  return (
+    <LociShell
+      title={palace.topic}
+      back={close}
+      step={palace.id}
+      action={own ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Eliminar este palacio"
+          onPress={() => confirm(true)}
+          style={{ padding: 13 }}
+        >
+          <Ionicons name="trash-outline" size={19} color={ink} />
+        </Pressable>
+      ) : undefined}
+    >
+      {confirming && (
+        <View style={[u.card, { backgroundColor: tint, borderWidth: 0 }]}>
+          <Text style={u.body}>¿Eliminar este palacio y sus imágenes? No se puede deshacer.</Text>
+          <View style={u.between}>
+            <Link label="Cancelar" run={() => confirm(false)} />
+            <Link label="Sí, eliminar" run={() => { void deletePalace(palace.id); close(); }} />
           </View>
-        )}
-      </View>
-      <View style={styles.palaceInfo}>
-        <View style={styles.palaceTopicRow}>
-          <Text style={styles.palaceTopic} numberOfLines={2}>{topic}</Text>
-          {starter && (
-            <View style={styles.starterBadge}>
-              <Text style={styles.starterBadgeText}>Ejemplo</Text>
-            </View>
-          )}
-          {due && (
-            <View style={styles.dueBadge}>
-              <Ionicons name="alarm-outline" size={10} color="#fff" />
-              <Text style={styles.dueBadgeText}>Toca repasar</Text>
-            </View>
-          )}
         </View>
-        <Text style={styles.palaceMeta}>
-          Plantilla: <Text style={{ textTransform: 'capitalize' }}>{theme}</Text> · {count} Loci
-        </Text>
+      )}
+      {memory && (
+        <View style={[u.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
+          <Scene key={memory.id} palaceId={palace.id} memory={memory} own={own} />
+          <View style={{ padding: 18, gap: 6 }}>
+            <Text style={u.label}>{at + 1} de {palace.memories.length} · {memory.room}</Text>
+            <Text style={u.h2}>{memory.item}</Text>
+            {!!memory.story && <Text style={u.body}>{memory.story}</Text>}
+          </View>
+        </View>
+      )}
+      <View style={u.between}>
+        <Step label="Anterior" icon="arrow-back" off={at === 0} run={() => go(at - 1)} />
+        <View style={[u.row, { gap: 6, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'center' }]} aria-hidden>
+          {palace.memories.map((m, i) => (
+            <View key={m.id} style={{ width: i === at ? 20 : 7, height: 7, borderRadius: 4, backgroundColor: i === at ? accent : '#CDD4C8' }} />
+          ))}
+        </View>
+        <Step label="Siguiente" icon="arrow-forward" off={last} run={() => go(at + 1)} />
       </View>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.subtle} style={{ marginRight: 4 }} />
+      <Button label="Recordar sin mirar" run={() => practise(palace.id)} />
+    </LociShell>
+  );
+}
+
+function Step({ label, icon, off, run }: { label: string; icon: 'arrow-back' | 'arrow-forward'; off: boolean; run: () => void }) {
+  const { accent, tint } = useAppearance();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: off }}
+      disabled={off}
+      onPress={run}
+      style={({ pressed }) => ({
+        width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: tint, opacity: off ? 0.35 : pressed ? 0.6 : 1,
+      })}
+    >
+      <Ionicons name={icon} size={22} color={accent} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  safe:             { flex: 1, backgroundColor: COLORS.canvas },
-  sectionTitle:     { fontFamily: FONTS.headingSemi, fontSize: 12, color: COLORS.ink, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
-  sectionSub:       { fontFamily: FONTS.body, fontSize: 12, color: COLORS.muted, marginTop: -6, marginBottom: 12 },
-  howToBtn:         { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: COLORS.loci + '0D', borderRadius: 14, borderWidth: 1, borderColor: COLORS.loci + '33', paddingVertical: 12, paddingHorizontal: 14, marginBottom: 20 },
-  howToText:        { flex: 1, fontFamily: FONTS.headingSemi, fontSize: 13, color: COLORS.loci },
-  emptyInline:      { backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1.5, borderColor: COLORS.border, padding: 20, alignItems: 'center' },
-  palaceTopicRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  starterBadge:     { backgroundColor: COLORS.loci + '15', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
-  starterBadgeText: { fontFamily: FONTS.headingSemi, fontSize: 9, color: COLORS.loci, textTransform: 'uppercase', letterSpacing: 0.5 },
-  dueBadge:         { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: COLORS.loci, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
-  dueBadgeText:     { fontFamily: FONTS.headingSemi, fontSize: 9, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
-  dueHeaderRow:     { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  dueCountPill:     { backgroundColor: COLORS.loci, borderRadius: 999, minWidth: 20, height: 20, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  dueCountText:     { fontFamily: FONTS.headingSemi, fontSize: 11, color: '#fff' },
-  header:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
-  backBtn:          { width: 38, height: 38, borderRadius: 12, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
-  headerTitle:      { fontFamily: FONTS.heading, fontSize: 16, color: COLORS.ink, flex: 1, textAlign: 'center', marginHorizontal: 8 },
-  deleteBtn:        { width: 38, height: 38, borderRadius: 12, backgroundColor: '#FFF5F5', borderWidth: 1, borderColor: '#FED7D7', alignItems: 'center', justifyContent: 'center' },
-  addBtn:           { backgroundColor: COLORS.loci, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
-  addBtnText:       { fontFamily: FONTS.headingSemi, fontSize: 12, color: '#fff' },
+/** Ilustración de un lugar. En los palacios propios se crea solo si el lector la pide. */
+function Scene({ palaceId, memory, own }: {
+  palaceId: string;
+  memory: UserMemoryPalace['memories'][number];
+  own: boolean;
+}) {
+  const { accent, tint } = useAppearance();
+  const createMemoryImage = useLociStore((s) => s.createMemoryImage);
+  const owner = useTrail((s) => s.owner);
+  const account = !!owner && owner !== 'guest' && owner !== 'local';
+  const [working, work] = useState(false);
+  const [notice, say] = useState('');
+  const [broken, breakIt] = useState<string>();
+  const uri = memory.image_url;
+  const source = useMemo<ImageSourcePropType | undefined>(
+    () => memoryImage({ id: memory.id, image_url: uri }),
+    [memory.id, uri],
+  );
 
-  loadingBox:       { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText:      { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },
-
-  emptyTitle:       { fontFamily: FONTS.heading, fontSize: 18, color: COLORS.ink, textAlign: 'center' },
-  emptySub:         { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted, textAlign: 'center', lineHeight: 20, marginBottom: 12 },
-
-  listContainer:    { padding: 24 },
-  mascotRow:        { flexDirection: 'row', gap: 16, alignItems: 'center', marginBottom: 24 },
-  mascotBalloon:    { flex: 1, backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1.5, borderColor: COLORS.border, padding: 14 },
-  balloonText:      { fontFamily: FONTS.body, fontSize: 12, color: COLORS.ink, lineHeight: 18 },
-
-  palacesGrid:      { gap: 12 },
-  palaceCard:       { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1.5, borderColor: COLORS.border, padding: 12, gap: 12 },
-  palaceCardDue:    { borderColor: COLORS.loci, backgroundColor: COLORS.loci + '08' },
-  palaceCover:      { width: 50, height: 50, borderRadius: 10, overflow: 'hidden' },
-  coverImg:         { width: '100%', height: '100%' },
-  coverPlaceholder: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-  palaceInfo:       { flex: 1 },
-  palaceTopic:      { fontFamily: FONTS.headingSemi, fontSize: 14, color: COLORS.ink },
-  palaceMeta:       { fontFamily: FONTS.body, fontSize: 11, color: COLORS.muted, marginTop: 2 },
-
-  // Walkthrough Slideshow
-  walkthroughScroll: { padding: 24 },
-  slideCard:        { backgroundColor: COLORS.white, borderRadius: 24, borderWidth: 1.5, borderColor: COLORS.border, overflow: 'hidden' },
-  slideImgBox:      { width: '100%', height: width - 48, position: 'relative' },
-  slideImg:         { width: '100%', height: '100%' },
-  slideImgPlaceholder: { width: '100%', height: '100%', backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  genImgText:       { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },
-  slideRoomBadge:   { position: 'absolute', bottom: 16, left: 16, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  slideRoomText:    { fontFamily: FONTS.headingSemi, fontSize: 11, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.8 },
-  
-  slideInfo:        { padding: 20 },
-  slideConcept:     { fontFamily: FONTS.heading, fontSize: 18, color: COLORS.ink },
-  slideStory:       { fontFamily: FONTS.body, fontSize: 14, color: COLORS.muted, marginTop: 8, lineHeight: 22 },
-
-  indicatorsRow:    { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 20 },
-  indicatorDot:     { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.border },
-  
-  slideNavButtons:  { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-  slideNavBtn:      { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
-  navBtnText:       { fontFamily: FONTS.headingSemi, fontSize: 13, color: COLORS.ink },
-});
+  if (source && (!uri || broken !== uri)) {
+    return (
+      <SceneImage
+        key={uri}
+        source={source}
+        label={memory.story || memory.item}
+        ratio={1.1}
+        onFail={() => breakIt(uri)}
+      />
+    );
+  }
+  if (!own) return null;
+  // Sin sincronizar no hay fila en la base a la que asociar la imagen.
+  const synced = account && !palaceId.startsWith('pal_');
+  return (
+    <View style={{ backgroundColor: tint, padding: 18, gap: 12 }}>
+      <Text style={u.body}>
+        Imagina primero la escena. Si te ayuda, crea después una ilustración.
+      </Text>
+      {synced ? (
+        <Button
+          secondary
+          icon="image-outline"
+          label={working ? 'Dibujando…' : 'Crear imagen'}
+          disabled={working}
+          run={async () => {
+            work(true);
+            say('');
+            const error = await createMemoryImage(palaceId, memory.id);
+            if (error) say(error);
+            work(false);
+          }}
+        />
+      ) : (
+        <Text style={u.note}>
+          {account ? 'Este palacio aún no se ha guardado en tu cuenta.' : 'Para crear imágenes necesitas una cuenta.'}
+        </Text>
+      )}
+      {working && <ActivityIndicator color={accent} />}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={u.note}>{notice}</Text>}
+    </View>
+  );
+}

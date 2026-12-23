@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -19,7 +20,10 @@ import { Button, Link, ink, u, useReduced } from './ui';
 
 type Props = {
   lesson: Lesson;
-  run: () => void;
+  // Without it, closing the film leaves the reader where they were.
+  run?: () => void;
+  // Replaces the title on the link where the screen already says what it is about.
+  label?: string;
   onVisibilityChange?: (visible: boolean) => void;
 };
 
@@ -60,7 +64,7 @@ export function SaveLesson({ lesson, light = false }: { lesson: Lesson; light?: 
   );
 }
 
-export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
+export function VideoLesson({ lesson, run, label: short, onVisibilityChange }: Props) {
   const owner = useTrail((s) => s.owner);
   const second = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
   const [open, setOpen] = useState(false);
@@ -86,7 +90,7 @@ export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
       <Link
         run={() => show(true)}
         icon={playable ? 'play-circle-outline' : 'book-outline'}
-        label={label + ' · ' + lesson.title + (playable ? ' · ' + duration : '')}
+        label={(short ?? label + ' · ' + lesson.title) + (playable ? ' · ' + duration : '')}
       />
       {open && (
         <Modal transparent visible animationType={reduced ? 'none' : 'fade'} onRequestClose={close}>
@@ -118,9 +122,9 @@ export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
                 <Text style={[u.label, { flex: 1 }]}>
                   {lesson.guide} · {lesson.demo ? 'Clase de prueba' : 'Clase'}
                   {playable ? ' · ' + duration : ''}
-                  {lesson.silent && playable ? ' · Sin sonido' : ''}
                 </Text>
-                <SaveLesson lesson={lesson} />
+                {/* Only the Academy has a shelf to keep it on. */}
+                {lesson.slug && <SaveLesson lesson={lesson} />}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Cerrar clase"
@@ -155,10 +159,10 @@ export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
               </ScrollView>
               <View style={{ padding: 16, borderTopWidth: 1, borderColor: '#E8E3D8' }}>
                 <Button
-                  label="Pruébalo ahora"
+                  label={run ? 'Pruébalo ahora' : 'Volver al ejercicio'}
                   run={() => {
                     close();
-                    run();
+                    run?.();
                   }}
                 />
               </View>
@@ -194,6 +198,16 @@ function LessonBody({ lesson, playable }: { lesson: Lesson; playable: boolean })
           {lesson.transcript}
         </Text>
       )}
+      {/* Academy lessons list theirs in the lesson room. */}
+      {!lesson.slug &&
+        lesson.sources?.map(({ label, url }) => (
+          <Link
+            key={url}
+            icon="link-outline"
+            label={'Fuente · ' + label}
+            run={() => void Linking.openURL(url).catch(() => {})}
+          />
+        ))}
     </>
   );
 }
