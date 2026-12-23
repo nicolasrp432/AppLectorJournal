@@ -1,3 +1,4 @@
+/* global LINE */
 /* The edit. One entry per line of constants/courseScripts.ts, each with its shots.
    P  a plate: letter, camera move, point of interest. G  a graphic from scenes.js.
    `at` cuts on a spoken word ('lee#2' is the second one). Words between * hit in colour. */

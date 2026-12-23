@@ -1,3 +1,4 @@
+/* global div, run, pop, guide, center, kinds, IO, GUION, VIDA, film:writable, S:writable, S0:writable */
 /* Puts a lesson on film: illustrated plates with a moving camera, the motion graphics of
    scenes.js, words that land with the voice, transitions, and the list of sound cues.
    Nothing depends on the clock: seek(t) draws the frame at t and nothing else. */
