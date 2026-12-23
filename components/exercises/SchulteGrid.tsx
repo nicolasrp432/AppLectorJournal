@@ -4,8 +4,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withSequence, withTiming, Easing,
 } from 'react-native-reanimated';
 import { ExerciseTopBar } from './ExerciseTopBar';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 import * as haptics from '../../lib/haptics';
 import { CircularTimer } from './shared/CircularTimer';
 

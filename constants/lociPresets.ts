@@ -133,7 +133,7 @@ const STORIES_CASA: Record<string, Record<string, string>> = {
     reloj: "En el Jardín, un RELOJ de sol gigante está hecho de flores que se abren y cierran secuencialmente para dar la hora.",
     guitarra: "Una GUITARRA de madera está enterrada en el Jardín y de su mástil brotan hermosas rosas rojas perfumadas.",
     sombrero: "Un SOMBRERO de paja gigante flota sobre el jardín y riega de forma mágica todas las plantas como una nube de lluvia.",
-    paraguas: "Un PARAGUAS amarillo brillante flota al revés en el aire, recolectando agua de lluvia y criando patitos de goma.",
+    paraguas: "En el Jardín, un PARAGUAS amarillo brillante flota sobre una piscina en la que nadan patitos de goma bajo la lluvia.",
     vela: "Una VELA gigante de cera verde flota en el Jardín, atrayendo luciérnagas doradas que orbitan a su alrededor.",
     mapa: "Un MAPA topográfico gigante está grabado en el césped del Jardín, mostrando rutas secretas a través de los arbustos.",
     taza: "Una TAZA de té gigante sirve de maceta en el Jardín, albergando una planta carnívora que baila jazz.",

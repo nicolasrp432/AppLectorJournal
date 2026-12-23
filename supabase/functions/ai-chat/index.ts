@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { AIError, chat, configured } from "../_shared/ai.ts";
 import { guard, corsHeaders, jsonResponse } from "../_shared/guard.ts";
 import { parseTutorPayload, tutorReply } from "./tutor.ts";
 
@@ -24,9 +25,7 @@ serve(async (req) => {
     }
     if (!body) return fail(400, 'Revisa la consulta y el historial.');
 
-    const key = Deno.env.get('GEMINI_API_KEY')?.trim().replace(/^["']|["']$/g, '');
-    const model = Deno.env.get('GEMINI_TUTOR_MODEL')?.trim() || 'gemini-3.5-flash-lite';
-    if (!key || !/^gemini-[a-z0-9.-]+$/.test(model)) return fail(503, 'Tutor no disponible.');
+    if (!configured()) return fail(503, 'Tutor no disponible.');
 
     // Una sola cuota antes de contactar al proveedor. Si falla el contador,
     // conservar la guía local en lugar de consumir peticiones sin límite.
@@ -34,23 +33,15 @@ serve(async (req) => {
     if (!error && access === 'denied') return fail(402, 'El tutor requiere Premium.');
     if (!error && access === 'hour') return fail(429, 'Límite horario de consultas alcanzado.');
     if (!error && access === 'day') return fail(429, 'Límite diario de consultas alcanzado.');
+    if (!error && access === 'reader') return fail(429, 'Has usado tu cupo de IA de hoy.');
+    if (!error && access === 'global') return fail(429, 'El cupo común de IA de hoy se ha agotado.');
     if (error || access !== 'ok') return fail(503, 'No se pudo verificar el cupo.');
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(22000),
-      },
-    );
-    // No transmitir mensajes internos del proveedor, preguntas ni secretos a los logs.
-    if (!response.ok) return fail(503, 'Tutor no disponible.');
-    const text = tutorReply(await response.json());
+    const text = tutorReply(await chat(body, 700));
     if (!text) return fail(502, 'No se obtuvo una pista completa.');
     return jsonResponse({ text }, 200, origin);
-  } catch {
+  } catch (error) {
+    if (error instanceof AIError) return fail(error.status, 'Tutor no disponible.');
     return fail(503, 'No se pudo completar la consulta.');
   }
 });

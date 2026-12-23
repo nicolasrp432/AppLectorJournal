@@ -8,8 +8,7 @@ import { Icon as Ionicons } from '../ui/Icon';
 import { READING_GOALS, ReadingGoalId, wpmForGoal } from '../../lib/readingGoals';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import * as haptics from '../../lib/haptics';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 
 /**
  * Paso previo a una lectura: el usuario declara para qué va a leer.

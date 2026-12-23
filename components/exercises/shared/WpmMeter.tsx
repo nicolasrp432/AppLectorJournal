@@ -7,8 +7,7 @@ import Animated, {
   withSpring,
   interpolate,
 } from 'react-native-reanimated';
-import { COLORS } from '../../../constants/colors';
-import { FONTS } from '../../../constants/typography';
+import { FONTS } from '../look';
 
 interface Props {
   wpm: number;

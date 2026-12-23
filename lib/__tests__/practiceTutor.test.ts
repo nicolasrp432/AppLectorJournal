@@ -8,7 +8,7 @@ const ids =
 function prompt(id: string) {
   return parseTutorPayload(
     tutorRequest(id, 'practice', 'private title', 'private goal', [], '¿Cómo empiezo?'),
-  )!.systemInstruction.parts[0].text;
+  )![0].content;
 }
 it('has independent local guides and server-side strategies for all 17 activities', () => {
   const answers = ids.map((key) => {

@@ -11,8 +11,7 @@ import { Icon as Ionicons } from '../ui/Icon';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickPassage, type Passage } from '../../constants/passages';
 import { measuredWpm, wordCount, shuffleQuestions, summarizeAnswers, validQuestions } from '../../lib/assessment';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 import { invokeEdgeFunction } from '../../lib/supabase';
 import { simpleHash } from '../../lib/text';
 import { dedupe } from '../../lib/taskQueue';
@@ -411,21 +410,17 @@ const styles = StyleSheet.create({
   footer: {
     padding: 16,
     paddingBottom: 24,
-    backgroundColor: COLORS.white,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surface,
+    backgroundColor: COLORS.canvas,
   },
   ctaBtn: {
-    borderRadius: 14,
+    borderRadius: 26,
     paddingVertical: 14,
     alignItems: 'center',
   },
   ctaBtnText: {
     fontFamily: FONTS.heading,
-    fontSize: 14,
+    fontSize: 16,
     color: '#fff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   qLabel: {
     fontFamily: FONTS.headingSemi,
