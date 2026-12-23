@@ -2,12 +2,12 @@ import { Association, GuidedLine, NumberTrail, VisualSearch } from './DemoScene'
 import { LinearGradient } from 'expo-linear-gradient';
 import { sequence, type Direction } from '../../lib/training';
 import { HintDiagram } from './HintDiagram';
-import { videos, whyPractice } from '../../constants/explainers';
+import { whyPractice } from '../../constants/explainers';
+import { exerciseFilms } from '../../constants/lessons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Linking,
   Modal,
   ScrollView,
   Platform,
@@ -17,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { VideoLesson } from './VideoLesson';
 import { ink, paper, Reveal, serif, teal, useReduced, type Icon } from './ui';
 
 type Frame = [Icon, string, string];
@@ -333,18 +334,21 @@ function Example({ id, onOpen, onVisibility, direction = 0, level = 0 }: DemoPro
       <Text style={s.label}>{label}</Text>
     </Pressable>
   );
-  const video = videos[id];
-  const [failed, setFailed] = useState(false);
+  const film = exerciseFilms[id];
   if (!shown)
     return (
       <View style={s.row}>
         {action('play-circle-outline', 'Ver ejemplo y por qué funciona', begin)}
-        {video &&
-          video.url.startsWith('https://') &&
-          action('videocam-outline', 'Ver vídeo', () => {
-            Linking.openURL(video.url).catch(() => setFailed(true));
-          })}
-        {video && failed && <Text style={s.caption}>{video.transcript}</Text>}
+        {film && (
+          <VideoLesson
+            label="Vídeo"
+            lesson={film}
+            onVisibilityChange={(visible) => {
+              if (visible) onOpen?.();
+              onVisibility?.(visible);
+            }}
+          />
+        )}
       </View>
     );
   return (
@@ -414,11 +418,6 @@ function Example({ id, onOpen, onVisibility, direction = 0, level = 0 }: DemoPro
                 {whyPractice[id]}
               </Text>
             </Reveal>
-          )}
-          {video && (
-            <Text selectable style={s.caption}>
-              {video.transcript}
-            </Text>
           )}
           <View style={s.row}>
             {step > 0 && action('arrow-back', 'Atrás', () => move(step - 1))}

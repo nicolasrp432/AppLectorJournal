@@ -11,9 +11,9 @@ import {
 const asset = (path: string) => readFileSync(join(__dirname, '../../public', path));
 const films = Object.entries({ ...worldOpeners, ...exerciseFilms }) as [string, Lesson][];
 
-test('el primer paso del mundo abre con su vídeo y los demás no cambian', () => {
-  expect(lessonAt(1, 1)).toBe(worldOpeners[1]);
-  expect(lessonAt(1, 2)).toBeUndefined();
+test('la bienvenida no se cuela en los pasos de la ruta', () => {
+  expect(worldOpeners[1]?.title).toBe('El despertar');
+  expect(lessonAt(1, 1)).toBeUndefined();
   expect(lessonAt(2, 1)?.title).toBe('Lee por bloques');
 });
 

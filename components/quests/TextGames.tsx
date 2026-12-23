@@ -232,7 +232,7 @@ function Session({ game, initialLevel = 1, best = 0, onWin, onExit, onTutor }: P
                   label={memory ? 'Leer la primera historia' : 'Empezar'}
                   run={() => start(level)}
                 />
-                {film && <VideoLesson lesson={film} run={() => start(level)} />}
+                {film && <VideoLesson label="Vídeo" lesson={film} />}
               </>
             ) : stage === 'finish' ? (
               <>

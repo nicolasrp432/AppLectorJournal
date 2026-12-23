@@ -1,6 +1,3 @@
-// Cada vídeo se publica cuando hay una URL HTTPS definitiva y una transcripción.
-export const videos:Partial<Record<string,{url:string;transcript:string}>>={};
-
 export const whyPractice:Record<string,string> = {
   center:'Al responder por separado puedes descubrir si te cuesta más recordar la figura central o situar un detalle en el borde.',
   shapes:'Comparar un rasgo cada vez te ayuda a descartar opciones parecidas sin elegir por impulso.',

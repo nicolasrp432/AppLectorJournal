@@ -31,6 +31,7 @@ Cada render escribe el `.mp4`, la portada `.jpg` y los subtítulos `.vtt` en `pu
 
 Los nombres que empiezan por `mundo-` abren un mundo de la ruta y los que empiezan por `ej-` explican un ejercicio. No están en `course.ts`: se colocan en `worldOpeners` y `exerciseFilms`, en `constants/lessons.ts`.
 
+- La bienvenida de un mundo se ofrece encima de «Empezar» hasta terminar el primer paso y después en la lista de mundos. La de un ejercicio sale junto a «Ver ejemplo», nunca durante una ronda.
 - El tono sale del primer dato de cada vídeo en `laminas.json`.
 - Un vídeo puede llevar música propia: se compone en `sonido.py` y se asigna en `music`, en `render.cjs`. Añade las canciones nuevas al final de la lista para no alterar las anteriores.
 - `PAUSE`, en `voz.py`, deja silencio después de una frase cuando quien mira tiene que pensar o buscar algo.

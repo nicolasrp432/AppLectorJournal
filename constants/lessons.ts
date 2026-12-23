@@ -97,8 +97,9 @@ export const attention: Lesson = {
   },
 };
 
-// Short films outside the Academy. The first one opens a world; the others explain an
-// exercise: how it works, where it comes from and what it is good for.
+// Short films outside the Academy. The first one welcomes you to a world, beside its route
+// and never as a step of it; the others explain an exercise: how it works, where it comes
+// from and what it is good for.
 export const worldOpeners: Partial<Record<number, Lesson>> = {
   1: {
     title: 'El despertar',
@@ -201,7 +202,6 @@ export const nextLesson = (slug: string): Item | undefined =>
   academyLessons[academyLessons.findIndex((l) => l.slug === slug) + 1];
 
 export function lessonAt(world: number, step: number): Lesson | undefined {
-  if (step === 1 && worldOpeners[world]) return worldOpeners[world];
   if ((world === 1 && step === 8) || (world === 2 && step === 1)) return blocks;
   if (world === 1 && step === 11) return recall;
   if (world === 3 && step === 4) return attention;
