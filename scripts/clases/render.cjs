@@ -70,8 +70,9 @@ function loudness(slug) {
     if (--job.film.left === 0) await finish(slug, job.film.n);
   }
   async function finish(slug, n) {
-    const { page, shot, cues, seconds } = await open(slug), base = path.join(out, slug), mix = path.join(work, slug + '.wav');
-    await shot(2.2, { path: base + '.jpg', quality: 82 }); await page.close();
+    const { page, plan, shot, cues, seconds } = await open(slug), base = path.join(out, slug), mix = path.join(work, slug + '.wav');
+    const [from, to] = plan.shots[0]; // late in the title shot, once every word has landed
+    await shot(from + (to - from) * 0.8, { path: base + '.jpg', quality: 82 }); await page.close();
     execFileSync('python3', [path.join(__dirname, 'mezcla.py'), slug, work], { stdio: 'inherit' });
     const list = path.join(work, slug + '.txt'); fs.writeFileSync(list, Array.from({ length: n }, (_, i) => `file '${slug}.${i}.mp4'`).join('\n'));
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-i', mix, '-map', '0:v', '-map', '1:a', '-vf', 'hqdn3d=1.5:1.5:5:5', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-pix_fmt', 'yuv420p', '-g', '90', '-c:a', 'aac', '-b:a', '112k', '-shortest', '-movflags', '+faststart', base + '.mp4'], { stdio: 'inherit' });

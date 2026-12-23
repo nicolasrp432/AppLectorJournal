@@ -114,7 +114,7 @@ const GUION = {
     [P('a', 'in', 0.5, 0.48, right('Tu voz *interior*', 260, 112, 560)), P('a', 'close', 0.56, 0.36, { at: 'hace' })],
     [P('a', 'tight', 0.36, 0.52), G(['voice'], { at: 'oyen' })],
     [P('b', 'in', 0.5, 0.5), P('b', 'close', 0.5, 0.42, { at: 'eliminar', ...mid('¿*Silenciarla*?', 230, 130) })],
-    [P('b', 'tight', 0.5, 0.68, mid('Al *contrario*', 220, 140)), G(['balance', [-11], ['Sin voz interior', 'Comprensión']], { at: 'suprimirla' })],
+    [P('b', 'tight', 0.5, 0.68, mid('Al *contrario*', 220, 140)), G(['balance', [11], ['Sin voz interior', 'Comprensión']], { at: 'suprimirla' })],
     [P('d', 'in', 0.5, 0.5), P('d', 'close', 0.52, 0.45, { at: 'tono', ...right('*Tono* *Pausa* *Orden*', 120, 118, 420) })],
     [P('c', 'in', 0.55, 0.5), G(['two', [['Vamos a comer*,* niños.', 'Los niños están invitados.'], ['Vamos a comer niños.', 'Mejor no volver a esa casa.']]], { at: 'vamos', s: ['vamos', 'vamos#2'] })],
     [G(['voice', 'soft']), P('a', 'in', 0.5, 0.5, { at: 'difíciles', ...right('*Úsala* a propósito', 240, 104) })],
