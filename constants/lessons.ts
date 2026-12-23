@@ -30,7 +30,7 @@ export type Lesson = {
 
 // Written by scripts/clases/subir.cjs. A film without an entry plays from src.
 const films: Partial<Record<string, string>> = filmFiles;
-const filmHost = 'https://lectorapp-videos.invalid/';
+const filmHost = 'https://lectorapp-videos.nicolasrp432.workers.dev/';
 
 // Everything that comes with a film. The path is also the key of saved positions and
 // favourites, so it never changes.

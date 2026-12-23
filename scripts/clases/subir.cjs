@@ -9,7 +9,8 @@ const crypto = require('node:crypto');
 const root = path.join(__dirname, '../..');
 const folder = path.join(root, 'public/clases');
 const list = path.join(root, 'constants/filmFiles.json');
-const bucket = 'lectorapp-videos';
+// In Europe, like most readers. R2 fixes the place of a name forever, so moving means a new one.
+const bucket = 'lectorapp-videos-eu';
 // R2 is free up to 10 GB for the whole account. Stop long before that.
 const limit = 2e9;
 
