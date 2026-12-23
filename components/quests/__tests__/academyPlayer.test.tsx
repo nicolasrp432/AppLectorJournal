@@ -1,5 +1,5 @@
 import React from 'react';
-import { attention } from '../../../constants/lessons';
+import { attention, recall } from '../../../constants/lessons';
 import { useAcademy } from '../../../store/useAcademy';
 import { useStudy } from '../../../store/useStudy';
 import { LessonFilm } from '../LessonFilm.web';
@@ -76,12 +76,49 @@ test('la clase suena desde el principio y el botón de silencio lo recuerda', ()
     tree = create(<LessonFilm lesson={attention} onFail={jest.fn()} />);
   });
   const press = (label: string) =>
-    act(() => tree.root.findAll((n: any) => n.props.accessibilityLabel === label)[0].props.onPress());
+    act(() =>
+      tree.root.findAll((n: any) => n.props.accessibilityLabel === label)[0].props.onPress(),
+    );
   expect(tree!.root.findByType('video').props.muted).toBe(false);
   press('Silenciar');
   expect(tree!.root.findByType('video').props.muted).toBe(true);
   expect(useStudy.getState().sound).toBe(false);
   press('Activar el sonido');
   expect(tree!.root.findByType('video').props.muted).toBe(false);
+  act(() => tree.unmount());
+});
+
+test('si Cloudflare falla a mitad, sigue desde el mismo punto con la copia de la web', () => {
+  const video = {
+    currentTime: 0,
+    paused: false,
+    error: null as object | null,
+    play: jest.fn().mockResolvedValue(undefined),
+    pause: jest.fn(),
+  };
+  const onFail = jest.fn();
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(<LessonFilm lesson={recall} onFail={onFail} />, {
+      createNodeMock: (el: { type: string }) => (el.type === 'video' ? video : null),
+    });
+  });
+  const player = () => tree.root.findByType('video').props;
+  expect(player().src).toBe(recall.hosted);
+  act(() => {
+    tree.root.findByType('button').props.onClick();
+    player().onPlay();
+  });
+  video.currentTime = 20;
+  act(() => player().onTimeUpdate({ currentTarget: video }));
+  video.error = {};
+  video.currentTime = 0;
+  act(() => player().onError());
+  expect(player().src).toBe(recall.src);
+  expect(video.currentTime).toBe(20);
+  expect(video.play).toHaveBeenCalledTimes(2);
+  expect(onFail).not.toHaveBeenCalled();
+  act(() => player().onError());
+  expect(onFail).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });

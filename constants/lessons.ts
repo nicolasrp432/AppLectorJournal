@@ -1,5 +1,6 @@
 import { course, modules, type CourseEntry, type ModuleId } from './course';
 import type { CourseSlug, FilmSlug } from './courseScripts';
+import filmFiles from './filmFiles.json';
 import { timing, type Cue } from './filmTiming';
 
 // Media is loaded only when the reader chooses a lesson. Use an app-relative
@@ -11,6 +12,8 @@ export type Lesson = {
   goal?: string;
   seconds: number;
   src: string;
+  // The same film on Cloudflare. The player goes back to src if it does not answer.
+  hosted?: string;
   poster?: string;
   captions?: string;
   transcript: string;
@@ -25,6 +28,10 @@ export type Lesson = {
   sources?: CourseEntry['sources'];
 };
 
+// Written by scripts/clases/subir.cjs. A film without an entry plays from src.
+const films: Partial<Record<string, string>> = filmFiles;
+const filmHost = 'https://lectorapp-videos.nicolasrp432.workers.dev/';
+
 // Everything that comes with a film. The path is also the key of saved positions and
 // favourites, so it never changes.
 function film(slug: FilmSlug) {
@@ -35,6 +42,7 @@ function film(slug: FilmSlug) {
     chapters,
     seconds,
     src: src + '.mp4',
+    hosted: films[slug] && filmHost + films[slug],
     poster: src + '.jpg',
     captions: src + '.vtt',
     transcript: cues.map((c) => c.text).join('\n\n'),
