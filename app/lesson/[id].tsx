@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, Pressable, StyleSheet, Dimensions, Platform, ScrollView, Image
+  View, Text, Pressable, StyleSheet, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -9,23 +9,24 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, withSpring, withRepeat, withSequence, runOnJS
 } from 'react-native-reanimated';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
-import { MascotChar } from '../../components/ui/MascotChar';
+import { SceneImage } from '../../components/loci/SceneImage';
+import { Daylight } from '../../components/quests/Daylight';
+import { Guide } from '../../components/quests/Guide';
+import { Button, Link, Reveal, u, useReduced } from '../../components/quests/ui';
+import { useAppearance } from '../../components/quests/useAppearance';
 import { ProgressBar } from '../../components/ui/ProgressBar';
-import { COLORS, darken } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from '../../components/exercises/look';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useNodeStore } from '../../store/useNodeStore';
 import { lociScene } from '../../constants/lociScenes';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const W = Math.min(SCREEN_WIDTH, 520);
 
 type LessonPhase = 'intro' | 'playing' | 'success';
 
 interface LessonData {
   title: string;
   subtitle: string;
-  color: string;
+  tone: 'estuary' | 'morning' | 'dusk' | 'bay';
   mascot: 'focus' | 'calm' | 'swift' | 'loci';
   introText: string;
   benefits: string[];
@@ -35,7 +36,7 @@ const LESSON_INFO: Record<string, LessonData> = {
   z1_lesson: {
     title: 'Ampliación Focal',
     subtitle: 'Zona 1: Enfoque',
-    color: COLORS.focus,
+    tone: 'estuary',
     mascot: 'focus',
     introText: 'Explora cómo localizas elementos alrededor de un punto central. Puedes mover los ojos y detenerte cuando lo necesites.',
     benefits: [
@@ -45,21 +46,21 @@ const LESSON_INFO: Record<string, LessonData> = {
     ],
   },
   z2_lesson: {
-    title: 'Palacio Nemotécnico',
+    title: 'Palacio de la memoria',
     subtitle: 'Zona 2: Memoria',
-    color: COLORS.calm,
-    mascot: 'calm',
+    tone: 'dusk',
+    mascot: 'loci',
     introText: 'Imagina un lugar y asocia una idea con cada parada. Recorre ese lugar de memoria para reconstruir la secuencia.',
     benefits: [
       'Practica con una lista breve.',
-      'Asocia reglas de lectura ágil con salas de tu mente.',
+      'Asocia una regla de lectura con cada sala.',
       'Comprueba el orden tras una pausa.',
     ],
   },
   z3_lesson: {
     title: 'Ritmo Semántico',
     subtitle: 'Zona 3: Velocidad',
-    color: COLORS.swift,
+    tone: 'morning',
     mascot: 'swift',
     introText: 'Prueba a agrupar palabras que forman una idea. Cambia el ritmo si pierdes el hilo y relee las partes difíciles.',
     benefits: [
@@ -79,6 +80,7 @@ export default function LessonScreen() {
 
   const { addXP } = useProfileStore();
   const { completeNode } = useNodeStore();
+  const { accent, paper } = useAppearance();
 
   const handleFinish = async () => {
     // Save completions and grant XP
@@ -96,85 +98,48 @@ export default function LessonScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      {/* Back Header */}
-      <View style={styles.playHeader}>
-        <Pressable style={styles.backBtn} onPress={() => setPhase('intro')}>
-          <Ionicons name="chevron-back" size={20} color={COLORS.ink} />
-          <Text style={styles.backTxt}>Intro</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>{lesson.title}</Text>
-        <View style={{ width: 60 }} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+      <View style={[u.between, { paddingHorizontal: 14, paddingVertical: 8 }]}>
+        <Link label="Volver" icon="arrow-back" run={() => setPhase('intro')} />
+        <Text style={[u.note, { flexShrink: 1, fontFamily: FONTS.bodyBold }]}>{lesson.title}</Text>
       </View>
 
-      {lessonId === 'z1_lesson' && <PeripheralVisionGame onComplete={handleFinish} accent={lesson.color} />}
-      {lessonId === 'z2_lesson' && <LociMemoryPalace onComplete={handleFinish} accent={lesson.color} />}
-      {lessonId === 'z3_lesson' && <SpeedMetronomeGame onComplete={handleFinish} accent={lesson.color} />}
+      {lessonId === 'z1_lesson' && <PeripheralVisionGame onComplete={handleFinish} accent={accent} />}
+      {lessonId === 'z2_lesson' && <LociMemoryPalace onComplete={handleFinish} />}
+      {lessonId === 'z3_lesson' && <SpeedMetronomeGame onComplete={handleFinish} accent={accent} />}
     </SafeAreaView>
   );
 }
 
 // ─── INTRO SCREEN ────────────────────────────────────────────────────────────
 function LessonIntro({ lesson, lessonId, onStart, onBack }: { lesson: LessonData; lessonId: string; onStart: () => void; onBack: () => void }) {
-  const scale = useSharedValue(0.9);
-  const opacity = useSharedValue(0);
-
-  useEffect(() => {
-    scale.value = withSpring(1, { damping: 15 });
-    opacity.value = withTiming(1, { duration: 400 });
-  }, []);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: opacity.value,
-  }));
-
+  const { paper, accent } = useAppearance();
+  const reduced = useReduced();
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.introScroll} showsVerticalScrollIndicator={false}>
-        {/* Back navigation */}
-        <View style={styles.headerRow}>
-          <Pressable style={styles.circularBack} onPress={onBack}>
-            <Ionicons name="arrow-back" size={22} color={COLORS.ink} />
-          </Pressable>
-          <Text style={styles.badgeText}>{lesson.subtitle}</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+      <ScrollView contentContainerStyle={frame}>
+        <View style={u.between}>
+          <Link label="Volver" icon="arrow-back" run={onBack} />
+          <Text style={u.label}>{lesson.subtitle}</Text>
         </View>
-
-        {/* Mascot display */}
-        <Animated.View style={[styles.introHeroCard, animatedStyle]}>
-          <MascotChar which={lesson.mascot} size={110} expression="happy" />
-          <Text style={[styles.introTitle, { color: lesson.color }]}>{lesson.title}</Text>
-          <Text style={styles.introSubtitle}>Neuro-Aprendizaje Interactivo</Text>
-        </Animated.View>
-
-        {/* Animated Visual Explanation Component */}
-        <LessonVisualExplanation lessonId={lessonId} />
-
-        {/* Content detail */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoLabel}>¿En qué consiste?</Text>
-          <Text style={styles.infoBody}>{lesson.introText}</Text>
-
-          <Text style={[styles.infoLabel, { marginTop: 20 }]}>Beneficios Clave</Text>
-          {lesson.benefits.map((b, i) => (
-            <View key={i} style={styles.benefitRow}>
-              <View style={[styles.bulletDot, { backgroundColor: lesson.color }]} />
-              <Text style={styles.benefitText}>{b}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Start CTA */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.ctaBtn,
-            { backgroundColor: lesson.color, transform: [{ scale: pressed ? 0.98 : 1 }] }
-          ]}
-          onPress={onStart}
-        >
-          <Text style={styles.ctaBtnText}>Comenzar Práctica Interactiva</Text>
-          <Ionicons name="play" size={16} color="#fff" style={{ marginLeft: 8 }} />
-        </Pressable>
+        <Reveal reduced={reduced} style={{ gap: 18 }}>
+          <View style={[u.between, { paddingHorizontal: 18, minHeight: 132, overflow: 'hidden', borderRadius: 26 }]}>
+            <Daylight tone={lesson.tone} />
+            <Text accessibilityRole="header" style={[u.h1, { flex: 1, fontSize: 28, lineHeight: 34 }]}>{lesson.title}</Text>
+            <Guide name={lesson.mascot} size={92} interactive />
+          </View>
+          <Text style={u.body}>{lesson.introText}</Text>
+          <LessonVisualExplanation lessonId={lessonId} />
+          <View style={u.card}>
+            {lesson.benefits.map((b) => (
+              <View key={b} style={[u.row, { alignItems: 'flex-start' }]}>
+                <Ionicons name="checkmark" size={20} color={accent} style={{ marginTop: 3 }} />
+                <Text style={[u.body, { flex: 1 }]}>{b}</Text>
+              </View>
+            ))}
+          </View>
+          <Button label="Empezar" run={onStart} />
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );
@@ -463,240 +428,95 @@ function PeripheralVisionGame({ onComplete, accent }: { onComplete: () => void; 
 }
 
 // ─── GAME 2: METHOD OF LOCI (PALACIO DE LA MEMORIA) ───────────────────────────
-interface LociRoom {
-  id: string;
-  name: string;
-  rule: string;
-  hook: string;
-  x: number;
-  y: number;
-}
-const LOCI_ROOMS: LociRoom[] = [
-  {
-    id: 'entrance',
-    name: '1. Recibidor de la Entrada',
-    rule: 'Regla: Leer con una pregunta',
-    hook: 'Imagina una gran interrogación dorada junto a la puerta de entrada.',
-    x: 60, y: 30
-  },
-  {
-    id: 'hall',
-    name: '2. Gran Salón de Espejos',
-    rule: 'Regla: Leer en Bloques Semánticos',
-    hook: 'Candelabros suspendidos que iluminan racimos de 3 palabras en lugar de letras individuales.',
-    x: 230, y: 70
-  },
-  {
-    id: 'library',
-    name: '3. Biblioteca del Tiempo',
-    rule: 'Regla: Utilizar Marcador Visual',
-    hook: 'Hojas que vuelan a gran velocidad guiadas por un Rayo Láser brillante de color púrpura.',
-    x: 100, y: 160
-  },
-  {
-    id: 'balcony',
-    name: '4. Balcón del Cosmos',
-    rule: 'Regla: Expandir el Campo Visual',
-    hook: 'Un gran Telescopio que en lugar de estrellas enfoca galaxias de ideas con un solo guiño periférico.',
-    x: 250, y: 220
-  },
-  {
-    id: 'dome',
-    name: '5. Cúpula de Cristal Lumínica',
-    rule: 'Regla: Confiar en tu Comprensión',
-    hook: 'Un chorro de Luz Cristalina que vierte el sentido completo de un párrafo directamente en tu lóbulo frontal.',
-    x: 150, y: 310
-  }
+const LOCI_ROOMS = [
+  { id: 'entrance', name: 'Recibidor', rule: 'Lee con una pregunta', hook: 'Una interrogación dorada y enorme espera junto a la puerta de entrada.' },
+  { id: 'hall', name: 'Salón de espejos', rule: 'Agrupa las palabras por ideas', hook: 'Los candelabros iluminan racimos de tres palabras en lugar de letras sueltas.' },
+  { id: 'library', name: 'Biblioteca', rule: 'Sigue el texto con una guía', hook: 'Las hojas vuelan a gran velocidad detrás de un rayo láser de color púrpura.' },
+  { id: 'balcony', name: 'Balcón', rule: 'Amplía lo que ves de un vistazo', hook: 'Un gran telescopio enfoca galaxias de ideas en lugar de estrellas.' },
+  { id: 'dome', name: 'Cúpula de cristal', rule: 'Comprueba lo que has entendido', hook: 'Un chorro de luz vierte sobre ti el sentido completo de un párrafo.' },
 ];
 
-function LociMemoryPalace({ onComplete, accent }: { onComplete: () => void; accent: string }) {
-  const [visited, setVisited] = useState<string[]>([]);
-  const [activeRoom, setActiveRoom] = useState<LociRoom | null>(null);
-  const [quizActive, setQuizActive] = useState(false);
-  const [quizAnswered, setQuizAnswered] = useState<string | null>(null);
+const LOCI_ANSWER = 'Un rayo láser de color púrpura';
+const LOCI_OPTIONS = [
+  'Un dragón plateado que silba palabras',
+  LOCI_ANSWER,
+  'Unos candelabros de cristal',
+  'Un telescopio que apunta a las galaxias',
+];
 
-  const cardScale = useSharedValue(0.9);
-  const cardOpacity = useSharedValue(0);
+function LociMemoryPalace({ onComplete }: { onComplete: () => void }) {
+  const { accent, tint } = useAppearance();
+  const reduced = useReduced();
+  const [at, setAt] = useState(0);
+  const [picked, pick] = useState<string>();
+  const [finishing, finish] = useState(false);
+  const room = LOCI_ROOMS[at];
 
-  useEffect(() => {
-    if (activeRoom || quizActive) {
-      cardScale.value = 0.9;
-      cardOpacity.value = 0;
-      cardScale.value = withSpring(1, { damping: 14 });
-      cardOpacity.value = withTiming(1, { duration: 250 });
-    }
-  }, [activeRoom, quizActive]);
-
-  const selectRoom = (room: LociRoom) => {
-    setActiveRoom(room);
-    if (!visited.includes(room.id)) {
-      setVisited([...visited, room.id]);
-    }
-  };
-
-  const animatedCard = useAnimatedStyle(() => ({
-    transform: [{ scale: cardScale.value }],
-    opacity: cardOpacity.value,
-  }));
-
-  const handleAnswer = (ans: string) => {
-    setQuizAnswered(ans);
-    if (ans === 'B') {
-      setTimeout(() => {
-        onComplete();
-      }, 1500);
-    }
-  };
+  if (!room) {
+    const right = picked === LOCI_ANSWER;
+    return (
+      <ScrollView key="quiz" contentContainerStyle={frame}>
+        <Reveal reduced={reduced} style={{ gap: 14 }}>
+          <Text style={u.label}>Recuerda</Text>
+          <Text accessibilityRole="header" style={u.h2}>En la biblioteca, ¿qué guiaba a las hojas voladoras?</Text>
+          {LOCI_OPTIONS.map((text) => {
+            const shown = picked === text;
+            const good = shown && right;
+            return (
+              <Pressable
+                key={text}
+                accessibilityRole="button"
+                disabled={right}
+                onPress={() => pick(text)}
+                style={({ pressed }) => [u.row, {
+                  minHeight: 60, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18, borderWidth: 1.5,
+                  borderColor: good ? '#1F7A4D' : shown ? '#A6402F' : '#163C3020',
+                  backgroundColor: good ? '#E2F2E3' : shown ? '#FBE7E1' : pressed ? tint : 'white',
+                }]}
+              >
+                <Text style={[u.body, { flex: 1 }]}>{text}</Text>
+                {shown && <Ionicons name={good ? 'checkmark-circle' : 'close-circle'} size={20} color={good ? '#1F7A4D' : '#A6402F'} />}
+              </Pressable>
+            );
+          })}
+          {right && (
+            <>
+              <Text style={u.body}>Has vuelto a esa sala con la mente y la imagen seguía allí. Así funciona un palacio.</Text>
+              <Button label="Terminar" icon="checkmark" disabled={finishing} run={() => { finish(true); onComplete(); }} />
+            </>
+          )}
+          {!!picked && !right && (
+            <Text accessibilityLiveRegion="polite" style={u.body}>Esa imagen estaba en otra sala, o en ninguna. Prueba otra vez o vuelve a recorrerlas.</Text>
+          )}
+          {!right && <Link label="Recorrer las salas otra vez" icon="refresh-outline" run={() => { pick(undefined); setAt(0); }} />}
+        </Reveal>
+      </ScrollView>
+    );
+  }
 
   return (
-    <ScrollView contentContainerStyle={styles.lociScroll} showsVerticalScrollIndicator={false}>
-      <Text style={styles.gameInstructions}>
-        Construye tu primer Palacio Mental. Toca las 5 ubicaciones del palacio azul para memorizar las reglas clave de lectura veloz vinculadas a imágenes absurdas.
-      </Text>
-
-      {/* Blueprint Visual Map */}
-      <View style={styles.blueprintContainer}>
-        {/* Connection dashed line */}
-        <View style={styles.blueprintGridPattern} />
-
-        {/* Hotspots */}
-        {LOCI_ROOMS.map((room, idx) => {
-          const isVisited = visited.includes(room.id);
-          const isActive = activeRoom?.id === room.id;
-          return (
-            <Pressable
-              key={room.id}
-              style={[styles.blueprintNode, { left: room.x, top: room.y }]}
-              onPress={() => selectRoom(room)}
-            >
-              <View
-                style={[
-                  styles.blueprintRing,
-                  {
-                    borderColor: isActive ? COLORS.loci : isVisited ? COLORS.focus : '#9CA3AF',
-                    backgroundColor: isActive ? COLORS.loci + '24' : isVisited ? COLORS.focus + '12' : '#F3F4F6'
-                  }
-                ]}
-              >
-                <Text style={[styles.blueprintNodeNum, { color: isActive ? '#fff' : isVisited ? COLORS.focus : '#4B5563' }]}>
-                  {idx + 1}
-                </Text>
-              </View>
-              {isVisited && !isActive && (
-                <View style={styles.blueprintCheckedDot}>
-                  <Ionicons name="checkmark" size={10} color="#fff" />
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+    <View style={{ flex: 1 }}>
+      <ScrollView key={room.id} style={{ flex: 1 }} contentContainerStyle={frame}>
+        <Reveal reduced={reduced} style={{ gap: 16 }}>
+          <View style={[u.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
+            <SceneImage source={lociScene(`leccion_${room.id}`)} label={room.hook} />
+            <View style={{ padding: 18, gap: 6 }}>
+              <Text style={u.label}>{at + 1} de {LOCI_ROOMS.length} · {room.name}</Text>
+              <Text accessibilityRole="header" style={u.h2}>{room.rule}</Text>
+              <Text style={u.body}>{room.hook}</Text>
+            </View>
+          </View>
+          <View style={[u.row, { justifyContent: 'center', gap: 6 }]} aria-hidden>
+            {LOCI_ROOMS.map((r, i) => (
+              <View key={r.id} style={{ width: i === at ? 20 : 7, height: 7, borderRadius: 4, backgroundColor: i === at ? accent : '#CDD4C8' }} />
+            ))}
+          </View>
+        </Reveal>
+      </ScrollView>
+      <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
+        <Button label={at + 1 < LOCI_ROOMS.length ? 'Siguiente sala' : 'Comprobar qué recuerdo'} run={() => setAt(at + 1)} />
       </View>
-
-      {/* Room detail description */}
-      {activeRoom && !quizActive && (
-        <Animated.View style={[styles.lociDetailCard, animatedCard]}>
-          <View style={styles.lociDetailHeader}>
-            <Text style={styles.lociDetailTitle}>{activeRoom.name}</Text>
-            <Pressable onPress={() => setActiveRoom(null)}>
-              <Ionicons name="close-circle" size={24} color={COLORS.muted} />
-            </Pressable>
-          </View>
-          <Text style={styles.lociDetailRule}>{activeRoom.rule}</Text>
-          
-          <Image
-            source={lociScene(`leccion_${activeRoom.id}`)}
-            style={styles.lociDetailImage}
-            resizeMode="contain"
-            accessibilityLabel={activeRoom.hook}
-          />
-
-          <View style={styles.lociHookBox}>
-            <Text style={styles.lociHookText}>{activeRoom.hook}</Text>
-          </View>
-        </Animated.View>
-      )}
-
-      {/* Unlock quiz CTA */}
-      {visited.length === 5 && !quizActive && (
-        <Pressable
-          style={({ pressed }) => [
-            styles.quizTriggerBtn,
-            { transform: [{ scale: pressed ? 0.98 : 1 }] }
-          ]}
-          onPress={() => {
-            setActiveRoom(null);
-            setQuizActive(true);
-          }}
-        >
-          <Text style={styles.quizTriggerText}>Iniciar Desafío de Retención</Text>
-          <Ionicons name="school" size={18} color="#fff" />
-        </Pressable>
-      )}
-
-      {/* Quiz Modal Panel */}
-      {quizActive && (
-        <Animated.View style={[styles.lociDetailCard, animatedCard, { borderColor: COLORS.loci, borderWidth: 1.5 }]}>
-          <Text style={styles.quizQuestionLabel}>Desafío de Retención Nemotécnica</Text>
-          <Text style={styles.quizQuestion}>
-            En la sala de la «Biblioteca del Tiempo» (Ubicación 3), ¿qué elemento guiaba a las páginas voladoras para entrenar tu marcador visual?
-          </Text>
-
-          <View style={styles.optionsCol}>
-            {[
-              { key: 'A', text: 'Un gran dragón plateado silbando palabras.' },
-              { key: 'B', text: 'Un rayo láser brillante de color púrpura.' },
-              { key: 'C', text: 'Candelabros de diamantes y cristales gigantes.' },
-              { key: 'D', text: 'Un telescopio que apunta a galaxias lejanas.' }
-            ].map((opt) => {
-              const isSelected = quizAnswered === opt.key;
-              const isCorrect = opt.key === 'B';
-              let optBg: string = '#fff';
-              let optBorder: string = COLORS.border;
-
-              if (quizAnswered) {
-                if (isCorrect) {
-                  optBg = COLORS.focus + '16';
-                  optBorder = COLORS.focus;
-                } else if (isSelected) {
-                  optBg = '#FEE2E2';
-                  optBorder = '#EF4444';
-                }
-              }
-
-              return (
-                <Pressable
-                  key={opt.key}
-                  disabled={quizAnswered !== null}
-                  style={[styles.quizOptionBtn, { backgroundColor: optBg, borderColor: optBorder }]}
-                  onPress={() => handleAnswer(opt.key)}
-                >
-                  <Text style={[styles.quizOptionLetter, { color: isCorrect && quizAnswered ? COLORS.focus : COLORS.ink }]}>
-                    {opt.key})
-                  </Text>
-                  <Text style={styles.quizOptionText}>{opt.text}</Text>
-                  {quizAnswered && isCorrect && <Ionicons name="checkmark-circle" size={18} color={COLORS.focus} />}
-                  {quizAnswered && isSelected && !isCorrect && <Ionicons name="close-circle" size={18} color="#EF4444" />}
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {quizAnswered === 'B' && (
-            <Text style={styles.quizSuccessFeedback}>
-              ¡Espectacular! Tu mente ha enganchado perfectamente el concepto en tu palacio de Loci. ¡Lección superada!
-            </Text>
-          )}
-          {quizAnswered !== null && quizAnswered !== 'B' && (
-            <Pressable
-              style={styles.retryQuizBtn}
-              onPress={() => setQuizAnswered(null)}
-            >
-              <Text style={styles.retryQuizBtnText}>Intentar de nuevo</Text>
-            </Pressable>
-          )}
-        </Animated.View>
-      )}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -837,59 +657,26 @@ function SpeedMetronomeGame({ onComplete, accent }: { onComplete: () => void; ac
   );
 }
 
-// ─── LESSON SUCCESS CELEBRATION ──────────────────────────────────────────────
+// ─── LESSON SUCCESS ──────────────────────────────────────────────────────────
 function LessonSuccess({ lesson, onFinish }: { lesson: LessonData; onFinish: () => void }) {
-  const scale = useSharedValue(0.5);
-  const opacity = useSharedValue(0);
-
-  useEffect(() => {
-    scale.value = withSpring(1, { damping: 10, stiffness: 80 });
-    opacity.value = withTiming(1, { duration: 600 });
-  }, []);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: opacity.value,
-  }));
-
+  const { paper, tint } = useAppearance();
+  const reduced = useReduced();
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: '#F8FAFC' }]}>
-      <View style={styles.successContainer}>
-        {/* Floating background spark effects */}
-        <View style={styles.sparkBackground} />
-
-        <Animated.View style={[styles.successCard, animatedStyle]}>
-          <MascotChar which={lesson.mascot} size={130} expression="happy" motion="celebrate" />
-
-          <Text style={styles.successHeadline}>¡LECCIÓN SUPERADA!</Text>
-          <Text style={styles.successDescription}>
-            Has completado la práctica interactiva de {lesson.title} y asimilado una nueva destreza neuronal.
-          </Text>
-
-          {/* XP Reward card */}
-          <View style={styles.rewardXPCard}>
-            <View style={styles.goldBadge}>
-              <Ionicons name="flash" size={26} color="#FBBF24" />
-            </View>
-            <View>
-              <Text style={styles.rewardXPAmount}>+20 XP</Text>
-              <Text style={styles.rewardXPLabel}>Incremento Cognitivo</Text>
-            </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+      <ScrollView contentContainerStyle={[frame, { flexGrow: 1, justifyContent: 'center' }]}>
+        <Reveal reduced={reduced} style={{ gap: 18 }}>
+          <View style={[u.between, { paddingHorizontal: 18, minHeight: 148, overflow: 'hidden', borderRadius: 26 }]}>
+            <Daylight tone={lesson.tone} />
+            <Text accessibilityRole="header" style={[u.h1, { flex: 1, fontSize: 28, lineHeight: 34 }]}>Lección completada</Text>
+            <Guide name={lesson.mascot} size={100} mood="success" />
           </View>
-
-          {/* Continue CTA */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.successCtaBtn,
-              { backgroundColor: lesson.color, transform: [{ scale: pressed ? 0.97 : 1 }] }
-            ]}
-            onPress={onFinish}
-          >
-            <Text style={styles.successCtaText}>Volver a la Ruta</Text>
-            <Ionicons name="arrow-forward" size={18} color="#fff" style={{ marginLeft: 8 }} />
-          </Pressable>
-        </Animated.View>
-      </View>
+          <View style={[u.card, u.row, { backgroundColor: tint, borderWidth: 0 }]}>
+            <Ionicons name="flash" size={24} color={COLORS.ink} />
+            <Text style={u.h2}>+20 XP</Text>
+          </View>
+          <Button label="Volver a la ruta" run={onFinish} />
+        </Reveal>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -897,7 +684,6 @@ function LessonSuccess({ lesson, onFinish }: { lesson: LessonData; onFinish: () 
 // ─── VISUAL ANIMATION EXPLANATIONS FOR LESSONS ───────────────────────────────
 function LessonVisualExplanation({ lessonId }: { lessonId: string }) {
   if (lessonId === 'z1_lesson') return <FocalVisionIntroAnimation />;
-  if (lessonId === 'z2_lesson') return <LociPalaceIntroAnimation />;
   if (lessonId === 'z3_lesson') return <MetronomeIntroAnimation />;
   return null;
 }
@@ -930,30 +716,6 @@ function FocalVisionIntroAnimation() {
   );
 }
 
-function LociPalaceIntroAnimation() {
-  const activeRoomIdx = useSharedValue(0);
-  useEffect(() => {
-    activeRoomIdx.value = withRepeat(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: 1500 }), withTiming(2, { duration: 1500 }), withTiming(2, { duration: 1000 })), -1, false);
-  }, []);
-  const spark1Style = useAnimatedStyle(() => ({ opacity: activeRoomIdx.value >= 0 && activeRoomIdx.value < 1 ? 1 : 0.3, transform: [{ scale: activeRoomIdx.value >= 0 && activeRoomIdx.value < 1 ? 1.05 : 1 }] }));
-  const spark2Style = useAnimatedStyle(() => ({ opacity: activeRoomIdx.value >= 1 && activeRoomIdx.value < 2 ? 1 : 0.3, transform: [{ scale: activeRoomIdx.value >= 1 && activeRoomIdx.value < 2 ? 1.05 : 1 }] }));
-  const spark3Style = useAnimatedStyle(() => ({ opacity: activeRoomIdx.value >= 2 ? 1 : 0.3, transform: [{ scale: activeRoomIdx.value >= 2 ? 1.05 : 1 }] }));
-  return (
-    <View style={styles.expCard}>
-      <Text style={styles.expLabel}>DEMOSTRACIÓN VISUAL: PALACIO DE LOCI</Text>
-      <View style={styles.lociDemoContainer}>
-        <View style={styles.lociDemoRooms}>
-          <Animated.View style={[styles.lociDemoRoom, spark1Style]}><Ionicons name="home" size={20} color={COLORS.calm} /><Text style={styles.lociDemoRoomName}>1. Entrada</Text><Text style={styles.lociDemoRoomRule}>No hablar interno</Text></Animated.View>
-          <Animated.View style={[styles.lociDemoRoom, spark2Style]}><Ionicons name="images" size={20} color={COLORS.loci} /><Text style={styles.lociDemoRoomName}>2. Salón</Text><Text style={styles.lociDemoRoomRule}>Bloques de texto</Text></Animated.View>
-          <Animated.View style={[styles.lociDemoRoom, spark3Style]}><Ionicons name="book" size={20} color={COLORS.focus} /><Text style={styles.lociDemoRoomName}>3. Librero</Text><Text style={styles.lociDemoRoomRule}>Marcador visual</Text></Animated.View>
-        </View>
-        <View style={styles.lociDemoLine} />
-      </View>
-      <Text style={styles.expCaption}>Un rayo luminoso de memoria viaja asociando reglas con habitaciones conocidas.</Text>
-    </View>
-  );
-}
-
 function MetronomeIntroAnimation() {
   const angle = useSharedValue(-25);
   const activeChunk = useSharedValue(0);
@@ -982,148 +744,13 @@ function MetronomeIntroAnimation() {
   );
 }
 
+const frame = {
+  width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32, gap: 18,
+} as const;
+
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.canvas,
-  },
-  introScroll: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 40,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-    gap: 16,
-  },
-  circularBack: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#fff',
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 14,
-    color: COLORS.muted,
-  },
-  introHeroCard: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
-    marginBottom: 20,
-  },
-  introTitle: {
-    fontFamily: FONTS.heading,
-    fontSize: 26,
-    marginTop: 16,
-    textAlign: 'center',
-  },
-  introSubtitle: {
-    fontFamily: FONTS.body,
-    fontSize: 13,
-    color: COLORS.muted,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  infoCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    marginBottom: 30,
-  },
-  infoLabel: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 15,
-    color: COLORS.ink,
-    marginBottom: 8,
-  },
-  infoBody: {
-    fontFamily: FONTS.bodyLight,
-    fontSize: 14,
-    color: COLORS.inkLight,
-    lineHeight: 20,
-  },
-  benefitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  bulletDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 10,
-  },
-  benefitText: {
-    fontFamily: FONTS.body,
-    fontSize: 13,
-    color: COLORS.inkLight,
-    flex: 1,
-  },
-  ctaBtn: {
-    height: 56,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  ctaBtnText: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 16,
-    color: '#fff',
-  },
 
   // PLAY GAME GENERAL
-  playHeader: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1.2,
-    borderBottomColor: COLORS.border,
-    backgroundColor: '#fff',
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  backTxt: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 14,
-    color: COLORS.ink,
-  },
-  headerTitle: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 17,
-    color: COLORS.ink,
-  },
   gameContainer: {
     flex: 1,
     paddingHorizontal: 20,
@@ -1268,22 +895,6 @@ const styles = StyleSheet.create({
   },
 
   // GAME 1: PERIPHERAL TARGET
-  progressContainer: {
-    width: '100%',
-    backgroundColor: '#fff',
-    borderWidth: 1.2,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 24,
-  },
-  progressText: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 11,
-    color: COLORS.muted,
-    textAlign: 'center',
-    marginTop: 6,
-  },
   playboard: {
     width: '100%',
     maxWidth: 290,
@@ -1343,208 +954,8 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 5,
   },
-  pressedTipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 30,
-  },
-  pressedTipText: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 12,
-  },
 
   // GAME 2: METHOD OF LOCI
-  lociScroll: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 40,
-    alignItems: 'center',
-  },
-  blueprintContainer: {
-    width: 320,
-    height: 380,
-    borderRadius: 24,
-    backgroundColor: '#1E293B',
-    borderColor: '#334155',
-    borderWidth: 2,
-    position: 'relative',
-    overflow: 'hidden',
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  blueprintGridPattern: {
-    position: 'absolute',
-    left: 0, right: 0, top: 0, bottom: 0,
-    opacity: 0.08,
-    borderWidth: 1,
-    borderColor: '#fff',
-  },
-  blueprintNode: {
-    position: 'absolute',
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-  },
-  blueprintRing: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  blueprintNodeNum: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 13,
-  },
-  blueprintCheckedDot: {
-    position: 'absolute',
-    top: -4, right: -4,
-    width: 16, height: 16,
-    borderRadius: 8,
-    backgroundColor: COLORS.focus,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#fff',
-  },
-  lociDetailCard: {
-    width: '100%',
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1.2,
-    borderColor: COLORS.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 20,
-  },
-  lociDetailHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  lociDetailTitle: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 15,
-    color: COLORS.ink,
-  },
-  lociDetailRule: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 12,
-    color: COLORS.loci,
-    marginBottom: 10,
-  },
-  lociHookBox: {
-    backgroundColor: '#F5F3FF',
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-  },
-  lociHookText: {
-    fontFamily: FONTS.body,
-    fontSize: 13,
-    color: '#5B21B6',
-    lineHeight: 18,
-  },
-  lociDetailImage: {
-    width: 240,
-    height: 240,
-    alignSelf: 'center',
-    borderRadius: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  quizTriggerBtn: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: COLORS.loci,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    width: '100%',
-    shadowColor: COLORS.loci,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
-    marginBottom: 20,
-  },
-  quizTriggerText: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 15,
-    color: '#fff',
-  },
-  quizQuestionLabel: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 14,
-    color: COLORS.loci,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  quizQuestion: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 14,
-    color: COLORS.ink,
-    lineHeight: 20,
-    marginBottom: 16,
-  },
-  optionsCol: {
-    gap: 10,
-  },
-  quizOptionBtn: {
-    borderWidth: 1.2,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  quizOptionLetter: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 14,
-  },
-  quizOptionText: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    color: COLORS.inkLight,
-    flex: 1,
-  },
-  quizSuccessFeedback: {
-    fontFamily: FONTS.headingSemi,
-    fontSize: 13,
-    color: COLORS.focus,
-    textAlign: 'center',
-    marginTop: 16,
-    lineHeight: 18,
-  },
-  retryQuizBtn: {
-    alignSelf: 'center',
-    marginTop: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 16,
-  },
-  retryQuizBtnText: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 13,
-    color: COLORS.loci,
-  },
 
   // GAME 3: SPEED METRONOME
   metronomeControls: {
@@ -1654,99 +1065,6 @@ const styles = StyleSheet.create({
   },
 
   // SUCCESS STATE CELEBRATION
-  successContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  sparkBackground: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.1,
-  },
-  successCard: {
-    backgroundColor: '#fff',
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    paddingVertical: 32,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 5,
-  },
-  successHeadline: {
-    fontFamily: FONTS.heading,
-    fontSize: 24,
-    color: COLORS.focus,
-    marginTop: 20,
-    letterSpacing: 1,
-  },
-  successDescription: {
-    fontFamily: FONTS.body,
-    fontSize: 13,
-    color: COLORS.muted,
-    textAlign: 'center',
-    lineHeight: 19,
-    marginTop: 8,
-    paddingHorizontal: 10,
-  },
-  rewardXPCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FEF3C7',
-    borderWidth: 1.5,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    marginVertical: 28,
-    gap: 12,
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  goldBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FEF3C7',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rewardXPAmount: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 22,
-    color: '#D97706',
-  },
-  rewardXPLabel: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    color: '#92400E',
-  },
-  successCtaBtn: {
-    height: 52,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  successCtaText: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 15,
-    color: '#fff',
-  },
   expCard: {
     backgroundColor: '#fff',
     borderRadius: 20,
@@ -1810,57 +1128,6 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.headingBold,
     fontSize: 10,
     color: COLORS.inkLight,
-  },
-  lociDemoContainer: {
-    height: 120,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    overflow: 'hidden',
-  },
-  lociDemoRooms: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    zIndex: 2,
-  },
-  lociDemoRoom: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 8,
-    width: '31%',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  lociDemoRoomName: {
-    fontFamily: FONTS.headingBold,
-    fontSize: 9,
-    color: COLORS.ink,
-    marginTop: 4,
-  },
-  lociDemoRoomRule: {
-    fontFamily: FONTS.body,
-    fontSize: 8,
-    color: COLORS.muted,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  lociDemoLine: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    height: 2,
-    backgroundColor: COLORS.loci + '33',
-    top: '50%',
-    zIndex: 1,
   },
   swiftDemoContainer: {
     height: 120,

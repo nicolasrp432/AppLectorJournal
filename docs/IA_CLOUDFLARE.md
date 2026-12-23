@@ -9,6 +9,12 @@ Las seis funciones `ai-*` usan Cloudflare Workers AI: Gemma 4 26B para los texto
 3. Medir la calidad en español (ver más abajo) y revisar el resultado a mano.
 4. Las imágenes empiezan apagadas. Aclarar las condiciones de FLUX antes de activarlas con `update lectorlab.ai_limits set daily_images = 15;`
 
+### Imágenes de los palacios propios
+
+El lector las pide una a una con «Crear imagen». `ai-loci-images` recibe solo `memoryId`, lee la escena con los permisos del lector, la dibuja y guarda el archivo en el bucket privado `loci` (`{usuario}/{memoria}.jpg`). `loci_memories.image_url` guarda esa ruta, y la app pide enlaces firmados de siete días.
+
+Orden para publicarlo: migración `20261223120000_loci_images.sql`, función `ai-loci-images`, web y, por último, `daily_images`. La web nueva lee la columna `position`, así que no puede ir antes que la migración.
+
 ## Orden de publicación
 
 Las funciones rechazan la petición si falta la migración o un secreto, así que el orden importa.

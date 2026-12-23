@@ -3,8 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle, withSpring, withTiming, withRepeat, withSequence, Easing,
 } from 'react-native-reanimated';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 import type { ExerciseId } from '../../types/db';
 
 interface ExerciseDemoProps {
