@@ -731,7 +731,7 @@ function LociStoryCard({ text, roomId, imageUri, isLoading }: { text: string; ro
         {isLoading ? (
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 24, gap: 10 }}>
             <ActivityIndicator size="small" color={aspect.textColor} />
-            <Text style={[styles.storyCardText, { color: aspect.textColor, fontSize: 12 }]}>Diseñando escena memorable con Gemini...</Text>
+            <Text style={[styles.storyCardText, { color: aspect.textColor, fontSize: 12 }]}>Diseñando una escena memorable con IA...</Text>
           </View>
         ) : (
           <View style={styles.storyCardContent}>
