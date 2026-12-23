@@ -1,57 +1,34 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { Icon } from '../ui/Icon';
+import { Meter, font, ink, sub, u } from '../quests/ui';
+import { useAppearance } from '../quests/useAppearance';
 
 interface Props {
   title?: string;
+  /** Avance de 0 a 1. Con un valor negativo no se muestra la barra. */
   progress: number;
-  accent: string;
+  /** Lo pasan todos los ejercicios; la barra usa el tema elegido por el lector. */
+  accent?: string;
   onQuit: () => void;
 }
 
-export function ExerciseTopBar({ title, progress, accent, onQuit }: Props) {
+export function ExerciseTopBar({ title, progress, onQuit }: Props) {
   const insets = useSafeAreaInsets();
-  const trackW = useSharedValue(0);
-  const fillW  = useSharedValue(0);
-
-  React.useEffect(() => {
-    const target = Math.min(1, Math.max(0, progress)) * trackW.value;
-    fillW.value = withTiming(target, { duration: 400 });
-  }, [progress]);
-
-  const barStyle = useAnimatedStyle(() => ({ width: fillW.value }));
-
+  const { paper } = useAppearance();
   return (
-    <View style={[styles.container, { paddingTop: Math.max(14, insets.top) }]}>
-      <Pressable onPress={onQuit} style={styles.quitBtn} hitSlop={8}>
-        <Text style={styles.quitIcon}>✕</Text>
+    <View style={[u.row, { gap: 12, paddingHorizontal: 12, paddingBottom: 10, paddingTop: Math.max(10, insets.top), backgroundColor: paper }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Salir del ejercicio"
+        onPress={onQuit}
+        style={({ pressed }) => ({ width: 46, height: 46, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}
+      >
+        <Icon name="close" size={22} color={ink} />
       </Pressable>
-      {progress >= 0 ? (
-        <View
-          style={styles.progressTrack}
-          onLayout={e => {
-            trackW.value = e.nativeEvent.layout.width;
-            fillW.value  = Math.min(1, Math.max(0, progress)) * e.nativeEvent.layout.width;
-          }}
-        >
-          <Animated.View style={[styles.progressFill, { backgroundColor: accent }, barStyle]} />
-        </View>
-      ) : (
-        <View style={{ flex: 1 }} />
-      )}
-      {title ? <Text style={styles.titleText}>{title}</Text> : null}
+      {progress >= 0 ? <Meter value={progress} /> : <View style={{ flex: 1 }} />}
+      {!!title && <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: sub, flexShrink: 1, paddingRight: 8 }}>{title}</Text>}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container:     { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.surface },
-  quitBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center' },
-  quitIcon:      { fontSize: 16, color: COLORS.muted },
-  progressTrack: { flex: 1, height: 8, backgroundColor: COLORS.surface, borderRadius: 4, overflow: 'hidden' },
-  progressFill:  { height: '100%', borderRadius: 4 },
-  titleText:     { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
-});
