@@ -26,6 +26,20 @@ function runtime(entry = 'ai-chat') {
       state.rpc = [name, args];
       return {data:state.quota,error:state.quota === null ? {message:'database'} : null};
     },
+    from: table => ({
+      select: () => ({eq: () => ({maybeSingle: async () => ({data:state.memory ?? null})})}),
+      update: values => ({eq: (_column, id) => ({select: async () => {
+        state.saved = [table, id, values];
+        return {data:[{id}]};
+      }})}),
+    }),
+    storage: {from: bucket => ({
+      upload: async (file, bytes, opts) => {
+        state.upload = {bucket, file, text:new TextDecoder().decode(bytes), ...opts};
+        return {error:state.full ? {message:'storage'} : null};
+      },
+      createSignedUrl: async file => ({data:{signedUrl:'https://test.invalid/firmada/' + file}}),
+    })},
   });
   const provider = async (url, opts) => {
     state.calls++;
@@ -149,18 +163,26 @@ test('los textos largos se recortan o se rechazan antes de gastar cupo', async (
   assert.ok(analysis.model.payload.messages[1].content.length<9000);
 });
 
-test('cada imagen usa una sola llamada y respeta el cupo', async () => {
+test('cada imagen es de una escena propia, usa una sola llamada y queda en privado', async () => {
   const s=runtime('ai-loci-images');
-  await s.run(400,{body:JSON.stringify({room:'Sala'})});
-  const body=JSON.stringify({room:'Sala',items:['reloj']});
+  const memoryId='00000000-0000-4000-8000-0000000000b1';
+  const body=JSON.stringify({memoryId});
+  await s.run(400,{body:JSON.stringify({memoryId:'../otra'})});
+  // RLS no devuelve la fila de otra cuenta: ni cupo ni imagen.
+  await s.run(404,{body});
+  assert.equal(s.reservations,0);
+  s.memory={user_id:'reader',room:'Sala',item:'reloj',story:''};
   s.quota='global'; await s.run(429,{body}); assert.equal(s.calls,0);
   s.quota='ok';
-  const image=JSON.parse(await s.run(200,{body}));
-  assert.equal(image.imageBase64,'aW1hZ2Vu');
-  assert.equal(image.mimeType,'image/jpeg');
-  assert.match(image.description,/RELOJ/);
+  assert.deepEqual(JSON.parse(await s.run(200,{body})),{url:`https://test.invalid/firmada/reader/${memoryId}.jpg`});
   assert.equal(s.calls,1);
   assert.match(s.model.url,/ai\/run\/@cf\/black-forest-labs\/flux-1-schnell$/);
+  assert.match(s.model.payload.prompt,/sala, featuring reloj/);
+  assert.deepEqual(s.upload,{bucket:'loci',file:`reader/${memoryId}.jpg`,text:'imagen',contentType:'image/jpeg',upsert:true});
+  assert.deepEqual(s.saved,['loci_memories',memoryId,{image_url:`reader/${memoryId}.jpg`}]);
+  s.saved=undefined; s.full=true;
+  await s.run(500,{body});
+  assert.equal(s.saved,undefined);
 });
 
 test('la comparación usa las mismas tareas que las funciones', () => {
