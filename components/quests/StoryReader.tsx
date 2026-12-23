@@ -668,7 +668,7 @@ export function Rhythm({
                 : load.why}
             </Text>
           )}
-          {!done && <ExerciseDemo id="rhythm" onVisibility={setDemo} />}
+          {!done && <ExerciseDemo id="rhythm" small onVisibility={setDemo} />}
           <StoryReader
             key={index}
             text={r.text}

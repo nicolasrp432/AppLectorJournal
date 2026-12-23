@@ -122,3 +122,18 @@ test('si Cloudflare falla a mitad, sigue desde el mismo punto con la copia de la
   expect(onFail).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });
+
+test('al abrirse desde su tarjeta empieza solo, y si el navegador lo impide ofrece el botón', async () => {
+  const blocked = Object.assign(new Error(), { name: 'NotAllowedError' });
+  const video = { currentTime: 0, play: jest.fn().mockRejectedValue(blocked), pause: jest.fn() };
+  let tree: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(<LessonFilm lesson={recall} onFail={jest.fn()} auto />, {
+      createNodeMock: (el: { type: string }) => (el.type === 'video' ? video : null),
+    });
+  });
+  expect(video.play).toHaveBeenCalledTimes(1);
+  expect(tree!.root.findByType('button').props['aria-label']).toMatch(/clase|Reanudar/);
+  expect(tree!.root.findAllByProps({ accessibilityRole: 'alert' })).toHaveLength(0);
+  act(() => tree.unmount());
+});

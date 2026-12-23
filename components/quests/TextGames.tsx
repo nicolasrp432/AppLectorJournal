@@ -223,6 +223,7 @@ function Session({ game, initialLevel = 1, best = 0, onWin, onExit, onTutor }: P
                   note={steps[game][level - 1]}
                   onChange={setLevel}
                 />
+                {film && <VideoLesson label="Cómo funciona y para qué sirve" lesson={film} />}
                 <Intro key={level} memory={memory} level={level} />
                 <Text style={u.note}>
                   Acierta {required} de {total} {memory ? 'historias' : 'señales'}
@@ -232,7 +233,6 @@ function Session({ game, initialLevel = 1, best = 0, onWin, onExit, onTutor }: P
                   label={memory ? 'Leer la primera historia' : 'Empezar'}
                   run={() => start(level)}
                 />
-                {film && <VideoLesson label="Vídeo" lesson={film} />}
               </>
             ) : stage === 'finish' ? (
               <>

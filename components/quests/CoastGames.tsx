@@ -396,9 +396,9 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1, best = 0 }: Prop
                   note={steps[game][level - 1]}
                   onChange={setLevel}
                 />
+                {film && <VideoLesson label="Cómo funciona y para qué sirve" lesson={film} />}
                 <Demo key={level} game={game} level={level} />
                 <Button label={tray ? 'Observar' : 'Empezar'} run={() => start(level, true)} />
-                {film && <VideoLesson label="Vídeo" lesson={film} />}
               </>
             ) : stage === 'finish' ? (
               <>
