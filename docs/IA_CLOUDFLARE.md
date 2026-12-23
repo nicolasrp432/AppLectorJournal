@@ -29,11 +29,11 @@ La tabla `lectorlab.ai_limits` guarda los topes. Se cambian con un `update`, sin
 | --- | --- | --- |
 | `daily_neurons` | 9000 | Reserva diaria de toda la app |
 | `tutor_reserve` | 1500 | Parte del total que solo usa el tutor |
-| `daily_images` | 50 | Imágenes al día en toda la app |
+| `daily_images` | 15 | Imágenes al día en toda la app |
 | `reader_neurons` | 1500 | Reserva diaria por cuenta |
-| `reader_images` | 8 | Imágenes al día por cuenta |
+| `reader_images` | 5 | Imágenes al día por cuenta |
 
-Cada llamada reserva una estimación fija, no el consumo real. Comparar `lectorlab.ai_days` con el panel de Cloudflare durante los primeros días y ajustar los costes de `lectorapp_ai_access`. El día cambia a las 00:00 UTC.
+Cada llamada reserva una estimación fija, no el consumo real. Una imagen de FLUX.1 schnell de 1024 × 1024 gastó 172,8 neurons en la prueba del 23 de diciembre de 2026, así que reserva 175. Si cambian el modelo, el tamaño o los pasos, hay que medirlo otra vez. Comparar `lectorlab.ai_days` con el panel de Cloudflare durante los primeros días y ajustar los costes de `lectorapp_ai_access`. El día cambia a las 00:00 UTC.
 
 ## Medir la calidad en español
 

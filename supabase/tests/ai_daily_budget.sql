@@ -13,15 +13,15 @@ set local role authenticated;
 do $$ begin
   assert not has_schema_privilege(current_user,'lectorlab','usage');
   assert public.lectorapp_ai_access('otra')='denied';
-  -- Ocho imágenes por cuenta. La novena no gasta cupo común.
-  for i in 1..8 loop assert public.lectorapp_ai_access('ai-loci-images')='ok'; end loop;
+  -- Cinco imágenes por cuenta. La sexta no gasta cupo común.
+  for i in 1..5 loop assert public.lectorapp_ai_access('ai-loci-images')='ok'; end loop;
   assert public.lectorapp_ai_access('ai-loci-images')='reader';
   assert public.lectorapp_ai_access('ai-questions')='ok';
 end $$;
 reset role;
 do $$ begin
-  assert (select neurons=520 and images=8 from lectorlab.ai_days);
-  assert (select neurons=520 and images=8 from lectorlab.ai_reader_days);
+  assert (select neurons=915 and images=5 from lectorlab.ai_days);
+  assert (select neurons=915 and images=5 from lectorlab.ai_reader_days);
 end $$;
 -- Límite por hora, sin tocar la reserva.
 set local role authenticated;
@@ -50,7 +50,7 @@ set local role authenticated;
 do $$ begin assert public.lectorlab_tutor_access()='global'; end $$;
 reset role;
 -- Tope común de imágenes y renovación al cambiar el día.
-update lectorlab.ai_days set neurons=0, images=50;
+update lectorlab.ai_days set neurons=0, images=15;
 set local role authenticated;
 do $$ begin assert public.lectorapp_ai_access('ai-loci-images')='global'; end $$;
 reset role;

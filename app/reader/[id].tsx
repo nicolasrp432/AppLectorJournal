@@ -16,6 +16,7 @@ import { useLibraryStore } from '../../store/useLibraryStore';
 import { useProfileStore } from '../../store/useProfileStore';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import type { QuizQuestion } from '../../store/useQuizCacheStore';
+import { shuffleQuestions } from '../../lib/assessment';
 import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
 import { StoryReader } from '../../components/quests/StoryReader';
 import { Link,Button,u } from '../../components/quests/ui';
@@ -188,7 +189,7 @@ export default function ReaderScreen() {
       setPhase('quiz');
       try {
         const qs = await ensureQuizForText(book.id, quizSliceFromContent(book.content), 3);
-        if (qs.length > 0) { setActiveQuiz(qs); setQIdx(0); setQuizScore(0); }
+        if (qs.length > 0) { setActiveQuiz(shuffleQuestions(qs)); setQIdx(0); setQuizScore(0); }
         else { setPhase('setup'); }
       } catch {
         setPhase('setup');
@@ -259,7 +260,7 @@ export default function ReaderScreen() {
       try {
         const qs = await ensureQuizForText(book.id, slice, 3);
         if (qs.length > 0) {
-          setActiveQuiz(qs);
+          setActiveQuiz(shuffleQuestions(qs));
           setQIdx(0);
           setQuizScore(0);
         } else {

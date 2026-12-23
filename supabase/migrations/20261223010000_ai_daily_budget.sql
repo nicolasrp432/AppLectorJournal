@@ -8,9 +8,9 @@ create table lectorlab.ai_limits (
   daily_neurons integer not null default 9000 check(daily_neurons >= 0),
   -- Parte del tope que solo puede usar el tutor, que es una función Premium.
   tutor_reserve integer not null default 1500 check(tutor_reserve >= 0),
-  daily_images integer not null default 50 check(daily_images >= 0),
+  daily_images integer not null default 15 check(daily_images >= 0),
   reader_neurons integer not null default 1500 check(reader_neurons >= 0),
-  reader_images integer not null default 8 check(reader_images >= 0)
+  reader_images integer not null default 5 check(reader_images >= 0)
 );
 insert into lectorlab.ai_limits default values;
 
@@ -72,7 +72,8 @@ begin
     when 'ai-analyze-reading' then hourly := 30; cost := 30;
     when 'ai-flashcards' then hourly := 20; cost := 60;
     when 'ai-loci-split' then hourly := 20; cost := 50;
-    when 'ai-loci-images' then hourly := 30; cost := 60; pictures := 1;
+    -- Medido el 2026-12-23: 172,8 neurons por imagen de 1024 x 1024 y 4 pasos.
+    when 'ai-loci-images' then hourly := 30; cost := 175; pictures := 1;
     else return 'denied';
   end case;
   if not public.consume_ai_quota(p_fn, hourly, 3600) then return 'hour'; end if;
