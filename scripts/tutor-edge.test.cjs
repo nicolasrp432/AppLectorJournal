@@ -1,19 +1,20 @@
 /* global __dirname */
 // Prueba el código Deno directamente desde los fuentes. Solo se simulan las
-// fronteras de red con Supabase y Gemini. No requiere claves ni genera consumo.
+// fronteras de red con Supabase y Cloudflare. No requiere claves ni genera consumo.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-function runtime() {
+function runtime(entry = 'ai-chat') {
   let handler;
+  const modules = {};
   const env = {
     SUPABASE_URL: 'https://test.invalid', SUPABASE_ANON_KEY: 'public-test',
-    GEMINI_API_KEY: 'private-test', ALLOWED_ORIGINS: 'https://app.invalid',
+    CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), CLOUDFLARE_AI_TOKEN: 'private-test', ALLOWED_ORIGINS: 'https://app.invalid',
   };
-  const state = {quota:'ok', calls:0, reservations:0, status:200, env};
+  const state = {quota:'ok', calls:0, reservations:0, logs:[], status:200, env, finish:'stop', reply:'¿Qué ha cambiado?'};
   const userToken = 'session-test';
   const client = (_url, _key, options) => ({
     auth: {getUser: async token => {
@@ -29,11 +30,12 @@ function runtime() {
   const provider = async (url, opts) => {
     state.calls++;
     state.model = {url, headers:opts.headers, payload:JSON.parse(opts.body)};
-    if (!state.status) throw Error(env.GEMINI_API_KEY);
-    if (state.status !== 200) return Response.json({error:env.GEMINI_API_KEY},{status:state.status});
-    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[
-      {thought:true,text:'interno'},{text:'¿Qué ha cambiado?'},
-    ]}}]});
+    if (!state.status) throw Error(env.CLOUDFLARE_AI_TOKEN);
+    if (state.status !== 200) return Response.json({error:env.CLOUDFLARE_AI_TOKEN},{status:state.status});
+    if (url.includes('/ai/run/')) return Response.json({result:{image:'aW1hZ2Vu'},success:true});
+    return Response.json({choices:[{finish_reason:state.finish,message:{
+      content:state.reply, reasoning_content:'interno',
+    }}]});
   };
   function load(name) {
     const source = fs.readFileSync(path.join(__dirname,'../supabase/functions',name),'utf8');
@@ -44,14 +46,15 @@ function runtime() {
     function resolve(specifier) {
       if (specifier.endsWith('/http/server.ts')) return {serve:cb=>{handler=cb;}};
       if (specifier.startsWith('https://esm.sh/@supabase/supabase-js@')) return {createClient:client};
-      if (specifier === '../_shared/guard.ts') return load('_shared/guard.ts');
+      const shared = /^\.(?:\.\/_shared)?\/(ai|guard|serve|tasks)\.ts$/.exec(specifier);
+      if (shared) return modules[shared[1]] ??= load('_shared/'+shared[1]+'.ts');
       if (specifier === './tutor.ts') return load('ai-chat/tutor.ts');
       throw Error('Importación inesperada');
     }
-    new Function('require','exports','fetch','Deno',js)(resolve,exports,provider,{env:{get:k=>env[k]}});
+    new Function('require','exports','fetch','Deno','console',js)(resolve,exports,provider,{env:{get:k=>env[k]}},{warn:(...args)=>state.logs.push(args.join(' '))});
     return exports;
   }
-  load('ai-chat/index.ts');
+  load(entry+'/index.ts');
   state.run = async (status, {method='POST', token=userToken, body=JSON.stringify({
     messages:[{role:'user',text:'¿Cómo empiezo?'}],context:{exerciseId:'audio',step:'lab'},
   })}={}) => {
@@ -76,16 +79,17 @@ test('el tutor autentica antes de procesar preguntas y medir cuota', async () =>
   await s.run(400,{body:'{'});
   await s.run(400,{body:'{}'});
   await s.run(413,{body:'á'.repeat(16500)});
-  delete s.env.GEMINI_API_KEY;
+  delete s.env.CLOUDFLARE_AI_TOKEN;
   await s.run(503);
   assert.equal(s.reservations,0);
   assert.equal(s.calls,0);
 });
 
-test('la cuota falla de forma segura, sin filtrar errores de Gemini ni volver a cobrar',async()=>{
+test('la cuota falla de forma segura, sin filtrar errores del proveedor ni volver a cobrar',async()=>{
   const s=runtime();
   s.quota='denied'; await s.run(402);
   s.quota='day'; assert.match(await s.run(429),/diario/);
+  s.quota='global'; assert.match(await s.run(429),/cupo común/);
   s.quota=true; await s.run(503);
   s.quota='hour'; await s.run(429);
   s.quota=null; await s.run(503);
@@ -95,10 +99,71 @@ test('la cuota falla de forma segura, sin filtrar errores de Gemini ni volver a 
   s.status=0; await s.run(503);
   s.status=200;
   assert.deepEqual(JSON.parse(await s.run(200)),{text:'¿Qué ha cambiado?'});
-  assert.equal(s.reservations,8);
+  assert.equal(s.reservations,9);
   assert.equal(s.calls,3);
   assert.deepEqual(s.rpc,['lectorlab_tutor_access',undefined]);
-  assert.ok(!s.model.url.includes(s.env.GEMINI_API_KEY));
-  assert.equal(s.model.headers['x-goog-api-key'],s.env.GEMINI_API_KEY);
-  assert.match(s.model.payload.systemInstruction.parts[0].text,/Práctica adicional/);
+  assert.equal(s.model.url,`https://api.cloudflare.com/client/v4/accounts/${'a'.repeat(32)}/ai/v1/chat/completions`);
+  assert.equal(s.model.headers.Authorization,'Bearer private-test');
+  assert.equal(s.model.payload.model,'@cf/google/gemma-4-26b-a4b-it');
+  assert.deepEqual(s.model.payload.chat_template_kwargs,{enable_thinking:false});
+  assert.match(s.model.payload.messages[0].content,/Práctica adicional/);
+  assert.ok(!s.logs.join().includes('private-test'));
+  s.finish='length'; await s.run(502);
+});
+
+const questions = n => ({questions:Array.from({length:n},(_,i)=>({q:'¿Pregunta '+i+'?',opts:['uno','dos','tres','cuatro'],correct:0}))});
+const cases = {
+  'ai-questions': [{text:'Un texto',count:2}, questions(2), questions(1)],
+  'ai-analyze-reading': [{text:'Un texto'}, {difficulty:'medio',explanation:'Frases largas',suggestedWpm:300}, {difficulty:'?'}],
+  'ai-flashcards': [{text:'Un texto'}, {flashcards:[{front:'a',back:'b',hint:'c'}]}, {flashcards:[]}],
+  'ai-loci-split': [{topic:'Historia',theme:'casa',rooms:['Sala']}, {concepts:[{room:'Sala',concept:'a',story:'b'}]}, {concepts:[]}],
+};
+for (const [fn, [input, good, bad]] of Object.entries(cases)) {
+  test(fn+' reserva cupo, valida el JSON y no reintenta', async () => {
+    const s=runtime(fn), body=JSON.stringify(input);
+    await s.run(401,{token:null,body});
+    await s.run(400,{body:'{}'});
+    assert.equal(s.reservations,0);
+    for (const quota of ['hour','reader','global']) { s.quota=quota; await s.run(429,{body}); }
+    s.quota=null; await s.run(503,{body});
+    assert.equal(s.calls,0);
+    s.quota='ok'; s.reply='```json\n'+JSON.stringify(good)+'\n```';
+    assert.deepEqual(JSON.parse(await s.run(200,{body})),good);
+    assert.deepEqual(s.rpc,['lectorapp_ai_access',{p_fn:fn}]);
+    assert.equal(s.model.payload.response_format.json_schema.name,'respuesta');
+    s.reply=JSON.stringify(bad); await s.run(502,{body});
+    s.reply='sin formato'; await s.run(502,{body});
+    s.status=429; await s.run(503,{body});
+    assert.equal(s.calls,4);
+  });
+}
+
+test('los textos largos se recortan o se rechazan antes de gastar cupo', async () => {
+  const text='palabra '.repeat(3000);
+  const cards=runtime('ai-flashcards');
+  await cards.run(413,{body:JSON.stringify({text})});
+  assert.equal(cards.reservations,0);
+  const analysis=runtime('ai-analyze-reading');
+  analysis.reply=JSON.stringify(cases['ai-analyze-reading'][1]);
+  await analysis.run(200,{body:JSON.stringify({text})});
+  assert.ok(analysis.model.payload.messages[1].content.length<9000);
+});
+
+test('cada imagen usa una sola llamada y respeta el cupo', async () => {
+  const s=runtime('ai-loci-images');
+  await s.run(400,{body:JSON.stringify({room:'Sala'})});
+  const body=JSON.stringify({room:'Sala',items:['reloj']});
+  s.quota='global'; await s.run(429,{body}); assert.equal(s.calls,0);
+  s.quota='ok';
+  const image=JSON.parse(await s.run(200,{body}));
+  assert.equal(image.imageBase64,'aW1hZ2Vu');
+  assert.equal(image.mimeType,'image/jpeg');
+  assert.match(image.description,/RELOJ/);
+  assert.equal(s.calls,1);
+  assert.match(s.model.url,/ai\/run\/@cf\/black-forest-labs\/flux-1-schnell$/);
+});
+
+test('la comparación usa las mismas tareas que las funciones', () => {
+  const {samples}=require('./compare-ai.cjs');
+  assert.equal(samples().length,20);
 });

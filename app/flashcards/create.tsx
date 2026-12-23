@@ -73,10 +73,19 @@ export default function CreateDeck() {
           return;
         }
 
+        // Mismo tope que la función ai-flashcards.
+        if (sourceText.trim().length > 8000) {
+          setError('El texto supera los 8000 caracteres. Crea un mazo por cada parte.');
+          setIsGenerating(false);
+          return;
+        }
+
         const {data,error}=await invokeEdgeFunction<{flashcards:{front:string;back:string;hint?:string}[]}>('ai-flashcards',{text:sourceText});
         const cards=distinctCards(data?.flashcards??[],[],cardCount);
         if(error||!cards.length){
-          setError('No se pudieron generar tarjetas. Conservamos tu texto para que vuelvas a intentarlo.');
+          setError(/estado 429\b/.test(error?.message ?? '')
+            ? 'Has llegado al límite de IA por ahora. Conservamos tu texto; también puedes crear el mazo a mano.'
+            : 'No se pudieron generar tarjetas. Conservamos tu texto para que vuelvas a intentarlo.');
           setIsGenerating(false);
           return;
         }

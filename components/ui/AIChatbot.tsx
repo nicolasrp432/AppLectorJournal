@@ -178,7 +178,7 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
         </ScrollView>
 
         {!localOnly && <View style={styles.composer}>
-          <Text style={u.note}>Al enviar, compartes con Gemini tu pregunta, hasta tres intercambios del chat y el tema del ejercicio. Evita datos privados.</Text>
+          <Text style={u.note}>Al enviar, compartes con Cloudflare, que aloja la IA, tu pregunta, hasta tres intercambios del chat y el tema del ejercicio. Evita datos privados.</Text>
           <TextInput value={input} onChangeText={setInput} maxLength={questionLimit} multiline
             placeholder="¿Cómo puedo abordar este reto?" placeholderTextColor="#596b62"
             accessibilityLabel="Pregunta para el tutor" editable={!pending}
