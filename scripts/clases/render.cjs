@@ -50,7 +50,7 @@ function loudness(slug) {
     await page.addStyleTag({ content: fonts.join('') });
     await page.evaluate(() => Promise.all([400, 500, 700].map((w) => document.fonts.load(w + ' 40px Lexend'))));
     const plan = await page.evaluate((x) => window.start(x), { slug, title: [lines[0][0]], module, cues, chapters, seconds, voice: spoken[slug], level: loudness(slug), plates, mark });
-    const shot = async (t, options) => { await page.evaluate((x) => window.seek(x), t); return page.screenshot({ type: 'jpeg', quality: 93, ...options }); };
+    const shot = async (t, options) => { await page.evaluate((x) => window.seek(x), t); return page.screenshot({ type: 'jpeg', quality: 93, timeout: 180000, ...options }); };
     return { page, plan, shot, cues, seconds, module };
   }
   async function stills(slug) {
