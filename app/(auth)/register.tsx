@@ -3,8 +3,8 @@ import React, { useState } from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import { supabase } from '../../lib/supabase';
+import { signInWithGoogleNative } from '../../lib/authRedirect';
 import { Access } from '../../components/quests/Access';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -93,35 +93,8 @@ export default function RegisterScreen() {
         return;
       }
 
-      const redirectUrl = Linking.createURL('google-auth');
-      
-      const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: redirectUrl,
-          skipBrowserRedirect: true,
-        },
-      });
-
-      if (oauthErr) throw oauthErr;
-
-      if (data?.url) {
-        const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
-        
-        if (result.type === 'success' && result.url) {
-          const parsedUrl = Linking.parse(result.url);
-          const { access_token, refresh_token } = parsedUrl.queryParams || {};
-          
-          if (access_token && refresh_token) {
-            const { error: sessionErr } = await supabase.auth.setSession({
-              access_token: String(access_token),
-              refresh_token: String(refresh_token),
-            });
-            if (sessionErr) throw sessionErr;
-            router.replace(afterLogin());
-          }
-        }
-      }
+      await signInWithGoogleNative();
+      router.replace(afterLogin());
     } catch (err: any) {
       setLoading(false);
       setError(err.message || 'Error al iniciar sesión con Google.');

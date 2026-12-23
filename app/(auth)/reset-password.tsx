@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Recovery } from '../../components/quests/Recovery';
 import * as Linking from 'expo-linking';
 import { supabase } from '../../lib/supabase';
+import { redirectParams } from '../../lib/authRedirect';
 export default function ResetPasswordScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -18,21 +19,15 @@ export default function ResetPasswordScreen() {
     async function handleIncomingDeepLink() {
       if (Platform.OS === 'web' || !currentUrl) return;
 
-      // Supabase a veces envía los tokens en la parte hash (#access_token=...)
-      // Reemplazamos '#' por '?' para que Linking.parse lea los parámetros como queryParams
-      const sanitized = currentUrl.replace('#', '?');
-      const parsed = Linking.parse(sanitized);
-
-      const accessToken = parsed.queryParams?.access_token;
-      const refreshToken = parsed.queryParams?.refresh_token;
+      const { accessToken, refreshToken } = redirectParams(currentUrl);
 
       if (accessToken && refreshToken) {
         setSessionLoading(true);
         setError('');
 
         const { error: sessionErr } = await supabase.auth.setSession({
-          access_token: String(accessToken),
-          refresh_token: String(refreshToken),
+          access_token: accessToken,
+          refresh_token: refreshToken,
         });
 
         setSessionLoading(false);
