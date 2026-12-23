@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, Pressable, StyleSheet, Dimensions, Platform, ScrollView, Image, ActivityIndicator
+  View, Text, Pressable, StyleSheet, Dimensions, Platform, ScrollView, Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -15,7 +15,7 @@ import { COLORS, darken } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
 import { useProfileStore } from '../../store/useProfileStore';
 import { useNodeStore } from '../../store/useNodeStore';
-import { supabase, invokeEdgeFunction } from '../../lib/supabase';
+import { lociScene } from '../../constants/lociScenes';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const W = Math.min(SCREEN_WIDTH, 520);
@@ -470,7 +470,6 @@ interface LociRoom {
   hook: string;
   x: number;
   y: number;
-  imageUri?: string;
 }
 const LOCI_ROOMS: LociRoom[] = [
   {
@@ -515,8 +514,6 @@ function LociMemoryPalace({ onComplete, accent }: { onComplete: () => void; acce
   const [activeRoom, setActiveRoom] = useState<LociRoom | null>(null);
   const [quizActive, setQuizActive] = useState(false);
   const [quizAnswered, setQuizAnswered] = useState<string | null>(null);
-  const [roomImages, setRoomImages] = useState<Record<string, string>>({});
-  const [loadingImages, setLoadingImages] = useState<Record<string, boolean>>({});
 
   const cardScale = useSharedValue(0.9);
   const cardOpacity = useSharedValue(0);
@@ -530,32 +527,10 @@ function LociMemoryPalace({ onComplete, accent }: { onComplete: () => void; acce
     }
   }, [activeRoom, quizActive]);
 
-  const selectRoom = async (room: LociRoom) => {
+  const selectRoom = (room: LociRoom) => {
     setActiveRoom(room);
     if (!visited.includes(room.id)) {
       setVisited([...visited, room.id]);
-    }
-
-    if (!roomImages[room.id] && !loadingImages[room.id]) {
-      setLoadingImages(prev => ({ ...prev, [room.id]: true }));
-      try {
-        const { data, error } = await invokeEdgeFunction<{ imageBase64: string; mimeType?: string }>('ai-loci-images', {
-          room: room.name,
-          hook: room.hook,
-        });
-        if (!error && data) {
-          const imageUri = data.imageBase64
-            ? `data:${data.mimeType || 'image/png'};base64,${data.imageBase64}`
-            : undefined;
-          if (imageUri) {
-            setRoomImages(prev => ({ ...prev, [room.id]: imageUri }));
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to prefetch Loci illustration:', room.name, err);
-      } finally {
-        setLoadingImages(prev => ({ ...prev, [room.id]: false }));
-      }
     }
   };
 
@@ -628,18 +603,12 @@ function LociMemoryPalace({ onComplete, accent }: { onComplete: () => void; acce
           </View>
           <Text style={styles.lociDetailRule}>{activeRoom.rule}</Text>
           
-          {loadingImages[activeRoom.id] ? (
-            <View style={styles.lociDetailImagePlaceholder}>
-              <ActivityIndicator size="small" color={COLORS.loci} />
-              <Text style={styles.lociDetailImagePlaceholderText}>Diseñando escena con Imagen 3...</Text>
-            </View>
-          ) : roomImages[activeRoom.id] ? (
-            <Image
-              source={{ uri: roomImages[activeRoom.id] }}
-              style={styles.lociDetailImage}
-              resizeMode="cover"
-            />
-          ) : null}
+          <Image
+            source={lociScene(`leccion_${activeRoom.id}`)}
+            style={styles.lociDetailImage}
+            resizeMode="contain"
+            accessibilityLabel={activeRoom.hook}
+          />
 
           <View style={styles.lociHookBox}>
             <Text style={styles.lociHookText}>{activeRoom.hook}</Text>
@@ -1491,30 +1460,13 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   lociDetailImage: {
-    width: '100%',
-    height: 160,
+    width: 240,
+    height: 240,
+    alignSelf: 'center',
     borderRadius: 12,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: '#E5E7EB',
-  },
-  lociDetailImagePlaceholder: {
-    width: '100%',
-    height: 160,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 12,
-    marginBottom: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.2,
-    borderColor: '#E5E7EB',
-    borderStyle: 'dashed',
-    gap: 8,
-  },
-  lociDetailImagePlaceholderText: {
-    fontFamily: FONTS.body,
-    fontSize: 12,
-    color: COLORS.muted,
   },
   quizTriggerBtn: {
     height: 52,
