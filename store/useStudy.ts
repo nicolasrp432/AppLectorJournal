@@ -6,11 +6,11 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 // carries favourites and the playback position.
 type Entry = { done?: number; passed?: boolean; note?: string };
 type State = {
-  voice: boolean;
+  sound: boolean;
   captions: boolean;
   speed: number;
   readers: Record<string, Record<string, Entry>>;
-  set: (value: Partial<Pick<State, 'voice' | 'captions' | 'speed'>>) => void;
+  set: (value: Partial<Pick<State, 'sound' | 'captions' | 'speed'>>) => void;
   mark: (owner: string, slug: string, entry: Entry) => void;
 };
 export const NOTE_LIMIT = 2000;
@@ -18,7 +18,7 @@ export const NOTE_LIMIT = 2000;
 export const useStudy = create<State>()(
   persist(
     (set) => ({
-      voice: false,
+      sound: true,
       captions: true,
       speed: 1,
       readers: {},

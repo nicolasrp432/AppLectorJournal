@@ -1,6 +1,7 @@
 // The script is the single source for a lesson. The film, its captions, the transcript and
 // the narration all read these lines, so they can't drift apart.
-// A third value opens a chapter. Run `node scripts/clases/render.cjs` after editing a line.
+// A third value opens a chapter. See scripts/clases/README.md to
+// record and render a film again after editing a line.
 export type Line = readonly [text: string, chapter?: string];
 
 export const courseScripts = {
@@ -135,25 +136,296 @@ export const courseScripts = {
     ['Si un día fallas, no recuperes el doble. Vuelve al siguiente y ya está.'],
     ['Lo que más enseña a leer es leer. Elige un libro que te apetezca y empieza hoy.', 'Empieza'],
   ],
+  // The first three lessons keep their file names: saved positions use them as keys.
+  'bloques-demo': [
+    ['Lee por bloques. Dos palabras en cada parada.', 'La técnica'],
+    ['Sigue la guía. El tren, cruzó lentamente, el puente, al amanecer.', 'Sigue la guía'],
+    ['Ahora, sin volver al texto: ¿cuándo cruzó el puente?', 'Recuerda'],
+    ['Al amanecer. Si lo sabías, el bloque te ha ayudado.', 'Comprueba'],
+    ['Hay aplicaciones que van más allá: muestran las palabras de una en una, sin dejarte volver.', 'De dónde viene'],
+    ['En 2014, un estudio vio que impedir la vuelta atrás empeora la comprensión.'],
+    ['Por eso aquí mandas tú. El bloque agrupa el sentido; no te quita el derecho a volver.'],
+    ['¿Perdiste el hilo? Baja el ritmo y prueba con otra frase.', 'Tu turno'],
+  ],
+  atencion: [
+    ['Busca la excepción. Una palabra cambia el plan.', 'La técnica'],
+    ['Define tu objetivo. Es sábado. ¿A qué hora abre la biblioteca?', 'El objetivo'],
+    ['Lee el aviso. La biblioteca abre a las nueve, salvo los sábados, que abre a las once.', 'Lee el aviso'],
+    ['¿Lo tienes? «Salvo» indica que la regla cambia. El sábado abre a las once.', 'Comprueba'],
+    ['Otro. «Se admiten devoluciones durante treinta días, siempre que la caja esté cerrada».', 'Otro caso'],
+    ['La caja está abierta. Los treinta días ya no te sirven.'],
+    ['Otras palabras avisan igual: excepto, aunque, solo si, a menos que.'],
+    ['Ahora te toca. Cuando veas un número, pregúntate a qué se refiere.', 'Tu turno'],
+  ],
+  recuerdo: [
+    ['Recuerda sin mirar. Lee, tapa y comprueba.', 'La técnica'],
+    ['Lee una vez. Al caer la tarde, Nora guardó la brújula bajo el banco del muelle.', 'Lee una vez'],
+    ['Dilo sin mirar. ¿Qué guardó Nora? ¿Dónde lo dejó?', 'Sin mirar'],
+    ['Una brújula, bajo el banco del muelle. ¿Recordaste los dos detalles?', 'Comprueba'],
+    ['En 2006, un experimento comparó releer un texto con intentar recordarlo.', 'Por qué funciona'],
+    ['A los cinco minutos ganaba releer. Una semana después, ganaba recordar.'],
+    ['Por eso cuesta creerlo: el esfuerzo se nota hoy y el premio llega más tarde.'],
+    ['Ahora te toca. Al terminar un párrafo, cuéntalo. Vuelve solo a por lo que faltó.', 'Tu turno'],
+  ],
+  // The start of each world, and one film per exercise.
+  'mundo-despertar': [
+    ['Primer mundo: el despertar. Un puerto, un faro y una caja cerrada.', 'El puerto'],
+    ['Antes de abrirla, vas a entrenar algo que casi nadie practica: mirar con intención.'],
+    ['Primero, tu punto de partida. No es una nota. Es la marca de salida.', 'Tres pasos'],
+    ['Después, la mirada. Buscarás números, figuras y señales sin elegir la primera que pase.'],
+    ['¿Vas a leer el doble por eso? No. Vas a notar antes cuándo te distraes, y a volver.'],
+    ['Luego llega el texto: frases cortas, leídas por grupos, con pausas donde las pide el sentido.'],
+    ['Y una historia. Al terminarla comprobarás si recuerdas lo que acabas de leer.'],
+    ['Mira, lee y cuéntalo sin mirar. Con el primer paso se enciende el faro.', 'Tu turno'],
+  ],
+  'ej-schulte': [
+    ['Busca el uno. Ahora el dos. ¿Ya vas por el tres?', 'Pruébalo'],
+    ['Esto es una tabla de Schulte. Se atribuye al psiquiatra alemán Walter Schulte.', 'De dónde viene'],
+    ['Se usó como prueba de atención: cuánto tardas en buscar y si aguantas el ritmo.'],
+    ['En la app, toca los números en orden. A veces tendrás que ir al revés o alternar extremos.', 'Cómo funciona'],
+    ['Encontrarás anuncios que prometen leer el doble con esto.', 'Qué no hace'],
+    ['No hemos encontrado pruebas sólidas. Mejorar en la tabla demuestra que mejoras en la tabla.'],
+    ['¿Para qué sirve, entonces? Para practicar una búsqueda con objetivo y volver cuando te vas.', 'Para qué te sirve'],
+    ['Úsala un minuto, como calentamiento. Después abre un texto. Ahí es donde se aprende a leer.', 'Tu turno'],
+  ],
+  'ej-intruso': [
+    ['Un coche rojo se detiene en una esquina. Quédate con la escena.', 'Pruébalo'],
+    ['¿De qué color era el coche que se paró junto al buzón?'],
+    ['Rojo. Pero no había ningún buzón. Lo he añadido yo.'],
+    ['En 1978, Elizabeth Loftus y su equipo hicieron algo parecido con una señal de tráfico.', 'De dónde viene'],
+    ['Con una pregunta engañosa, el acierto bajó del 75 al 41 por ciento.'],
+    ['Aquí lees una historia, se oculta y buscas la frase que no estaba.', 'Cómo funciona'],
+    ['A veces no hay cambio. Decir «está igual» también es una buena respuesta.'],
+    ['Te recuerda que la memoria se deja influir. Ante algo importante, vuelve al original.', 'Para qué te sirve'],
+    ['Hoy, cuando cuentes una noticia, compruébala antes. ¿Lo leíste o lo añadiste?', 'Tu turno'],
+  ],
+  'mundo-ritmo': [
+    ['Segundo mundo: el ritmo. Sube al tren. Aquí las frases tienen paradas.', 'El andén'],
+    ['Mira lo que hace una coma. «No, espera».', 'Una coma'],
+    ['Y sin ella: «No espera». Las mismas palabras. Otra escena.'],
+    ['Quien lee solo palabras se pierde esa diferencia. Quien lee grupos la oye.'],
+    ['Aquí leerás bloques de dos, tres, cuatro y cinco palabras. El tamaño no es un mérito.', 'Los bloques'],
+    ['Si el bloque es demasiado largo, el sentido se cae. Entonces toca acortarlo.'],
+    ['Después vendrán las inferencias: lo que el texto deja claro sin decirlo.'],
+    ['Tu regla para este viaje: tan rápido como puedas contarlo.', 'Tu turno'],
+  ],
+  'mundo-concentracion': [
+    ['Tercer mundo: la concentración. Un bosque, niebla y demasiadas señales.', 'El bosque'],
+    ['En 1953, Colin Cherry puso auriculares a varias personas. Una voz distinta en cada oído.', 'Dos oídos'],
+    ['Les pidió repetir en voz alta solo una. Lo hicieron bien. ¿Y la otra?'],
+    ['Sabían si hablaba un hombre o una mujer. Pero no advertían ni un cambio de idioma.'],
+    ['Eso es atender: elegir una voz y dejar pasar las demás.', 'Elegir'],
+    ['En el bosque practicarás esa elección con números, señales que se contradicen y reglas que cambian.'],
+    ['No esperes no distraerte nunca. Practica darte cuenta y volver.'],
+    ['Antes de cada reto, di en voz baja qué buscas. Una sola cosa.', 'Tu turno'],
+  ],
+  'mundo-conexiones': [
+    ['Cuarto mundo: las conexiones. Una biblioteca bajo un puente.', 'La biblioteca'],
+    ['Mira este tablero unos segundos. ¿Cuántas piezas sabrías colocar de memoria?', 'El tablero'],
+    ['Los maestros de ajedrez recolocaban más de veinte. Quienes empezaban, unas ocho.'],
+    ['Después desordenaron las piezas al azar. Y todos recordaron lo mismo: tres o cuatro.', 'La prueba'],
+    ['No tenían mejor memoria para todo. Reconocían relaciones en una partida.'],
+    ['Con un texto pasa igual. Un dato suelto se cae; un dato unido a otro se sostiene.'],
+    ['Aquí unirás objetos, lugares, testigos y horas. Y recordarás quién dijo cada cosa.'],
+    ['Cuando aprendas algo, pregunta: ¿con qué se conecta de lo que ya sé?', 'Tu turno'],
+  ],
+  'mundo-dominio': [
+    ['Último mundo: el dominio. Una noche, dos luces y versiones que no encajan.', 'El observatorio'],
+    ['¿Cómo sabes si una página dice la verdad? Lo normal es leerla con más atención.', 'La prueba'],
+    ['En Stanford compararon a historiadores, estudiantes y verificadores profesionales.'],
+    ['Historiadores y estudiantes se quedaban en la página. Muchos se dejaron engañar.'],
+    ['Los verificadores salían enseguida. Abrían otras fuentes y volvían con contexto.', 'Salir'],
+    ['Fueron más rápidos y acertaron más. Leían menos de cada página, pero mejor elegida.'],
+    ['Aquí separarás hechos de sospechas, contrastarás relojes y seguirás una noticia hasta su origen.'],
+    ['Antes de creer un texto, haz una pregunta: ¿quién más lo cuenta?', 'Tu turno'],
+  ],
+  'ej-figuras': [
+    ['Encuentra la sombrilla naranja. Fácil, ¿verdad?', 'Pruébalo'],
+    ['Ahora busca un círculo naranja entre círculos azules y cuadrados naranjas. Cuesta más.'],
+    ['En 1980, Anne Treisman y Garry Gelade explicaron por qué.', 'De dónde viene'],
+    ['Un rasgo solo salta a la vista. Una combinación te obliga a comparar con atención.'],
+    ['Eso haces aquí: miras un modelo y buscas la única figura idéntica.', 'Cómo funciona'],
+    ['Primero, la forma. Luego, hacia dónde se abre. Por último, el punto.'],
+    ['Te servirá para no elegir lo primero que se parece: una fecha, una dosis, un nombre.', 'Para qué te sirve'],
+    ['Tu truco: descarta por un solo rasgo cada vez.', 'Tu turno'],
+  ],
+  'ej-cambio-de-regla': [
+    ['Sigue la palabra, no el dibujo. ¿Qué tiempo hace?', 'Pruébalo'],
+    ['Lluvia. Y ahora, cambio de regla: sigue el dibujo.'],
+    ['¿Has notado el frenazo? Tiene nombre: el coste de cambiar de tarea.', 'De dónde viene'],
+    ['Arthur Jersild lo estudió en 1927, con listas que obligaban a alternar operaciones sencillas.'],
+    ['Prepararte ayuda, pero no lo borra. Incluso avisados, tardamos un poco más.'],
+    ['En cada ronda, lee la regla antes que nada. Símbolo, palabra o inicial.', 'Cómo funciona'],
+    ['No te hará bueno en hacer dos cosas a la vez. Te enseña lo que cuesta saltar.', 'Para qué te sirve'],
+    ['Así que, al leer, deja el móvil en otra habitación. Y termina el párrafo antes de cambiar.', 'Tu turno'],
+  ],
+  'ej-punto-central': [
+    ['Mira el punto. No apartes los ojos. ¿Qué ha aparecido arriba a la derecha?', 'Pruébalo'],
+    ['Un círculo. Lo has notado sin mover la mirada.'],
+    ['Michael Posner lo midió en 1980: la atención puede moverse antes que los ojos.', 'De dónde viene'],
+    ['Si una señal avisaba del lado correcto, respondían antes. Si engañaba, tardaban más.'],
+    ['En la app, observa la figura del centro y localiza el círculo del borde.', 'Cómo funciona'],
+    ['Luego respondes por separado. Así sabes si te falló el centro o el borde.'],
+    ['Cuidado con la conclusión: esto no te permitirá leer páginas de un vistazo.', 'Qué no hace'],
+    ['Sirve para darte cuenta de que mirar y atender no son lo mismo.', 'Para qué te sirve'],
+    ['¿Has pasado una página sin enterarte? Los ojos seguían. La atención, no. Vuelve ahí.', 'Tu turno'],
+  ],
+  'ej-radar': [
+    ['Segunda Guerra Mundial. Un operador de radar vigila una pantalla casi vacía.', 'De dónde viene'],
+    ['Las señales eran pocas. Y con el tiempo, a los mejores también se les escapaban.'],
+    ['Norman Mackworth lo estudió con un reloj cuya aguja, a veces, daba un salto doble.'],
+    ['En torno a la media hora, los aciertos bajaban de forma clara.'],
+    ['En el puerto buscas banderas iguales al modelo entre muchas parecidas.', 'Cómo funciona'],
+    ['Recorre por filas. Descarta por la forma y mira el código solo al final.'],
+    ['Es lo que haces con un horario, una factura o una tabla: buscar sin saltarte nada.', 'Para qué te sirve'],
+    ['Y cuando notes que resbalas por encima, para. Unos minutos de descanso también cuentan.', 'Tu turno'],
+  ],
+  'ej-pausa': [
+    ['Llevas media página. ¿Sabes qué has leído? A veces, no.', '¿Te suena?'],
+    ['La mente se va. Le pasa a todo el mundo, también con libros que gustan.'],
+    ['En 2013, un estudio con 48 universitarios probó dos semanas de clases de atención plena.', 'De dónde viene'],
+    ['Se distrajeron menos y mejoraron en una prueba de lectura. Fueron clases guiadas, no un minuto suelto.'],
+    ['Esto es más modesto: una pausa corta antes de leer.', 'Cómo funciona'],
+    ['Mira el punto. El círculo crece y se encoge. Respira con comodidad, sin forzar.'],
+    ['Si aparece el aro, tócalo. Si te distraes, vuelve al punto. Volver es el ejercicio.'],
+    ['No es un tratamiento ni mide tu capacidad. Puedes parar cuando quieras.', 'Para qué te sirve'],
+    ['Prueba ahora: una pausa, y después un solo párrafo con toda tu atención.', 'Tu turno'],
+  ],
+  'ej-ritmo': [
+    ['La barca volvió · antes del temporal · con la red vacía. ¿Has notado las pausas?', 'Pruébalo'],
+    ['En los años sesenta, muchas escuelas proyectaban frases durante un instante.', 'De dónde viene'],
+    ['El aparato se llamaba taquistoscopio. La idea era que leyeran más deprisa.'],
+    ['Pero ver una frase no es entenderla. Si aceleras mucho, la comprensión baja.'],
+    ['Aquí el ritmo es un mando. Una luz recorre los grupos y tú la ajustas.', 'Cómo funciona'],
+    ['Une cada grupo con el anterior. Si se te escapa la escena, baja el ritmo.'],
+    ['Te sirve para descubrir a qué velocidad entiendes. Cambia con cada texto.', 'Para qué te sirve'],
+    ['Al terminar, responde: ¿qué traía la red? Nada. Si lo sabías, ese es un buen ritmo.', 'Tu turno'],
+  ],
+  'ej-ritmo-y-detalle': [
+    ['Escucha una vez: «Deja la llave en el segundo buzón, después de las seis».', 'Pruébalo'],
+    ['¿Era el segundo buzón o el tercero?'],
+    ['El segundo. Es normal dudar: guardamos el sentido y soltamos las palabras exactas.', 'De dónde viene'],
+    ['Jacqueline Sachs lo mostró en 1967. Pocos segundos después, la forma de la frase se borraba.'],
+    ['El significado seguía ahí. Por eso cuentas bien una historia y olvidas la hora.'],
+    ['En este ejercicio lees una vez, paras el tiempo y buscas un dato preciso en tu memoria.', 'Cómo funciona'],
+    ['El tiempo es solo la mitad del resultado. La otra es qué has conservado.'],
+    ['Truco: cuando aparezca una cifra, un nombre o una hora, frena y repítelo.', 'Tu turno'],
+  ],
+  'ej-comprension': [
+    ['«Primero se separa en montones. Uno puede bastar. Mejor pocas cosas que demasiadas».', 'Pruébalo'],
+    ['¿De qué habla? De lavar la ropa. Ahora vuelve a pensarlo.'],
+    ['En 1972, John Bransford y Marcia Johnson usaron un texto así.', 'De dónde viene'],
+    ['Quienes conocían el tema antes de leer lo entendían y lo recordaban mejor.'],
+    ['Comprender es eso: unir lo escrito con lo que ya sabes. Con cuidado de no inventar.'],
+    ['En el ejercicio, piensa tu respuesta antes de ver las opciones.', 'Cómo funciona'],
+    ['Luego busca dos pistas del texto que apoyen la misma idea. Si no las hay, era una suposición.'],
+    ['Te servirá con un contrato, una noticia o un mensaje que te enfada.', 'Para qué te sirve'],
+    ['Antes de leer, pregúntate qué sabes del tema. Después, señala la frase que te da la razón.', 'Tu turno'],
+  ],
+  'ej-bandeja': [
+    ['Una bandeja de cobre. Quince piedras. Tienes unos segundos.', 'De dónde viene'],
+    ['En la novela Kim, de 1901, un joyero entrena así la memoria de un muchacho.'],
+    ['Kim pierde al principio. Después aprende a mirar cada piedra con calma y nombre.'],
+    ['Los exploradores lo copiaron con objetos corrientes. Todavía se llama el juego de Kim.'],
+    ['En la app, observa los objetos. Se tapan, vuelven, y falta uno. ¿Cuál?', 'Cómo funciona'],
+    ['Repetir la lista ayuda poco. Mejor, inventa una escena: la llave pilota el barco hacia la brújula.'],
+    ['¿Mejora toda tu memoria? No lo prometemos. Te enseña una forma de fijarte.', 'Para qué te sirve'],
+    ['Pruébalo al cerrar un libro: tres detalles, con nombre, sin mirar.', 'Tu turno'],
+  ],
+  'ej-cadena': [
+    ['Sol, barco, puerta, pez. Guárdalas, que luego las pido.', 'Pruébalo'],
+    ['En 1969, dos psicólogos, Bower y Clark, repartieron doce listas de diez palabras.', 'De dónde viene'],
+    ['Un grupo las estudió a su manera. El otro inventó una historia con cada lista.'],
+    ['Al final, unos recordaban el 13 por ciento. Los de la historia, el 93.'],
+    ['Tú puedes hacerlo ya: el sol navega en un barco, choca con una puerta y le abre un pez.', 'Cómo funciona'],
+    ['En la app, las palabras salen de una en una. Une cada una con la anterior y elige el orden.'],
+    ['Vale para una compra, unos pasos o un guion. Para entender un texto, hace falta más.', 'Para qué te sirve'],
+    ['¿Recuerdas las cuatro del principio? Dilas en orden. Ahora.', 'Tu turno'],
+  ],
+  'ej-reto-combinado': [
+    ['Tres rondas. Ritmo, memoria y comprensión, una detrás de otra.', 'El reto'],
+    ['¿Por qué mezclarlas, si por separado te salen mejor?'],
+    ['En 2010, Kelli Taylor y Doug Rohrer lo probaron con niños y problemas de matemáticas.', 'De dónde viene'],
+    ['Mezclados, fallaban más al practicar. Al día siguiente acertaban cerca del doble.'],
+    ['Al mezclar, no basta con saber hacerlo. Hay que reconocer qué toca hacer.'],
+    ['Antes de cada ronda, para un segundo y nombra la tarea. Luego empieza.', 'Cómo funciona'],
+    ['La nota final no mide cómo lees. Mira cada ronda por separado: ahí está la pista.', 'Para qué te sirve'],
+    ['¿Has fallado una? Ya sabes qué practicar mañana.', 'Tu turno'],
+  ],
+  'ej-panaderia': [
+    ['La cola llega a la esquina. ¿Horneamos más pan? Casi todos dirían que sí.', 'El caso'],
+    ['Mira otra vez. Ya llevan el pan en la mano. Esperan para pagar.'],
+    ['En 1984, una novela de Eliyahu Goldratt explicó esta trampa con una excursión.', 'De dónde viene'],
+    ['La fila avanzaba al paso del chico más lento, por mucho que corrieran los de delante.'],
+    ['Lo pusieron primero y repartieron el peso de su mochila. Y el grupo entero avanzó.'],
+    ['En este caso, busca dónde se detiene algo y qué falta justo ahí.', 'Cómo funciona'],
+    ['Al leer, te ayuda a separar una causa de algo que solo pasa a la vez.', 'Para qué te sirve'],
+    ['Piensa en una espera de tu semana. ¿Dónde se detiene de verdad?', 'Tu turno'],
+  ],
+  'ej-ferry': [
+    ['Una cena. Un mensaje. Un barco que se va. ¿En qué orden pasó?', 'Pruébalo'],
+    ['Tu cabeza ya ha intentado ordenarlo. Lo hace con cada historia.'],
+    ['Hace un siglo, los formalistas rusos separaron dos cosas: lo que pasó y cómo se cuenta.', 'De dónde viene'],
+    ['A la primera la llamaron fábula. A la segunda, trama.'],
+    ['En el caso, un audio llega a las nueve. Pero de fondo suena algo que ocurre a las ocho y cuarto.', 'El caso'],
+    ['Ordena los hechos por cuándo ocurrieron, no por cuándo te enteras.', 'Cómo funciona'],
+    ['Te sirve con una noticia, una foto sin fecha o una discusión familiar.', 'Para qué te sirve'],
+    ['Busca siempre la hora del hecho. La del mensaje es otra cosa.', 'Tu turno'],
+  ],
+  'ej-butacas': [
+    ['Cuarenta votos a favor y dos en contra. ¿Repetimos la función?', 'El caso'],
+    ['Espera. La mitad de la sala se había ido antes de votar.'],
+    ['En 1936, una revista envió unos diez millones de papeletas para predecir quién ganaría.', 'De dónde viene'],
+    ['Respondieron más de dos millones. Daban ganador a Landon. Arrasó Roosevelt.'],
+    ['Muchos votantes de Roosevelt no habían contestado. Y nadie preguntó por ellos.'],
+    ['En el caso, piensa quién respondió, quién quedó fuera y qué diría.', 'Cómo funciona'],
+    ['Vale para opiniones de una tienda, encuestas y consejos de gente con éxito.', 'Para qué te sirve'],
+    ['La próxima vez que leas «nueve de cada diez», pregunta: ¿diez de quiénes?', 'Tu turno'],
+  ],
+  'ej-tazas': [
+    ['Doce tazas rotas en el norte. Seis en el sur. ¿Quién conduce peor?', 'El caso'],
+    ['Falta un dato. El norte llevaba seiscientas. El sur, cien.'],
+    ['De cada cien, el norte rompió dos. El sur, seis. Cambia la historia.'],
+    ['En 1995, Gerd Gigerenzer y Ulrich Hoffrage estudiaron cómo presentar estos números.', 'De dónde viene'],
+    ['Con porcentajes acertaba el 16 por ciento. Contando personas, el 46.'],
+    ['En el ejercicio, lleva las dos cantidades al mismo total. Luego compara.', 'Cómo funciona'],
+    ['Te servirá con ofertas, riesgos y titulares que dan un número suelto.', 'Para qué te sirve'],
+    ['Cuando leas una cifra, añade dos palabras: ¿de cuántos?', 'Tu turno'],
+  ],
+  'ej-azotea': [
+    ['«Azotea solo con reserva». Julia tiene reserva. ¿Tiene mesa en la azotea?', 'El caso'],
+    ['No necesariamente. Sin reserva no entras. Con reserva, todavía depende.'],
+    ['En 1966, Peter Wason inventó un acertijo de cuatro tarjetas sobre reglas así.', 'De dónde viene'],
+    ['Lo resolvía menos de una persona de cada diez. Y no es cuestión de inteligencia.'],
+    ['Con un ejemplo cotidiano, como la edad para beber, casi todo el mundo acierta.'],
+    ['En el caso, separa tres cosas: qué exige, qué permite y qué promete.', 'Cómo funciona'],
+    ['Te evitará sorpresas con billetes, garantías, becas y alquileres.', 'Para qué te sirve'],
+    ['Cuando leas «solo si», cambia la frase: hace falta, pero no asegura.', 'Tu turno'],
+  ],
+  'ej-zumbido': [
+    ['¿Oyes ese zumbido? Vera cambió el micrófono y desenchufó el portátil. Y calló.', 'El caso'],
+    ['¿Qué lo causaba? Cambió dos cosas a la vez. No puede saberlo.'],
+    ['En 1747, el médico James Lind contó una prueba con doce marineros enfermos de escorbuto.', 'De dónde viene'],
+    ['Mismo lugar, misma comida. Seis parejas, seis remedios distintos.'],
+    ['Los que tomaron naranjas y limón mejoraron enseguida. Comparar lo hizo visible.'],
+    ['En el caso, elige una sola cosa y deja lo demás igual. Después, repite.', 'Cómo funciona'],
+    ['Al leer un «esto funciona», busca con qué lo compararon.', 'Para qué te sirve'],
+    ['Prueba con tu lectura: cambia solo la hora o solo el sitio. Una semana.', 'Tu turno'],
+  ],
+  'ej-traje': [
+    ['Seis minutos para el tren. Tres maletas iguales. Un traje de boda en una.', 'El caso'],
+    ['Pista uno: entró por la mañana. Fuera una. Pista dos: la guardaron de pie.'],
+    ['Solo una cumple las dos. Esa zona común tiene más de siglo y medio de historia.'],
+    ['En 1854, George Boole escribió la lógica con símbolos, como si fuera álgebra.', 'De dónde viene'],
+    ['Estar en este grupo y en aquel. Los buscadores todavía filtran así.'],
+    ['En el caso, toma una pista, tacha lo que no cumple y pasa a la siguiente.', 'Cómo funciona'],
+    ['Te servirá al elegir vuelo, piso o médico sin volver a empezar cada vez.', 'Para qué te sirve'],
+    ['No busques la opción que más te suena. Busca la que cumple todo.', 'Tu turno'],
+  ],
 } as const satisfies Record<string, readonly Line[]>;
 
-export type CourseSlug = keyof typeof courseScripts;
-export type Cue = { at: number; text: string };
-
-const wait = (text: string) => (/^¿|qué dice|Inténtalo/.test(text) ? 2.2 : 0);
-// Leaves room to read the caption or hear the line at a calm pace.
-export const lineSeconds = (text: string) =>
-  Math.round(Math.max(3.4, text.length / 14 + 1 + wait(text)) * 10) / 10;
-
-export function timing(slug: CourseSlug) {
-  let clock = 0;
-  const cues: Cue[] = [];
-  const chapters: { at: number; label: string }[] = [];
-  for (const [text, chapter] of courseScripts[slug] as readonly Line[]) {
-    const at = Math.round(clock * 10) / 10;
-    cues.push({ at, text });
-    if (chapter) chapters.push({ at, label: chapter });
-    clock += lineSeconds(text);
-  }
-  return { cues, chapters, seconds: Math.ceil(clock + 0.8) };
-}
+export type FilmSlug = keyof typeof courseScripts;
+export type CourseSlug = Exclude<
+  FilmSlug,
+  'bloques-demo' | 'atencion' | 'recuerdo' | `mundo-${string}` | `ej-${string}`
+>;
