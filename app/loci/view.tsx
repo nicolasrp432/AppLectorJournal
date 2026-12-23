@@ -1,20 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
-  Image, Dimensions, ActivityIndicator,
+  Image, ActivityIndicator, type ImageSourcePropType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon as Ionicons } from '../../components/ui/Icon';
 import { router } from 'expo-router';
 import { useLociStore, UserMemoryPalace } from '../../store/useLociStore';
 import { STARTER_PALACES, isStarterPalaceId } from '../../constants/lociStarterPalaces';
+import { memoryImage } from '../../constants/lociScenes';
 import { invokeEdgeFunction } from '../../lib/supabase';
 import { MascotChar } from '../../components/ui/MascotChar';
 import { PushButton } from '../../components/ui/PushButton';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
-
-const { width } = Dimensions.get('window');
 
 export default function LociViewScreen() {
   const { palaces, fetchPalaces, deletePalace, updateMemoryImage, getDuePalaces, isLoading } = useLociStore();
@@ -39,7 +38,7 @@ export default function LociViewScreen() {
   useEffect(() => {
     const mem = livePalace?.memories[activeSlide];
     if (!livePalace || !mem || mem.image_url) return;
-    // Los palacios de ejemplo funcionan offline (con emoji); no gastamos IA en ellos.
+    // Los palacios de ejemplo ya traen sus escenas; no gastamos IA en ellos.
     if (isStarterPalaceId(livePalace.id)) return;
     if (attemptedRef.current.has(mem.id)) return;
     attemptedRef.current.add(mem.id);
@@ -153,7 +152,7 @@ export default function LociViewScreen() {
                     topic={p.topic}
                     theme={p.theme}
                     count={p.memories.length}
-                    coverUri={p.memories?.[0]?.image_url}
+                    cover={memoryImage(p.memories?.[0])}
                     due
                     onPress={() => handleLaunchPalaceRecall(p.id)}
                   />
@@ -174,7 +173,7 @@ export default function LociViewScreen() {
                     topic={p.topic}
                     theme={p.theme}
                     count={p.memories.length}
-                    coverUri={p.memories?.[0]?.image_url}
+                    cover={memoryImage(p.memories?.[0])}
                     due={dueIds.has(p.id)}
                     onPress={() => { setSelectedPalace(p); setActiveSlide(0); }}
                   />
@@ -202,6 +201,7 @@ export default function LociViewScreen() {
                 topic={p.topic}
                 theme={p.theme}
                 count={p.memories.length}
+                cover={memoryImage(p.memories[0])}
                 starter
                 onPress={() => { setSelectedPalace(p); setActiveSlide(0); }}
               />
@@ -221,9 +221,9 @@ export default function LociViewScreen() {
             {/* Slide Carousel Card */}
             <View style={styles.slideCard}>
               <View style={styles.slideImgBox}>
-                {livePalace.memories[activeSlide]?.image_url ? (
+                {memoryImage(livePalace.memories[activeSlide]) ? (
                   <Image
-                    source={{ uri: livePalace.memories[activeSlide].image_url }}
+                    source={memoryImage(livePalace.memories[activeSlide])}
                     style={styles.slideImg}
                   />
                 ) : (
@@ -296,11 +296,11 @@ export default function LociViewScreen() {
   );
 }
 
-function PalaceRow({ topic, theme, count, coverUri, starter, due, onPress }: {
+function PalaceRow({ topic, theme, count, cover, starter, due, onPress }: {
   topic: string;
   theme: string;
   count: number;
-  coverUri?: string;
+  cover?: ImageSourcePropType;
   starter?: boolean;
   due?: boolean;
   onPress: () => void;
@@ -308,8 +308,8 @@ function PalaceRow({ topic, theme, count, coverUri, starter, due, onPress }: {
   return (
     <Pressable onPress={onPress} style={[styles.palaceCard, due && styles.palaceCardDue]}>
       <View style={styles.palaceCover}>
-        {coverUri ? (
-          <Image source={{ uri: coverUri }} style={styles.coverImg} />
+        {cover ? (
+          <Image source={cover} style={styles.coverImg} />
         ) : (
           <View style={[styles.coverPlaceholder, { backgroundColor: COLORS.loci + '15' }]}>
             <Ionicons name={starter ? 'sparkles' : 'home'} size={22} color={COLORS.loci} />
@@ -385,8 +385,8 @@ const styles = StyleSheet.create({
 
   // Walkthrough Slideshow
   walkthroughScroll: { padding: 24 },
-  slideCard:        { backgroundColor: COLORS.white, borderRadius: 24, borderWidth: 1.5, borderColor: COLORS.border, overflow: 'hidden' },
-  slideImgBox:      { width: '100%', height: width - 48, position: 'relative' },
+  slideCard:        { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: COLORS.white, borderRadius: 24, borderWidth: 1.5, borderColor: COLORS.border, overflow: 'hidden' },
+  slideImgBox:      { width: '100%', aspectRatio: 1, position: 'relative' },
   slideImg:         { width: '100%', height: '100%' },
   slideImgPlaceholder: { width: '100%', height: '100%', backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center', gap: 12 },
   genImgText:       { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },

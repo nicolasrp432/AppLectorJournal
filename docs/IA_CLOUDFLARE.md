@@ -35,6 +35,10 @@ La tabla `lectorlab.ai_limits` guarda los topes. Se cambian con un `update`, sin
 
 Cada llamada reserva una estimación fija, no el consumo real. Una imagen de FLUX.1 schnell de 1024 × 1024 gastó 172,8 neurons en la prueba del 23 de diciembre de 2026, así que reserva 175. Si cambian el modelo, el tamaño o los pasos, hay que medirlo otra vez. Comparar `lectorlab.ai_days` con el panel de Cloudflare durante los primeros días y ajustar los costes de `lectorapp_ai_access`. El día cambia a las 00:00 UTC.
 
+## Escenas fijas de los palacios
+
+Los palacios de ejemplo, la lección y el recorrido clásico de la casa usan 33 imágenes incluidas en `assets/loci`. No gastan cupo. `docs/loci-escenas.json` guarda el texto con el que se generó cada una con FLUX.1 schnell. Las claves están en `constants/lociScenes.ts`.
+
 ## Medir la calidad en español
 
 Guardar las claves en un archivo que no se suba a Git, por ejemplo `.env.ia`, y ejecutar:

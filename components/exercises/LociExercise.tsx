@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, Dimensions, Platform, ActivityIndicator, Image } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Dimensions, Platform, ActivityIndicator, Image, type ImageSourcePropType } from 'react-native';
 import { Icon as Ionicons } from '../ui/Icon';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, withSpring, withRepeat, withSequence,
@@ -7,6 +7,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { LOCI_OBJECTS } from '../../constants/passages';
+import { lociScene, memoryImage } from '../../constants/lociScenes';
 import { getLociPresetStory, LOCI_OBJECT_METAS } from '../../constants/lociPresets';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
@@ -147,7 +148,7 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practice
           label: m.room,
           word: m.item,
           story: m.story,
-          image_url: m.image_url,
+          image: memoryImage(m),
           x: templateRoom?.x ?? 50,
           y: templateRoom?.y ?? 50,
           icon: templateRoom?.icon ?? 'home-outline',
@@ -163,20 +164,17 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practice
         const word = words[i];
         const story = getLociPresetStory(palaceTheme, r.label, word);
         const meta = LOCI_OBJECT_METAS[word.toLowerCase()] || LOCI_OBJECT_METAS.llave;
-        const image_url = meta.imageUrl;
+        // Los temas sin escena propia conservan la foto del objeto.
+        const image = lociScene(`${palaceTheme}_${r.id}_${word}`) ?? { uri: meta.imageUrl };
         return {
           ...r,
           word,
           story,
-          image_url,
+          image,
         };
       });
     }
   });
-
-  const [aiStories, setAiStories] = useState<Record<string, string>>({});
-  const [aiImages, setAiImages] = useState<Record<string, string>>({});
-  const [isLoadingAI, setIsLoadingAI] = useState(false);
 
   const [phase, setPhase] = useState<'learn' | 'distractor' | 'recall'>('learn');
   const [learnIdx, setLearnIdx] = useState(0);
@@ -261,10 +259,6 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practice
   
   // Get dynamic surreal mnemonic text
   const bizarreText = current.story || getSurrealLociAssociation(current.label, current.word);
-  
-  const imageUri = current.image_url || aiImages[current.id];
-
-  const isStoryLoading = false;
 
   if (phase === 'distractor') {
     return (
@@ -284,6 +278,8 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practice
         title={phase === 'learn' ? 'Aprende' : 'Recuerda'}
       />
 
+      {/* El botón de avanzar queda siempre a la vista, también en móviles bajos. */}
+      <ScrollView key={`${phase}-${learnIdx}`} style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.infoRow}>
         {phase === 'learn' ? (
           <View style={styles.learnHeader}>
@@ -303,8 +299,7 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practice
             <LociStoryCard
               text={bizarreText}
               roomId={current.id}
-              imageUri={imageUri}
-              isLoading={isStoryLoading}
+              image={current.image}
               key={learnIdx}
             />
 
@@ -379,6 +374,7 @@ export function LociExercise({ count = 5, accent = '#8B5CF6', palaceId, practice
           onPick={handleItemPick}
         />
       )}
+      </ScrollView>
 
       {phase === 'learn' && (
         <View style={styles.footer}>
@@ -694,7 +690,7 @@ function HouseRoomCard({ room, idx, phase, accent, isHighlight, hasBadge, isHint
 }
 
 // Bizarre Loci Association Card with scale pop
-function LociStoryCard({ text, roomId, imageUri, isLoading }: { text: string; roomId: string; imageUri?: string; isLoading?: boolean }) {
+function LociStoryCard({ text, roomId, image }: { text: string; roomId: string; image?: ImageSourcePropType }) {
   const aspect = ROOM_ASPECTS[roomId] || ROOM_ASPECTS.entrance;
   const scale = useSharedValue(0.5);
   const opacity = useSharedValue(0);
@@ -713,7 +709,7 @@ function LociStoryCard({ text, roomId, imageUri, isLoading }: { text: string; ro
 
   // Show the remote image only while it hasn't failed; otherwise fall back to
   // the room emoji so a blocked/offline URL never leaves a perpetual spinner.
-  const showImage = !!imageUri && !imageFailed;
+  const showImage = !!image && !imageFailed;
 
   return (
     <Animated.View style={[animatedStyle, styles.storyCard, { borderColor: aspect.border }]}>
@@ -728,40 +724,33 @@ function LociStoryCard({ text, roomId, imageUri, isLoading }: { text: string; ro
           <Text style={[styles.storyCardTitle, { color: aspect.textColor }]}>ASOCIACIÓN IMAGINARIA (IA)</Text>
         </View>
 
-        {isLoading ? (
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 24, gap: 10 }}>
-            <ActivityIndicator size="small" color={aspect.textColor} />
-            <Text style={[styles.storyCardText, { color: aspect.textColor, fontSize: 12 }]}>Diseñando una escena memorable con IA...</Text>
-          </View>
-        ) : (
-          <View style={styles.storyCardContent}>
-            {showImage && (
-              <View style={styles.imageContainer}>
-                <Image
-                  source={{ uri: imageUri }}
-                  style={styles.storyCardImage}
-                  resizeMode="cover"
-                  onLoadStart={() => setImageLoading(true)}
-                  onLoadEnd={() => setImageLoading(false)}
-                  onError={() => { setImageFailed(true); setImageLoading(false); }}
-                />
-                {imageLoading && (
-                  <View style={[StyleSheet.absoluteFillObject, styles.imageLoaderContainer]}>
-                    <ActivityIndicator size="small" color={aspect.textColor} />
-                  </View>
-                )}
-              </View>
-            )}
+        <View style={styles.storyCardContent}>
+          {showImage && (
+            <View style={styles.imageContainer}>
+              <Image
+                source={image}
+                style={styles.storyCardImage}
+                resizeMode="cover"
+                onLoadStart={() => setImageLoading(true)}
+                onLoadEnd={() => setImageLoading(false)}
+                onError={() => { setImageFailed(true); setImageLoading(false); }}
+              />
+              {imageLoading && (
+                <View style={[StyleSheet.absoluteFillObject, styles.imageLoaderContainer]}>
+                  <ActivityIndicator size="small" color={aspect.textColor} />
+                </View>
+              )}
+            </View>
+          )}
 
-            <View style={styles.storyCardContentRow}>
-              {!showImage && <Text style={styles.storyCardEmoji}>{aspect.emoji}</Text>}
-              <View style={styles.storyCardTextCol}>
-                <Text style={[styles.storyCardText, { color: aspect.textColor }]}>{text}</Text>
-                <Text style={styles.storyCardCaption}>Consolida esta absurda escena en tu mente antes de que termine el tiempo.</Text>
-              </View>
+          <View style={styles.storyCardContentRow}>
+            {!showImage && <Text style={styles.storyCardEmoji}>{aspect.emoji}</Text>}
+            <View style={styles.storyCardTextCol}>
+              <Text style={[styles.storyCardText, { color: aspect.textColor }]}>{text}</Text>
+              <Text style={styles.storyCardCaption}>Fija esta escena en tu mente antes de avanzar.</Text>
             </View>
           </View>
-        )}
+        </View>
       </LinearGradient>
     </Animated.View>
   );
@@ -769,6 +758,7 @@ function LociStoryCard({ text, roomId, imageUri, isLoading }: { text: string; ro
 
 const styles = StyleSheet.create({
   container:    { flex: 1, backgroundColor: COLORS.canvas },
+  scroll:       { flex: 1 },
   infoRow:      { padding: 16, alignItems: 'center', gap: 12 },
   learnHeader:  { width: '100%', alignItems: 'center', gap: 10 },
   recallHeader: { width: '100%', alignItems: 'center', gap: 8 },
@@ -828,7 +818,9 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     width: '100%',
-    height: 180,
+    maxWidth: 240,
+    aspectRatio: 1,
+    alignSelf: 'center',
     borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.4)',
