@@ -29,7 +29,7 @@ import { Intro } from './Intro';
 import { AdventureBar, useAdventureWeek } from './AdventureBar';
 import { CoastChallenge } from './CoastChallenge';
 import { CoastReward } from './CoastReward';
-import { lessonAt } from '../../constants/lessons';
+import { lessonAt, worldOpeners } from '../../constants/lessons';
 import { VideoLesson } from './VideoLesson';
 import { Practice } from './Practice';
 import { HarborMap } from './HarborMap';
@@ -459,6 +459,13 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
       run={() => set('valley')}
     />
   );
+  // Only until the first step is done. After that it stays in the list of worlds.
+  const opener = worldOpeners[world];
+  const welcome = opener && route.completed === 0 && (
+    <View style={{ alignItems: 'center' }}>
+      <VideoLesson label="Empieza con este vídeo" lesson={opener} run={() => start(1)} />
+    </View>
+  );
   const finished = route.finished;
   const continueSeries = finished && !progress(season(journal, world)).sealed;
   if (panel === 'valley') return <>{valley(close)}</>;
@@ -536,6 +543,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
                   <Text style={{ color: accent, fontFamily: font.bodyBold }}>{reminder} →</Text>
                 </Pressable>
               )}
+              {welcome}
               <Button
                 label={
                   finished
@@ -578,6 +586,7 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
             {continueSeries && (
               <Button label="Continuar con las historias" run={() => openSeries(world)} />
             )}
+            {welcome}
             <View style={[u.card,compact&&{padding:14}]}>{details}</View>
             <View style={[u.card,{gap:12}]}>
               <Pressable
@@ -682,6 +691,13 @@ export function CoastHome({ valley }: { valley: (close: () => void) => React.Rea
               }}
             />
             <Link label="Ver tour" icon="help-circle-outline" run={() => set('tour')} />
+            {opener && (
+              <VideoLesson
+                label={'Vídeo de ' + opener.title}
+                lesson={opener}
+                run={() => start(active)}
+              />
+            )}
             {guest ? (
               <Link
                 label="Entrar"

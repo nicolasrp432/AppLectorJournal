@@ -31,9 +31,16 @@ function loudness(slug) {
 (async () => {
   fs.mkdirSync(work, { recursive: true });
   const { courseScripts } = await import(path.join(root, 'constants/courseScripts.ts'));
-  const { modules, course } = await import(path.join(root, 'constants/course.ts'));
   const times = json('constants/filmTimes.json'), spoken = json('scripts/clases/voz/palabras.json'), mark = json('constants/mark.json');
-  const first = { 'bloques-demo': 'bases', atencion: 'bases', recuerdo: 'mejor' };
+  const { films } = json('scripts/clases/laminas.json');
+  // A film can have its own tune. The rest share the one of their colour.
+  const music = {
+    'mundo-despertar': 'puerto', 'mundo-ritmo': 'anden', 'mundo-concentracion': 'bosque', 'mundo-conexiones': 'biblioteca', 'mundo-dominio': 'observatorio',
+    'ej-schulte': 'tabla', 'ej-intruso': 'detective', 'ej-figuras': 'dibujo', 'ej-cambio-de-regla': 'pronostico', 'ej-punto-central': 'luna', 'ej-radar': 'radar',
+    'ej-pausa': 'cuencos', 'ej-ritmo': 'escobillas', 'ej-ritmo-y-detalle': 'recado', 'ej-comprension': 'colada', 'ej-bandeja': 'bazar', 'ej-cadena': 'eslabones', 'ej-reto-combinado': 'estadio',
+    'ej-panaderia': 'horno', 'ej-ferry': 'ferry', 'ej-butacas': 'rotativa', 'ej-tazas': 'loza', 'ej-azotea': 'bossa', 'ej-zumbido': 'taller', 'ej-traje': 'estacion',
+  };
+  const section = (slug) => (slug.startsWith('mundo-') ? 'La ruta' : slug.startsWith('ej-') ? 'Ejercicios' : 'Academia');
   const slugs = args.length ? args : Object.keys(courseScripts);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const fonts = Object.entries({ 400: '400Regular', 500: '500Medium', 700: '700Bold' }).map(([w, file]) => {
@@ -43,14 +50,14 @@ function loudness(slug) {
   async function open(slug) {
     const { starts, seconds } = times[slug], lines = courseScripts[slug];
     const cues = lines.map(([text], i) => ({ at: starts[i], text })), chapters = lines.flatMap(([, label], i) => (label ? [{ at: starts[i], label }] : []));
-    const module = first[slug] ?? modules[course[slug].module].tone;
+    const module = films[slug][0];
     const plates = Object.fromEntries('abcde'.split('').flatMap((k) => { const f = path.join(__dirname, `laminas/${slug}-${k}.webp`); return fs.existsSync(f) ? [[k, 'data:image/webp;base64,' + fs.readFileSync(f, 'base64')]] : []; }));
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on('pageerror', (e) => { console.error(slug, e); process.exitCode = 1; });
     await page.goto('file://' + path.join(__dirname, 'film.html'));
     await page.addStyleTag({ content: fonts.join('') });
     await page.evaluate(() => Promise.all([400, 500, 700].map((w) => document.fonts.load(w + ' 40px Lexend'))));
-    const plan = await page.evaluate((x) => window.start(x), { slug, title: [lines[0][0]], module, cues, chapters, seconds, voice: spoken[slug], level: loudness(slug), plates, mark });
+    const plan = await page.evaluate((x) => window.start(x), { slug, title: [lines[0][0]], module, cues, chapters, seconds, voice: spoken[slug], level: loudness(slug), plates, mark, section: section(slug) });
     const shot = async (t, options) => { await page.evaluate((x) => window.seek(x), t); return page.screenshot({ type: 'jpeg', quality: 93, timeout: 180000, ...options }); };
     return { page, plan, shot, cues, seconds, module };
   }
@@ -69,7 +76,7 @@ function loudness(slug) {
   async function slice(job) {
     const { slug, i, from, to } = job, file = path.join(work, `${slug}.${i}.mp4`);
     const { page, shot, plan, module, seconds } = await open(slug);
-    if (!i) fs.writeFileSync(path.join(work, slug + '.json'), JSON.stringify({ ...plan, module, seconds }));
+    if (!i) fs.writeFileSync(path.join(work, slug + '.json'), JSON.stringify({ ...plan, module, music: music[slug] ?? module, seconds }));
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '12', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let f = from; f < to; f++) if (!ff.stdin.write(await shot(f / FPS))) await once(ff.stdin, 'drain');
     ff.stdin.end(); const [code] = await once(ff, 'close'); if (code) throw Error('ffmpeg ' + code);

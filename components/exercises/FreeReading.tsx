@@ -3,8 +3,7 @@ import { View, Text, Pressable, ScrollView, StyleSheet, NativeSyntheticEvent, Na
 import { ExerciseTopBar } from './ExerciseTopBar';
 import { pickPassage } from '../../constants/passages';
 import { measuredWpm, shuffleQuestions, wordCount } from '../../lib/assessment';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
+import { COLORS, FONTS } from './look';
 
 type Phase = 'reading' | 'quiz';
 
@@ -176,9 +175,9 @@ const styles = StyleSheet.create({
   passageText:  { fontFamily: FONTS.bodyLight, fontSize: 16, lineHeight: 28, color: '#1F2937' },
   tipBox:       { marginTop: 16, backgroundColor: COLORS.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: COLORS.border },
   tipText:      { fontFamily: FONTS.body, fontSize: 12, color: COLORS.muted, textAlign: 'center', lineHeight: 18 },
-  footer:       { padding: 16, paddingBottom: 24, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.surface },
-  ctaBtn:       { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  ctaBtnText:   { fontFamily: FONTS.heading, fontSize: 14, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
+  footer:       { padding: 16, paddingBottom: 24, backgroundColor: COLORS.canvas },
+  ctaBtn:       { borderRadius: 26, paddingVertical: 15, alignItems: 'center' },
+  ctaBtnText:   { fontFamily: FONTS.heading, fontSize: 16, color: '#fff' },
   qLabel:       { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 8 },
   qText:        { fontFamily: FONTS.heading, fontSize: 19, color: COLORS.ink, lineHeight: 26 },
   option:       { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: COLORS.white, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border },

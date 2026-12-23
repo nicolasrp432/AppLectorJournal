@@ -19,6 +19,8 @@ import { Dictation } from '../ui/Dictation';
 import { Valley } from './Valley';
 import { useAdventure, useAppearance } from './useAppearance';
 import { ExerciseDemo } from './ExerciseDemo';
+import { VideoLesson } from './VideoLesson';
+import { exerciseFilms } from '../../constants/lessons';
 
 export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   const {trail,send,error} = useTrail();
@@ -53,6 +55,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
   if (extra) return <Practice initial={d.id} onClose={onClose}/>;
   const stage=challenge(d.id);
   const reason=reasons[d.id];
+  const film=exerciseFilms[d.id];
   const record=trail.records[d.id];
   const steps=review?['recall','compare']:['read','recall','compare','apply','explain'];
   const n=finished?steps.length:steps.indexOf(d.step)+1;
@@ -102,7 +105,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
             {desktop&&(step==='read'||step==='done')&&<View style={{borderRadius:18,overflow:'hidden'}}><Valley id={d.id} height={180}/></View>}
             {desktop&&step==='recall'&&<Text style={u.body}>{review?quest.review:quest.prompt}</Text>}
             {desktop&&step==='apply'&&<Text style={[u.body,{fontSize:19,lineHeight:29}]}>{sequence&&puzzle?puzzle.task:quest.question}</Text>}
-            {desktop&&(step==='apply'||step==='read')&&<ExerciseDemo id={d.id}/>}
+            {desktop&&(step==='apply'||step==='read')&&<ExerciseDemo id={d.id} spoils/>}
             </View>
             <View style={[desktop&&{flex:1.26},{gap:16}]}>
             {error&&<Text style={u.note}>No se pudo guardar en el dispositivo. Esta sesión es temporal.</Text>}
@@ -115,7 +118,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
               {stage.goal&&<Text style={[u.note,{color:teal}]}>{stage.goal}</Text>}
               <StoryReader text={quest.story} size={textSize+(desktop?4:1)} spaced={spaced} paused={tutor}/>
               <Button label="Ya lo leí" run={()=>send({type:'recall'})}/>
-              {!desktop&&<ExerciseDemo id={d.id}/>}
+              {!desktop&&<ExerciseDemo id={d.id} spoils/>}
               <Link icon="text" label={big?'Tamaño normal':'Aumentar texto'} run={()=>setBig(!big)}/>
             </>:step==='recall'?<>
               {!desktop&&<Text style={u.body}>{review?quest.review:quest.prompt}</Text>}
@@ -174,7 +177,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                   </Pressable>;
                 })}
               </View>
-              {!desktop&&<ExerciseDemo id={d.id}/>}
+              {!desktop&&<ExerciseDemo id={d.id} spoils/>}
               <Button label="Comprobar orden" disabled={sequence.length!==puzzle.tiles.length} run={()=>send({type:'submitOrder'})}/>
             </>:step==='apply'?<>
               {!desktop&&<Text style={[u.body,{fontSize:18,lineHeight:28}]}>{quest.question}</Text>}
@@ -195,7 +198,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 </Pressable>)}
               </Reveal>}
               <Button label="Comprobar respuesta" disabled={selection===undefined||!!reason&&d.reason===undefined} run={()=>{if(selection!==undefined)send({type:'pick',choice:selection});}}/>
-              {!desktop&&<ExerciseDemo id={d.id}/>}
+              {!desktop&&<ExerciseDemo id={d.id} spoils/>}
             </>:step==='explain'&&sequence&&puzzle?<>
               <View style={[u.card,{backgroundColor:correct?'#E2F8EE':'#FFF3D6'}]}>
                 <Text style={u.label}>Tu orden</Text>
@@ -237,6 +240,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 {d.mode!=='practice'&&<Text style={u.note}>Los premios por progreso son gratis. Solo gastas XP al confirmar una compra.</Text>}
                 <Text style={u.note}>{Number.isFinite(when)?'Próximo repaso a partir del '+new Date(when).toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.':'Has terminado los dos repasos de esta misión.'}</Text>
               </View>
+              {film&&<VideoLesson label="La historia detrás del caso" lesson={film}/>}
               <Button label="Volver al valle" icon="map-outline" run={onClose}/>
               <Button secondary label="Probar un reto extra" icon="grid-outline" run={()=>setExtra(true)}/>
             </>}

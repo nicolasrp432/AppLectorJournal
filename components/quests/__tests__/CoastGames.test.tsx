@@ -10,6 +10,7 @@ jest.mock('react-native-svg', () => ({
   Circle: 'Circle',
 }));
 jest.mock('../Coach', () => ({ Coach: () => null, Segment: 'Segment' }));
+jest.mock('../VideoLesson', () => ({ VideoLesson: 'Film' }));
 jest.mock('../useAppearance', () => ({ useAppearance: () => ({ accent: '#123E34' }) }));
 jest.mock('../ui', () => ({
   Button: 'Action',
@@ -66,7 +67,11 @@ it.each(['tray', 'radar'] as const)(
     act(() => {
       tree = create(<CoastGames game={game} onWin={win} onExit={exit} />);
     });
+    const films = () =>
+      tree.root.findAll((node) => (node as { type?: unknown }).type === 'Film').length;
+    expect(films()).toBe(1);
     tap(game === 'tray' ? 'Observar' : 'Empezar');
+    expect(films()).toBe(0);
     for (const level of [0, 1, 2, 3, 4, 5, 6]) {
       const total = level < 5 ? 3 : 4;
       const r = coastRound(game, level || 1);

@@ -64,12 +64,39 @@ SONGS = {
     'bases': dict(bpm=100, root=55, chords=[(0, 'add9'), (7, 'sus2'), (9, 'm7'), (5, 'maj7')], pluck=MARIMBA, lead=FLUTE, bed=STRINGS, low=BASS, feel='bounce', kit=0.8, scale=(0, 2, 4, 7, 9)),
     'mejor': dict(bpm=72, root=53, chords=[(0, 'maj7'), (4, 'm7'), (9, 'm9'), (5, '6')], pluck=EPIANO, lead=CELESTA, bed=PAD, low=BASS, feel='lofi', kit=0.6, scale=(0, 2, 4, 7, 9, 11)),
     'maximo': dict(bpm=92, root=57, chords=[(0, 'm7'), (8, 'maj7'), (3, 'maj7'), (10, 'add9')], pluck=PIANO, lead=HARP, bed=STRINGS, low=CELLO, feel='drive', kit=0.9, scale=(0, 3, 5, 7, 10)),
+    # Tunes for single films. Added at the end: the ones above keep their random notes.
+    'puerto': dict(bpm=100, root=50, chords=[(0, 'add9'), (5, 'maj7'), (9, 'm7'), (7, 'sus2')], pluck=MARIMBA, lead=CLARINET, bed=STRINGS, low=CELLO, feel='bounce', kit=0.6, scale=(0, 2, 4, 7, 9)),
+    'tabla': dict(bpm=108, root=52, chords=[(0, 'm7'), (0, 'm9'), (5, 'm7'), (10, 'sus2')], pluck=PIZZ, lead=CLARINET, bed=PAD, low=BASS, feel='dots', kit=0.85, scale=(0, 3, 5, 7, 10)),
+    'detective': dict(bpm=102, root=48, chords=[(0, 'm7'), (3, '7'), (8, 'maj7'), (7, '7')], pluck=VIBES, lead=CLARINET, bed=PAD, low=BASS, feel='walk', kit=0.7, scale=(0, 3, 5, 6, 7, 10)),
+    'anden': dict(bpm=112, root=50, chords=[(0, '6'), (9, 'm7'), (5, 'maj7'), (7, '7')], pluck=PIANO, lead=CLARINET, bed=PAD, low=BASS, feel='walk', kit=0.8, scale=(0, 2, 4, 7, 9)),
+    'bosque': dict(bpm=92, root=48, chords=[(0, 'm9'), (8, 'maj7'), (5, 'm7'), (10, 'sus2')], pluck=HARP, lead=FLUTE, bed=PAD, low=CELLO, feel='arp', kit=0.35, scale=(0, 2, 3, 7, 10)),
+    'biblioteca': dict(bpm=96, root=53, chords=[(0, 'add9'), (4, 'm7'), (5, 'maj7'), (7, 'sus2')], pluck=PIANO, lead=PIZZ, bed=STRINGS, low=CELLO, feel='bounce', kit=0.45, scale=(0, 2, 4, 7, 9)),
+    'observatorio': dict(bpm=88, root=57, chords=[(0, 'm9'), (5, 'm7'), (8, 'maj7'), (7, 'm7')], pluck=EPIANO, lead=CELESTA, bed=PAD, low=BASS, feel='drive', kit=0.55, scale=(0, 2, 3, 5, 7, 10)),
+    'dibujo': dict(bpm=116, root=55, chords=[(0, '6'), (2, 'm7'), (5, 'maj7'), (7, 'sus2')], pluck=VIBES, lead=MARIMBA, bed=PAD, low=BASS, feel='bounce', kit=0.75, scale=(0, 2, 4, 7, 9)),
+    'pronostico': dict(bpm=120, root=52, chords=[(0, 'm7'), (10, 'sus2'), (8, 'maj7'), (10, '6')], pluck=MARIMBA, lead=VIBES, bed=PAD, low=BASS, feel='dots', kit=0.95, scale=(0, 3, 5, 7, 10)),
+    'luna': dict(bpm=72, root=50, chords=[(0, 'maj7'), (7, 'sus2'), (9, 'm9'), (5, 'maj7')], pluck=HARP, lead=CELESTA, bed=STRINGS, low=CELLO, feel='arp', kit=0.15, scale=(0, 2, 4, 7, 9)),
+    'radar': dict(bpm=104, root=48, chords=[(0, 'm7'), (0, 'm9'), (8, 'maj7'), (7, 'm7')], pluck=EPIANO, lead=CLARINET, bed=STRINGS, low=BASS, feel='dots', kit=0.6, scale=(0, 2, 3, 7, 10)),
+    'cuencos': dict(bpm=60, root=50, chords=[(0, 'add9'), (5, 'maj7'), (0, 'maj7'), (7, 'sus2')], pluck=PIANO, lead=VIBES, bed=PAD, low=CELLO, feel='lofi', kit=0.0, scale=(0, 2, 4, 7, 9)),
+    'escobillas': dict(bpm=110, root=53, chords=[(0, 'maj7'), (9, 'm7'), (2, 'm7'), (7, '7')], pluck=EPIANO, lead=VIBES, bed=PAD, low=BASS, feel='walk', kit=0.9, scale=(0, 2, 4, 7, 9)),
+    'recado': dict(bpm=106, root=57, chords=[(0, 'add9'), (5, 'maj7'), (7, 'sus2'), (9, 'm7')], pluck=MARIMBA, lead=CLARINET, bed=PAD, low=BASS, feel='dots', kit=0.85, scale=(0, 2, 4, 7, 9)),
+    'colada': dict(bpm=100, root=48, chords=[(0, 'm9'), (5, '7'), (3, 'maj7'), (7, '7')], pluck=PIANO, lead=FLUTE, bed=PAD, low=BASS, feel='lofi', kit=0.7, scale=(0, 2, 3, 5, 7, 10)),
+    'bazar': dict(bpm=98, root=50, chords=[(0, 'sus2'), (0, 'add9'), (10, 'sus2'), (0, 'sus2')], pluck=NYLON, lead=CLARINET, bed=STRINGS, low=CELLO, feel='drive', kit=0.6, scale=(0, 1, 4, 5, 7, 10)),
+    'eslabones': dict(bpm=114, root=55, chords=[(0, 'add9'), (4, 'm7'), (9, 'm7'), (5, '6')], pluck=CELESTA, lead=MARIMBA, bed=PAD, low=BASS, feel='bounce', kit=0.75, scale=(0, 2, 4, 7, 9)),
+    'estadio': dict(bpm=124, root=50, chords=[(0, 'add9'), (8, 'maj7'), (10, 'add9'), (5, 'm7')], pluck=PIZZ, lead=CLARINET, bed=STRINGS, low=CELLO, feel='drive', kit=1.0, scale=(0, 2, 3, 5, 7, 10)),
+    'horno': dict(bpm=104, root=55, chords=[(0, '6'), (9, '7'), (2, 'm7'), (7, '7')], pluck=NYLON, lead=CLARINET, bed=PAD, low=BASS, feel='walk', kit=0.65, scale=(0, 2, 4, 7, 9)),
+    'ferry': dict(bpm=96, root=52, chords=[(0, 'm7'), (5, 'm7'), (10, 'add9'), (3, 'maj7')], pluck=NYLON, lead=FLUTE, bed=STRINGS, low=CELLO, feel='bounce', kit=0.5, scale=(0, 2, 3, 5, 7, 10)),
+    'rotativa': dict(bpm=118, root=53, chords=[(0, 'm7'), (5, '7'), (8, 'maj7'), (7, '7')], pluck=PIANO, lead=VIBES, bed=PAD, low=BASS, feel='walk', kit=0.95, scale=(0, 3, 5, 6, 7, 10)),
+    'loza': dict(bpm=108, root=57, chords=[(0, 'm7'), (8, '6'), (3, 'maj7'), (10, 'sus2')], pluck=KALIMBA, lead=CELESTA, bed=PAD, low=BASS, feel='dots', kit=0.9, scale=(0, 3, 5, 7, 10)),
+    'bossa': dict(bpm=100, root=50, chords=[(0, 'maj7'), (2, 'm9'), (7, '7'), (9, 'm7')], pluck=NYLON, lead=VIBES, bed=PAD, low=BASS, feel='dots', kit=0.55, scale=(0, 2, 4, 7, 9, 11)),
+    'taller': dict(bpm=94, root=52, chords=[(0, 'm7'), (3, '6'), (5, 'm7'), (8, 'maj7')], pluck=EPIANO, lead=CLARINET, bed=PAD, low=BASS, feel='lofi', kit=0.75, scale=(0, 3, 5, 7, 10)),
+    'estacion': dict(bpm=126, root=50, chords=[(0, 'm7'), (10, 'add9'), (8, 'maj7'), (7, 'm7')], pluck=PIZZ, lead=FLUTE, bed=STRINGS, low=CELLO, feel='drive', kit=0.85, scale=(0, 2, 3, 5, 7, 10)),
 }
 FEEL = {
     'arp': [(0, 0), (0.5, 1), (1, 2), (1.5, 3), (2, 2), (2.5, 1), (3, 2), (3.5, 3)],
     'dots': [(0, 0), (0.75, 2), (1.5, 3), (2.25, 1), (3, 2), (3.5, 3)],
     'bounce': [(0, 0), (0.5, 2), (1.5, 1), (2, 3), (2.5, 2), (3.5, 1)],
     'lofi': [(0, -1), (1.66, 2), (2.5, -1), (3.33, 3)],
+    'walk': [(0.66, -1), (2.66, -1)],
     'drive': [(i / 2, k) for i, k in enumerate((0, 2, 3, 2, 1, 2, 3, 2))],
 }
 
@@ -90,7 +117,10 @@ def song(name, out, bars=40):
                 pluck += [(b + at + i * 0.03, 1.4, t + 12, 50 - i * 3) for i, t in enumerate(tones)]
             elif lift or at < 2.6:
                 pluck.append((b + at, 0.9, tones[k] + 12, 54 + (at == 0) * 12 + lift * 3))
-        if bar >= 2:
+        if s['feel'] == 'walk':  # the bass takes a step on every beat, with fingers clicking on 2 and 4
+            low += [(b + i, 0.9, tones[k] - 12, 74 - (i % 2) * 8) for i, k in enumerate((0, 1, 2, 3 if bar % 2 else 1))]
+            kit += [(b + x, 0.2, 39 if lift else 37, int(46 * s['kit'])) for x in (1, 3)]
+        elif bar >= 2:
             low.append((b, 2.4, tones[0] - 12, 62))
             if lift:
                 low.append((b + 2.5, 1.3, tones[2] - 12, 50))

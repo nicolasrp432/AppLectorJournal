@@ -46,3 +46,6 @@ yarn-error.*
 /ios
 /android
 /constants/serials/catalog.generated.js
+
+# resultado de scripts/compare-ai.cjs
+comparacion-ia.md

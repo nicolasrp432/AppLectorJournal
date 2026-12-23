@@ -1,27 +1,21 @@
 import React, { useState, useRef } from 'react';
 import {
-  View, Text, ScrollView, Pressable, StyleSheet, Platform, Modal,
+  View, Text, ScrollView, Pressable, StyleSheet, Modal,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { XPBanner } from '../../components/ui/XPBanner';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Icon as Ionicons } from '../../components/ui/Icon';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import Animated, {
-  useSharedValue, useAnimatedStyle, withTiming, withSpring,
-} from 'react-native-reanimated';
-import { MascotChar } from '../../components/ui/MascotChar';
-import { useReduced } from '../../components/quests/ui';
+import { Daylight } from '../../components/quests/Daylight';
+import { Guide } from '../../components/quests/Guide';
+import { Button, Link, choiceProps, font, ink, u, useReduced } from '../../components/quests/ui';
+import { useAppearance } from '../../components/quests/useAppearance';
 import { AIChatbot } from '../../components/ui/AIChatbot';
 
 import { EXERCISES } from '../../constants/exercises';
 import { getLevel } from '../../constants/difficulty';
 import { isReadingExercise, MAX_READING_LIVES, PRACTICE_MODE_XP_FACTOR, REFUND_COMPREHENSION_THRESHOLD } from '../../constants/lives';
 import { ReadingLives } from '../../components/ReadingLives';
-import { COLORS } from '../../constants/colors';
-import { FONTS } from '../../constants/typography';
 import { adaptLevel } from '../../lib/adaptLevel';
 import { assess, canPassQuiz, isFreePractice } from '../../lib/assessment';
 import { useLeagueStore } from '../../store/useLeagueStore';
@@ -97,6 +91,7 @@ export default function ExerciseScreen() {
   const exercise = EXERCISES[exerciseId];
   const [showAIChat, setShowAIChat] = useState(false);
   const reduced = useReduced();
+  const { accent, paper } = useAppearance();
 
   const {
     addXP,
@@ -145,7 +140,6 @@ export default function ExerciseScreen() {
     pinnedLevel ? getLevel('wordspan', pinnedLevel).show_ms : 1100);
   const [lociCount, setLociCount] = useState<number>(
     pinnedLevel ? getLevel('loci', pinnedLevel).count : 5);
-  const [lociStudyTime, setLociStudyTime] = useState<number>(4000);
   const [readingWpm, setReadingWpm] = useState<number>(
     pinnedLevel ? getLevel('reading', pinnedLevel).wpm : 280);
   const [readingMode, setReadingMode] = useState<'rsvp' | 'guide' | 'chunk'>('rsvp');
@@ -160,7 +154,7 @@ export default function ExerciseScreen() {
     schulte:      { size: 5 },
     reading:      { wpm: 280, mode: 'rsvp' },
     wordspan:     { level: 6, showMs: 1100, distractors: 4 },
-    loci:         { count: 5, studyMs: 4000 },
+    loci:         { count: 5 },
     comprehension:{},
     boss:         {},
     freereading:  {},
@@ -297,7 +291,6 @@ export default function ExerciseScreen() {
   };
 
   const quit = () => router.back();
-  const accent = exercise.color;
 
   let content;
   if (phase === 'intro') {
@@ -306,6 +299,7 @@ export default function ExerciseScreen() {
         <ExerciseIntro
           exercise={exercise}
           practiceOnly={practiceOnly}
+          palaceId={palaceId}
           livesBanner={showLives ? <ReadingLives lives={readingLives} nextLifeAt={nextLifeAt} /> : null}
           onStart={async () => {
             if (practiceOnly) { setPhase('playing'); return; }
@@ -337,122 +331,41 @@ export default function ExerciseScreen() {
           setWordSpanInterval={setWordSpanInterval}
           lociCount={lociCount}
           setLociCount={setLociCount}
-          lociStudyTime={lociStudyTime}
-          setLociStudyTime={setLociStudyTime}
           readingWpm={readingWpm}
           setReadingWpm={setReadingWpm}
           readingMode={readingMode}
           setReadingMode={setReadingMode}
         />
 
-        {/* Animated Premium/Rest Limit Modal */}
-        <Modal
-          visible={showLimitModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowLimitModal(false)}
-        >
-          <View style={limitStyles.modalOverlay}>
-            <BlurView intensity={70} style={StyleSheet.absoluteFill} tint="dark" />
-            <View style={limitStyles.limitCard}>
-              <View style={limitStyles.mascotContainer}>
-                <MascotChar which="calm" size={105} expression="sleepy" />
-              </View>
+        <Notice visible={showLimitModal} title="Sesiones de hoy" close={() => setShowLimitModal(false)}>
+          <Text style={u.body}>
+            Has completado las tres sesiones gratuitas de hoy. Mañana tendrás otras tres.
+          </Text>
+          <Button
+            label="Entrenar sin límites (PRO)"
+            run={() => { setShowLimitModal(false); router.push('/(tabs)/tienda'); }}
+          />
+          <Button secondary icon="arrow-back" label="Volver" run={() => setShowLimitModal(false)} />
+        </Notice>
 
-              <Text style={limitStyles.limitTitle}>Sesiones de hoy</Text>
-
-              <Text style={limitStyles.limitText}>
-                Has completado las tres sesiones gratuitas de hoy.
-              </Text>
-
-              <Text style={limitStyles.limitTip}>
-                Espera hasta mañana para seguir gratis o desbloquea el entrenamiento ilimitado ahora mismo.
-              </Text>
-
-              <Pressable
-                style={limitStyles.upgradeBtn}
-                onPress={() => {
-                  setShowLimitModal(false);
-                  router.push('/(tabs)/tienda');
-                }}
-              >
-                <LinearGradient
-                  colors={['#F59E0B', '#D97706']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={limitStyles.gradientBtn}
-                >
-                  <Ionicons name="sparkles" size={16} color="#fff" style={{ marginRight: 6 }} />
-                  <Text style={limitStyles.upgradeText}>Entrenar sin Límites (PRO)</Text>
-                </LinearGradient>
-              </Pressable>
-
-              <Pressable style={limitStyles.closeBtn} onPress={() => setShowLimitModal(false)}>
-                <Text style={limitStyles.closeText}>Volver</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
-
-        {/* Modal de vidas de lectura agotadas (regulador suave + modo práctica) */}
-        <Modal
-          visible={showLivesModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowLivesModal(false)}
-        >
-          <View style={limitStyles.modalOverlay}>
-            <BlurView intensity={70} style={StyleSheet.absoluteFill} tint="dark" />
-            <View style={limitStyles.limitCard}>
-              <View style={limitStyles.mascotContainer}>
-                <MascotChar which="calm" size={105} expression="sleepy" />
-              </View>
-
-              <Text style={limitStyles.limitTitle}>¡Sin vidas de lectura!</Text>
-
-              <View style={{ marginVertical: 12 }}>
-                <ReadingLives lives={readingLives} nextLifeAt={nextLifeAt} />
-              </View>
-
-              <Text style={limitStyles.limitText}>
-                Recuperas <Text style={{ fontFamily: FONTS.headingBold, color: COLORS.focus }}>1 vida cada 30 minutos</Text> (hasta {MAX_READING_LIVES}). También puedes seguir practicando ahora mismo con XP reducido.
-              </Text>
-
-              <Pressable
-                style={limitStyles.upgradeBtn}
-                onPress={() => {
-                  setShowLivesModal(false);
-                  setPracticeMode(true);
-                  setPhase('playing');
-                }}
-              >
-                <LinearGradient
-                  colors={[accent, accent]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={limitStyles.gradientBtn}
-                >
-                  <Ionicons name="book" size={16} color="#fff" style={{ marginRight: 6 }} />
-                  <Text style={limitStyles.upgradeText}>Practicar igualmente (XP reducido)</Text>
-                </LinearGradient>
-              </Pressable>
-
-              <Pressable
-                style={limitStyles.closeBtn}
-                onPress={() => {
-                  setShowLivesModal(false);
-                  router.push('/(tabs)/tienda');
-                }}
-              >
-                <Text style={limitStyles.closeText}>Entrenar sin límites (PRO)</Text>
-              </Pressable>
-
-              <Pressable style={limitStyles.closeBtn} onPress={() => setShowLivesModal(false)}>
-                <Text style={limitStyles.closeText}>Esperaré a recuperar vidas</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
+        {/* Vidas de lectura agotadas (regulador suave + modo práctica) */}
+        <Notice visible={showLivesModal} title="Sin vidas de lectura" close={() => setShowLivesModal(false)}>
+          <ReadingLives lives={readingLives} nextLifeAt={nextLifeAt} />
+          <Text style={u.body}>
+            Recuperas una vida cada 30 minutos, hasta {MAX_READING_LIVES}. También puedes practicar ahora con XP reducido.
+          </Text>
+          <Button
+            icon="book-outline"
+            label="Practicar con XP reducido"
+            run={() => { setShowLivesModal(false); setPracticeMode(true); setPhase('playing'); }}
+          />
+          <Button
+            secondary
+            label="Entrenar sin límites (PRO)"
+            run={() => { setShowLivesModal(false); router.push('/(tabs)/tienda'); }}
+          />
+          <Link label="Esperar" run={() => setShowLivesModal(false)} />
+        </Notice>
       </>
     );
   } else if (phase === 'result' && result) {
@@ -512,7 +425,6 @@ export default function ExerciseScreen() {
         content = (
           <LociExercise
             count={lociCount}
-            accent={accent}
             palaceId={palaceId}
             practiceOnly={practiceOnly}
             recallMode={lociCfg.recall}
@@ -539,7 +451,7 @@ export default function ExerciseScreen() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: paper }}>
       <View style={{ flex: 1 }}>
         {content}
       </View>
@@ -570,59 +482,68 @@ export default function ExerciseScreen() {
 
 // ─── Intro screen ─────────────────────────────────────────────────────────────
 
-function SelectPill({ label, selected, onPress, color }: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  color: string;
+function Notice({ visible, title, close, children }: {
+  visible: boolean;
+  title: string;
+  close: () => void;
+  children: React.ReactNode;
 }) {
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: scale.value }],
-    };
-  });
-
-  const handlePressIn = () => {
-    scale.value = withSpring(0.92, { damping: 10, stiffness: 200 });
-  };
-
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 10, stiffness: 200 });
-    onPress();
-  };
-
+  const reduced = useReduced();
   return (
-    <Pressable
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={{ margin: 2 }}
-    >
-      <Animated.View
-        style={[
-          introStyles.pill,
-          selected
-            ? { backgroundColor: color, borderColor: color }
-            : { backgroundColor: COLORS.white, borderColor: COLORS.border },
-          animatedStyle,
-        ]}
-      >
-        <Text
-          style={[
-            introStyles.pillText,
-            selected ? { color: '#fff', fontWeight: 'bold' } : { color: COLORS.ink },
-          ]}
-        >
-          {label}
-        </Text>
-      </Animated.View>
-    </Pressable>
+    <Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={close}>
+      <View style={{ flex: 1, backgroundColor: '#0B241EA6', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <View accessibilityViewIsModal style={[u.card, { width: '100%', maxWidth: 400, padding: 22 }]}>
+          <View style={u.between}>
+            <Text accessibilityRole="header" style={[u.h2, { flex: 1 }]}>{title}</Text>
+            <Guide name="calm" size={64} />
+          </View>
+          {children}
+        </View>
+      </View>
+    </Modal>
   );
 }
 
+/** Una pregunta de configuración con sus opciones a la vista. */
+function Setting<T extends string | number>({ label, options, value, onChange, note }: {
+  label: string;
+  options: { val: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  note?: string;
+}) {
+  const { accent, tint } = useAppearance();
+  return (
+    <View style={{ gap: 9 }}>
+      <Text style={[u.body, { fontFamily: font.bodyBold }]}>{label}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+        {options.map((o) => {
+          const on = o.val === value;
+          return (
+            <Pressable
+              key={o.val}
+              {...choiceProps(on)}
+              onPress={() => onChange(o.val)}
+              style={({ pressed }) => ({
+                minWidth: 48, minHeight: 46, paddingHorizontal: 14, borderRadius: 15,
+                alignItems: 'center', justifyContent: 'center',
+                backgroundColor: on ? accent : tint, opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: on ? 'white' : ink }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {!!note && <Text style={u.note}>{note}</Text>}
+    </View>
+  );
+}
+
+const plain = (values: number[], unit = '') => values.map((val) => ({ val, label: `${val}${unit}` }));
+
 function ExerciseIntro({
-  exercise, practiceOnly,
+  exercise, practiceOnly, palaceId,
   onStart,
   onBack,
   livesBanner,
@@ -634,8 +555,6 @@ function ExerciseIntro({
   setWordSpanInterval,
   lociCount,
   setLociCount,
-  lociStudyTime,
-  setLociStudyTime,
   readingWpm,
   setReadingWpm,
   readingMode,
@@ -643,6 +562,7 @@ function ExerciseIntro({
 }: {
   exercise: typeof EXERCISES[string];
   practiceOnly: boolean;
+  palaceId?: string;
   onStart: () => void;
   onBack: () => void;
   livesBanner?: React.ReactNode;
@@ -654,296 +574,126 @@ function ExerciseIntro({
   setWordSpanInterval: (val: number) => void;
   lociCount: number;
   setLociCount: (val: number) => void;
-  lociStudyTime: number;
-  setLociStudyTime: (val: number) => void;
   readingWpm: number;
   setReadingWpm: (val: number) => void;
   readingMode: 'rsvp' | 'guide' | 'chunk';
   setReadingMode: (val: 'rsvp' | 'guide' | 'chunk') => void;
 }) {
-  const c = exercise.color;
+  const { paper, tint } = useAppearance();
   const lociPalace = usePrefsStore(s => s.prefs.loci_palace) || 'casa';
   const { update: updatePrefs } = usePrefsStore();
-  const startBtnShadow = (color: string) => Platform.select({
-    web: { boxShadow: `0 8px 20px ${color}66` } as any,
-    default: { shadowColor: color, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 20, elevation: 6 },
-  }) ?? {};
-
-  const showSettings = !(practiceOnly && exercise.id === 'loci') && ['schulte', 'wordspan', 'loci', 'reading'].includes(exercise.id);
-
-  const renderSettingsPanel = () => {
-    if (!showSettings) return null;
-
-    return (
-      <View style={[introStyles.settingsCard, { borderColor: COLORS.border }]}>
-        <View style={introStyles.settingsHeader}>
-          <MaterialCommunityIcons name="tune-variant" size={20} color={c} />
-          <Text style={[introStyles.settingsTitle, { color: c }]}>Personaliza tu Sesión</Text>
-        </View>
-
-        {exercise.id === 'schulte' && (
-          <View style={introStyles.settingSection}>
-            <View style={introStyles.settingTextRow}>
-              <Text style={introStyles.settingLabel}>Tamaño de la Cuadrícula</Text>
-              <Text style={[introStyles.settingValue, { color: c }]}>{schulteSize} × {schulteSize}</Text>
-            </View>
-            <View style={introStyles.pillRow}>
-              {[3, 4, 5, 6].map((size) => (
-                <SelectPill
-                  key={size}
-                  label={`${size}×${size}`}
-                  selected={schulteSize === size}
-                  onPress={() => setSchulteSize(size)}
-                  color={c}
-                />
-              ))}
-            </View>
-            <Text style={introStyles.settingDesc}>
-              Encuentra los {schulteSize * schulteSize} números en orden. Prueba primero con una cuadrícula pequeña.
-            </Text>
-          </View>
-        )}
-
-        {exercise.id === 'wordspan' && (
-          <View style={introStyles.settingSection}>
-            <View style={introStyles.settingTextRow}>
-              <Text style={introStyles.settingLabel}>Cantidad de Palabras</Text>
-              <Text style={[introStyles.settingValue, { color: c }]}>{wordSpanCount} palabras</Text>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={introStyles.pillScrollRow}>
-              {[3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                <SelectPill
-                  key={num}
-                  label={String(num)}
-                  selected={wordSpanCount === num}
-                  onPress={() => setWordSpanCount(num)}
-                  color={c}
-                />
-              ))}
-            </ScrollView>
-
-            <View style={[introStyles.settingTextRow, { marginTop: 14 }]}>
-              <Text style={introStyles.settingLabel}>Intervalo de Visualización</Text>
-              <Text style={[introStyles.settingValue, { color: c }]}>{(wordSpanInterval / 1000).toFixed(1)}s</Text>
-            </View>
-            <View style={introStyles.pillRow}>
-              {[
-                { val: 500, label: '0.5s' },
-                { val: 800, label: '0.8s' },
-                { val: 1100, label: '1.1s' },
-                { val: 1500, label: '1.5s' },
-                { val: 2000, label: '2.0s' },
-              ].map((item) => (
-                <SelectPill
-                  key={item.val}
-                  label={item.label}
-                  selected={wordSpanInterval === item.val}
-                  onPress={() => setWordSpanInterval(item.val)}
-                  color={c}
-                />
-              ))}
-            </View>
-            <Text style={introStyles.settingDesc}>
-              Cuanto más corto sea el intervalo, menos tiempo tendrás para ver cada palabra.
-            </Text>
-          </View>
-        )}
-
-        {!practiceOnly && exercise.id === 'loci' && (
-          <View style={introStyles.settingSection}>
-            <View style={introStyles.settingTextRow}>
-              <Text style={introStyles.settingLabel}>Tema del Palacio</Text>
-              <Text style={[introStyles.settingValue, { color: c, textTransform: 'capitalize' }]}>{lociPalace}</Text>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={introStyles.pillScrollRow}>
-              {[
-                { val: 'casa', label: '🏠 Casa' },
-                { val: 'oficina', label: '🏢 Oficina' },
-                { val: 'naturaleza', label: '🌲 Naturaleza' },
-                { val: 'cuerpo', label: '🧘 Cuerpo' },
-                { val: 'mano', label: '🖐️ Dedos' },
-              ].map((item) => (
-                <SelectPill
-                  key={item.val}
-                  label={item.label}
-                  selected={lociPalace === item.val}
-                  onPress={() => updatePrefs({ loci_palace: item.val as any })}
-                  color={c}
-                />
-              ))}
-            </ScrollView>
-
-            <View style={[introStyles.settingTextRow, { marginTop: 14 }]}>
-              <Text style={introStyles.settingLabel}>Elementos de Asociación</Text>
-              <Text style={[introStyles.settingValue, { color: c }]}>{lociCount} objetos</Text>
-            </View>
-            <View style={introStyles.pillRow}>
-              {[3, 4, 5, 6, 7, 8].map((num) => (
-                <SelectPill
-                  key={num}
-                  label={String(num)}
-                  selected={lociCount === num}
-                  onPress={() => setLociCount(num)}
-                  color={c}
-                />
-              ))}
-            </View>
-
-            <View style={[introStyles.settingTextRow, { marginTop: 14 }]}>
-              <Text style={introStyles.settingLabel}>Tiempo de Estudio por Objeto</Text>
-              <Text style={[introStyles.settingValue, { color: c }]}>{(lociStudyTime / 1000).toFixed(0)}s</Text>
-            </View>
-            <View style={introStyles.pillRow}>
-              {[
-                { val: 2000, label: '2s' },
-                { val: 3000, label: '3s' },
-                { val: 4000, label: '4s' },
-                { val: 5000, label: '5s' },
-              ].map((item) => (
-                <SelectPill
-                  key={item.val}
-                  label={item.label}
-                  selected={lociStudyTime === item.val}
-                  onPress={() => setLociStudyTime(item.val)}
-                  color={c}
-                />
-              ))}
-            </View>
-            <Text style={introStyles.settingDesc}>
-              El Palacio Mental es más efectivo cuando te tomas el tiempo de visualizar vívidamente la asociación.
-            </Text>
-          </View>
-        )}
-
-        {exercise.id === 'reading' && (
-          <View style={introStyles.settingSection}>
-            <View style={introStyles.settingTextRow}>
-              <Text style={introStyles.settingLabel}>Modo de Lectura</Text>
-              <Text style={[introStyles.settingValue, { color: c, textTransform: 'uppercase' }]}>{readingMode}</Text>
-            </View>
-            <View style={introStyles.pillRow}>
-              {[
-                { val: 'rsvp' as const, label: 'RSVP' },
-                { val: 'guide' as const, label: 'Guía' },
-                { val: 'chunk' as const, label: 'Chunks' },
-              ].map((item) => (
-                <SelectPill
-                  key={item.val}
-                  label={item.label}
-                  selected={readingMode === item.val}
-                  onPress={() => setReadingMode(item.val)}
-                  color={c}
-                />
-              ))}
-            </View>
-
-            <View style={[introStyles.settingTextRow, { marginTop: 14 }]}>
-              <Text style={introStyles.settingLabel}>Velocidad de Lectura Inicial</Text>
-              <Text style={[introStyles.settingValue, { color: c }]}>{readingWpm} WPM</Text>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={introStyles.pillScrollRow}>
-              {[200, 300, 400, 500, 600, 700].map((speed) => (
-                <SelectPill
-                  key={speed}
-                  label={`${speed} WPM`}
-                  selected={readingWpm === speed}
-                  onPress={() => setReadingWpm(speed)}
-                  color={c}
-                />
-              ))}
-            </ScrollView>
-            <Text style={introStyles.settingDesc}>
-              Ajusta la velocidad base. Podrás modificarla en tiempo real durante la lectura.
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  };
+  // Un palacio elegido ya trae su recorrido: no hay tema ni cantidad que ajustar.
+  const showSettings = exercise.id === 'loci'
+    ? !practiceOnly && !palaceId
+    : ['schulte', 'wordspan', 'reading'].includes(exercise.id);
 
   return (
-    <SafeAreaView style={[introStyles.safe, { backgroundColor: COLORS.canvas }]}>
-      <View style={introStyles.header}>
-        <Pressable onPress={onBack} style={introStyles.backBtn} hitSlop={8}>
-          <Text style={introStyles.backIcon}>←</Text>
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        <View style={[introStyles.xpBadge, { backgroundColor: c + '15', borderColor: c + '30' }]}>
-          <Text style={[introStyles.xpText, { color: c }]}>{practiceOnly ? 'Práctica libre' : `+${exercise.xp} XP`}</Text>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: paper }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={frame}>
+        <View style={u.between}>
+          <Link label="Volver" icon="arrow-back" run={onBack} />
+          <Text style={u.label}>{practiceOnly ? 'Práctica libre' : `+${exercise.xp} XP`}</Text>
         </View>
-      </View>
-
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={introStyles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={introStyles.titleBlock}>
-          <Text style={[introStyles.category, { color: c }]}>{exercise.category}</Text>
-          <Text style={introStyles.title}>{exercise.title}</Text>
+        <View style={u.between}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text accessibilityRole="header" style={[u.h1, { fontSize: 32, lineHeight: 38 }]}>{exercise.title}</Text>
+            <Text style={u.note}>{exercise.category} · {exercise.duration} · {exercise.difficulty}</Text>
+          </View>
+          <Guide name={exercise.mascot} size={84} interactive />
         </View>
 
-        {livesBanner ? <View style={{ marginBottom: 14 }}>{livesBanner}</View> : null}
+        {livesBanner}
 
-        <View style={introStyles.demoWrap}>
+        <View style={{ gap: 6 }}>
           <ExerciseDemo id={exercise.id} />
           <ClassicWarmup id={exercise.id} />
         </View>
 
-        <Text style={introStyles.stepsTitle}>Cómo funciona</Text>
-        {exercise.steps.map((step, i) => (
-          <View key={i} style={introStyles.step}>
-            <View style={[introStyles.stepNum, { backgroundColor: c }]}>
-              <Text style={introStyles.stepNumText}>{i + 1}</Text>
+        <View style={u.card}>
+          {exercise.steps.map((step, i) => (
+            <View key={step} style={[u.row, { alignItems: 'flex-start', gap: 12 }]}>
+              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: ink }}>{i + 1}</Text>
+              </View>
+              <Text style={[u.body, { flex: 1 }]}>{step}</Text>
             </View>
-            <Text style={introStyles.stepText}>{step}</Text>
-          </View>
-        ))}
-
-        <View style={introStyles.metaRow}>
-          <MetaChip label="Duración"   value={exercise.duration}   color="#3B82F6" />
-          <MetaChip label="Dificultad" value={exercise.difficulty} color="#F97316" />
-          <MetaChip label="Práctica"     value={exercise.improves}   color="#8B5CF6" />
+          ))}
         </View>
 
-        {renderSettingsPanel()}
-
-        {exercise.id === 'loci' && (
-          <View style={introStyles.memoryExplainerCard}>
-            <View style={introStyles.memoryExplainerHeader}>
-              <MaterialCommunityIcons name="brain" size={20} color="#8B5CF6" />
-              <Text style={introStyles.memoryExplainerTitle}>Cómo construir una asociación</Text>
-            </View>
-            <Text style={introStyles.memoryExplainerText}>
-              Imagina un objeto en cada habitación de tu casa. Si debes recordar una naranja, imagínala rodando por el pasillo. Recorre mentalmente la casa y trata de recuperar cada objeto en orden.
-            </Text>
+        {showSettings && (
+          <View style={[u.card, { gap: 20 }]}>
+            {exercise.id === 'schulte' && (
+              <Setting
+                label="Tamaño de la cuadrícula"
+                options={[3, 4, 5, 6].map((n) => ({ val: n, label: `${n} × ${n}` }))}
+                value={schulteSize}
+                onChange={setSchulteSize}
+                note={`Encuentra los ${schulteSize * schulteSize} números en orden.`}
+              />
+            )}
+            {exercise.id === 'wordspan' && (
+              <>
+                <Setting label="Palabras" options={plain([3, 4, 5, 6, 7, 8, 9, 10])} value={wordSpanCount} onChange={setWordSpanCount} />
+                <Setting
+                  label="Tiempo por palabra"
+                  options={[500, 800, 1100, 1500, 2000].map((val) => ({ val, label: `${(val / 1000).toFixed(1).replace('.', ',')} s` }))}
+                  value={wordSpanInterval}
+                  onChange={setWordSpanInterval}
+                />
+              </>
+            )}
+            {exercise.id === 'loci' && (
+              <>
+                <Setting
+                  label="Recorrido"
+                  options={[
+                    { val: 'casa', label: 'Casa' },
+                    { val: 'oficina', label: 'Oficina' },
+                    { val: 'naturaleza', label: 'Naturaleza' },
+                    { val: 'cuerpo', label: 'Cuerpo' },
+                    { val: 'mano', label: 'Mano' },
+                  ]}
+                  value={lociPalace as string}
+                  onChange={(val) => updatePrefs({ loci_palace: val as any })}
+                />
+                <Setting label="Objetos" options={plain([3, 4, 5, 6, 7, 8])} value={lociCount} onChange={setLociCount} />
+              </>
+            )}
+            {exercise.id === 'reading' && (
+              <>
+                <Setting
+                  label="Cómo aparece el texto"
+                  options={[
+                    { val: 'rsvp' as const, label: 'Palabra a palabra' },
+                    { val: 'guide' as const, label: 'Con guía' },
+                    { val: 'chunk' as const, label: 'Por grupos' },
+                  ]}
+                  value={readingMode}
+                  onChange={setReadingMode}
+                />
+                <Setting
+                  label="Palabras por minuto"
+                  options={plain([200, 300, 400, 500, 600, 700])}
+                  value={readingWpm}
+                  onChange={setReadingWpm}
+                  note="Puedes cambiarlo mientras lees."
+                />
+              </>
+            )}
           </View>
         )}
 
-        <View style={[introStyles.whyCard, { borderColor: COLORS.border }]}>
-          <View style={[introStyles.whyIcon, { backgroundColor: c + '15' }]}>
-            <MaterialCommunityIcons name="brain" size={20} color={c} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[introStyles.whyLabel, { color: c }]}>Qué vas a practicar</Text>
-            <Text style={introStyles.whyText}>{exercise.whyEffective ?? exercise.description}</Text>
-          </View>
-        </View>
+        {exercise.id === 'loci' && !palaceId && (
+          <Link label="Usar un palacio propio" icon="business-outline" run={() => router.push('/loci/view' as any)} />
+        )}
 
-        <View style={{ height: 24 }} />
+        <Text style={u.note}>{exercise.whyEffective ?? exercise.description}</Text>
       </ScrollView>
 
-      <View style={introStyles.footer}>
-        <Pressable onPress={onStart} style={[introStyles.startBtn, { backgroundColor: c }, startBtnShadow(c)]}>
-          <Text style={introStyles.startBtnText}>Empezar ejercicio</Text>
-        </Pressable>
+      <View style={footer}>
+        <Button label="Empezar ejercicio" run={onStart} />
       </View>
     </SafeAreaView>
-  );
-}
-
-function MetaChip({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <View style={metaStyles.chip}>
-      <Text style={[metaStyles.value, { color }]}>{value}</Text>
-      <Text style={metaStyles.label}>{label}</Text>
-    </View>
   );
 }
 
@@ -959,153 +709,83 @@ function ExerciseResult({ exercise, result, newAchievements, livesNote, calibrat
   onContinue: () => void;
   onRetry: () => void;
 }) {
-  const c = exercise.color;
+  const { paper, tint } = useAppearance();
   const { owned, consume } = useRewardsStore();
   const { addXP } = useProfileStore();
   const hasDoubleXp = result.xpEarned > 0 && owned.includes('pw-xp2x') && result.passed;
   const [xp2xActivated, setXp2xActivated] = React.useState(false);
-
-  const heroShadow = (color: string) => Platform.select({
-    web: { boxShadow: `0 20px 50px ${color}66` } as any,
-    default: { shadowColor: color, shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.4, shadowRadius: 50, elevation: 8 },
-  }) ?? {};
-  const continueShadow = (color: string) => Platform.select({
-    web: { boxShadow: `0 6px 16px ${color}66` } as any,
-    default: { shadowColor: color, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 16, elevation: 4 },
-  }) ?? {};
   const [showBanner, setShowBanner]           = React.useState(false);
   const [achievementIdx, setAchievementIdx]   = React.useState(0);
   const [showAchievement, setShowAchievement] = React.useState(newAchievements.length > 0);
-  const heroOpacity = useSharedValue(0);
-  const heroY       = useSharedValue(20);
-  const heroScale   = useSharedValue(0.95);
 
   React.useEffect(() => {
-    const t = setTimeout(() => {
-      heroOpacity.value = withTiming(1, { duration: 500 });
-      heroY.value       = withTiming(0, { duration: 500 });
-      heroScale.value   = withTiming(1, { duration: 500 });
-    }, 150);
-    // Delay banner until hero animation settles
     const b = setTimeout(() => { if (result.passed && result.xpEarned > 0) setShowBanner(true); }, 800);
-    return () => { clearTimeout(t); clearTimeout(b); };
+    return () => clearTimeout(b);
   }, []);
 
-  const heroStyle = useAnimatedStyle(() => ({
-    opacity:   heroOpacity.value,
-    transform: [{ translateY: heroY.value }, { scale: heroScale.value }],
-  }));
-
   return (
-    <SafeAreaView style={[resultStyles.safe, { backgroundColor: COLORS.canvas }]}>
-      <ScrollView contentContainerStyle={resultStyles.scroll} showsVerticalScrollIndicator={false}>
-        <Animated.View style={[resultStyles.hero, heroStyle]}>
-          <View style={[resultStyles.heroCircle, { backgroundColor: result.passed ? c : '#9CA3AF' }, heroShadow(result.passed ? c : '#9CA3AF')]}>
-            <MascotChar which={result.passed ? 'joy' : 'focus'} expression={result.passed ? 'happy' : 'wow'} motion={result.passed ? 'celebrate' : 'coach'} size={90} breathing={false} blinking={false} />
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: paper }}>
+      <ScrollView contentContainerStyle={frame}>
+        <View style={[u.between, { paddingHorizontal: 18, minHeight: 132, overflow: 'hidden', borderRadius: 26 }]}>
+          <Daylight tone={result.passed ? 'estuary' : 'dusk'} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={u.label}>{exercise.title}</Text>
+            <Text accessibilityRole="header" style={u.h2}>
+              {result.headline ?? (result.passed ? 'Ejercicio completado' : 'Casi. Inténtalo otra vez')}
+            </Text>
           </View>
-          <Text style={[resultStyles.heroLabel, { color: c }]}>
-            {result.passed ? '¡Completado!' : 'Revisa tu intento'}
-          </Text>
-          <Text style={resultStyles.heroTitle}>
-            {result.headline ?? (result.passed ? '¡Bien hecho!' : 'Casi, inténtalo de nuevo')}
-          </Text>
-        </Animated.View>
+          <Guide name={exercise.mascot} size={92} mood={result.passed ? 'success' : 'retry'} />
+        </View>
 
-        <View style={resultStyles.statsGrid}>
-          {result.stats.map((s, i) => (
-            <StatCard key={i} stat={s} delay={200 + i * 80} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {result.stats.map((s) => (
+            <View key={s.label} style={[u.card, { flexGrow: 1, flexBasis: '45%', padding: 16, gap: 2 }]}>
+              <Text style={u.h2}>
+                {s.value}<Text style={u.note}> {s.unit}</Text>
+              </Text>
+              <Text style={u.note}>{s.label}</Text>
+            </View>
           ))}
         </View>
 
-        {livesNote ? (
-          <View style={resultStyles.livesNote}>
-            <Ionicons name="heart" size={18} color="#EF4444" />
-            <Text style={resultStyles.livesNoteText}>{livesNote}</Text>
-          </View>
-        ) : null}
-
-        {calibration ? (
-          <View
-            style={[
-              resultStyles.calibNote,
-              calibration.met ? resultStyles.calibOk : resultStyles.calibMiss,
-            ]}
-          >
-            <Ionicons
-              name={calibration.met ? 'checkmark-circle' : 'compass-outline'}
-              size={18}
-              color={calibration.met ? '#15803D' : '#B45309'}
-            />
-            <Text
-              style={[
-                resultStyles.calibText,
-                { color: calibration.met ? '#14532D' : '#78350F' },
-              ]}
-            >
-              {calibration.message}
-            </Text>
-          </View>
-        ) : null}
-
-        {result.passed && result.xpEarned > 0 && !xp2xActivated && (
-          <View style={resultStyles.xpCard}>
-            <Ionicons name="flash" size={36} color="#78350F" />
-            <View style={{ flex: 1 }}>
-              <Text style={resultStyles.xpLabel}>Recompensa</Text>
-              <Text style={resultStyles.xpValue}>+{result.xpEarned} XP</Text>
-            </View>
+        {!!livesNote && <Text style={u.body}>{livesNote}</Text>}
+        {calibration && (
+          <View style={[u.row, { alignItems: 'flex-start' }]}>
+            <Ionicons name={calibration.met ? 'checkmark-circle' : 'compass-outline'} size={20} color={ink} />
+            <Text style={[u.body, { flex: 1 }]}>{calibration.message}</Text>
           </View>
         )}
 
-        {xp2xActivated && (
-          <View style={[resultStyles.xpCard, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-            <Ionicons name="sparkles" size={36} color="#D97706" />
-            <View style={{ flex: 1 }}>
-              <Text style={[resultStyles.xpLabel, { color: '#92400E' }]}>Multiplicador Activo</Text>
-              <Text style={[resultStyles.xpValue, { color: '#D97706' }]}>+{result.xpEarned * 2} XP (¡Duplicado con éxito!)</Text>
+        {result.passed && result.xpEarned > 0 && (
+          <View style={[u.card, { backgroundColor: tint, borderWidth: 0 }]}>
+            <View style={u.row}>
+              <Ionicons name="flash" size={24} color={ink} />
+              <Text style={u.h2}>+{xp2xActivated ? result.xpEarned * 2 : result.xpEarned} XP</Text>
             </View>
+            {hasDoubleXp && !xp2xActivated && (
+              <Button
+                secondary
+                icon="sparkles-outline"
+                label="Usar potenciador: XP × 2"
+                run={async () => {
+                  setXp2xActivated(true);
+                  consume('pw-xp2x');
+                  await addXP(result.xpEarned);
+                  // El XP duplicado también cuenta para la liga; si no, el
+                  // potenciador subiría el nivel pero no la clasificación.
+                  void useLeagueStore.getState().addXp(result.xpEarned);
+                }}
+              />
+            )}
           </View>
         )}
 
-        {hasDoubleXp && !xp2xActivated && (
-          <Pressable
-            onPress={async () => {
-              consume('pw-xp2x');
-              await addXP(result.xpEarned);
-              // El XP duplicado también cuenta para la liga; si no, el
-              // potenciador subiría el nivel pero no la clasificación.
-              void useLeagueStore.getState().addXp(result.xpEarned);
-              setXp2xActivated(true);
-            }}
-            style={resultStyles.doubleXpCard}
-          >
-            <LinearGradient
-              colors={['#FCD34D', '#F59E0B', '#D97706']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={resultStyles.doubleXpGradient}
-            >
-              <Ionicons name="sparkles" size={24} color="#fff" />
-              <View style={{ flex: 1 }}>
-                <Text style={resultStyles.doubleXpTitle}>¡POTENCIADOR XP x2 DISPONIBLE!</Text>
-                <Text style={resultStyles.doubleXpDesc}>Toca aquí para consumir tu potenciador y ganar +{result.xpEarned} XP extra (Total: {result.xpEarned * 2} XP).</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#fff" />
-            </LinearGradient>
-          </Pressable>
-        )}
-
-        {result.insight ? (
-          <View style={resultStyles.insightCard}>
-            <Ionicons name="bulb" size={36} color="#EAB308" />
-            <View style={{ flex: 1 }}>
-              <Text style={[resultStyles.insightLabel, { color: c }]}>Tip</Text>
-              <Text style={resultStyles.insightText}>{result.insight}</Text>
-            </View>
+        {!!result.insight && (
+          <View style={[u.row, { alignItems: 'flex-start' }]}>
+            <Ionicons name="bulb-outline" size={20} color={ink} />
+            <Text style={[u.body, { flex: 1 }]}>{result.insight}</Text>
           </View>
-        ) : null}
-
-        <View style={{ height: 110 }} />
+        )}
       </ScrollView>
 
       {showBanner && (
@@ -1125,92 +805,11 @@ function ExerciseResult({ exercise, result, newAchievements, livesNote, calibrat
         />
       )}
 
-      <View style={resultStyles.footer}>
-        <Pressable onPress={onRetry} style={resultStyles.retryBtn}>
-          <Text style={resultStyles.retryBtnText}>Repetir</Text>
-        </Pressable>
-        <Pressable onPress={onContinue} style={[resultStyles.continueBtn, { backgroundColor: c }, continueShadow(c)]}>
-          <Text style={resultStyles.continueBtnText}>Continuar ruta →</Text>
-        </Pressable>
+      <View style={[footer, { gap: 8 }]}>
+        <Button label="Continuar" run={onContinue} />
+        <Button secondary icon="refresh-outline" label="Repetir" run={onRetry} />
       </View>
     </SafeAreaView>
-  );
-}
-
-function CountingText({ value, delay }: { value: string | number; delay: number }) {
-  const [displayValue, setDisplayValue] = React.useState('0');
-
-  React.useEffect(() => {
-    const stringVal = String(value);
-    const numericVal = parseFloat(stringVal);
-    if (isNaN(numericVal)) {
-      setDisplayValue(stringVal);
-      return;
-    }
-
-    const isDecimal = stringVal.includes('.');
-    const decimalPlaces = isDecimal ? stringVal.split('.')[1].length : 0;
-    
-    let startTimestamp: number | null = null;
-    const duration = 800; // Animation duration in ms
-
-    let animationFrameId: number;
-    const step = (timestamp: number) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      
-      // Quadratic ease-out: f(t) = t * (2 - t)
-      const easeProgress = progress * (2 - progress);
-      const current = easeProgress * numericVal;
-      
-      setDisplayValue(current.toFixed(decimalPlaces));
-
-      if (progress < 1) {
-        animationFrameId = requestAnimationFrame(step);
-      } else {
-        setDisplayValue(stringVal);
-      }
-    };
-
-    const timeout = setTimeout(() => {
-      animationFrameId = requestAnimationFrame(step);
-    }, delay);
-
-    return () => {
-      clearTimeout(timeout);
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-      }
-    };
-  }, [value, delay]);
-
-  return <>{displayValue}</>;
-}
-
-function StatCard({ stat, delay }: { stat: BuiltResult['stats'][0]; delay: number }) {
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(15);
-
-  React.useEffect(() => {
-    const t = setTimeout(() => {
-      opacity.value    = withTiming(1, { duration: 400 });
-      translateY.value = withTiming(0, { duration: 400 });
-    }, delay);
-    return () => clearTimeout(t);
-  }, []);
-
-  const style = useAnimatedStyle(() => ({
-    opacity:   opacity.value,
-    transform: [{ translateY: translateY.value }],
-  }));
-
-  return (
-    <Animated.View style={[resultStyles.statCard, style]}>
-      <Text style={[resultStyles.statValue, { color: stat.color }]}>
-        <CountingText value={stat.value} delay={delay} /><Text style={resultStyles.statUnit}> {stat.unit}</Text>
-      </Text>
-      <Text style={resultStyles.statLabel}>{stat.label}</Text>
-    </Animated.View>
   );
 }
 
@@ -1356,241 +955,16 @@ function buildResult(exerciseId: ExerciseId, exercise: typeof EXERCISES[string],
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const introStyles = StyleSheet.create({
-  safe:       { flex: 1 },
-  header:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 },
-  backBtn:    { width: 40, height: 40, borderRadius: 12, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.border },
-  backIcon:   { fontSize: 20, color: COLORS.ink },
-  xpBadge:    { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, flexDirection: 'row', gap: 4, alignItems: 'center' },
-  xpText:     { fontFamily: FONTS.heading, fontSize: 12 },
-  scroll:     { padding: 20 },
-  titleBlock: { alignItems: 'center', marginBottom: 20 },
-  category:   { fontFamily: FONTS.headingSemi, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1.5 },
-  title:      { fontFamily: FONTS.heading, fontSize: 26, color: COLORS.ink, marginTop: 4, textAlign: 'center' },
-  demoWrap:   { marginBottom: 16, borderRadius: 18, overflow: 'hidden' },
-  metaRow:    { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  whyCard:    { backgroundColor: COLORS.white, borderRadius: 18, padding: 16, borderWidth: 1, marginBottom: 20, flexDirection: 'row', gap: 12 },
-  whyIcon:    { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  whyLabel:   { fontFamily: FONTS.headingSemi, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 },
-  whyText:    { fontFamily: FONTS.body, fontSize: 13, color: '#374151', lineHeight: 20 },
-  stepsTitle: { fontFamily: FONTS.heading, fontSize: 14, color: COLORS.ink, marginBottom: 12 },
-  step:       { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginBottom: 10 },
-  stepNum:    { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 },
-  stepNumText:{ fontFamily: FONTS.heading, fontSize: 12, color: '#fff' },
-  stepText:   { fontFamily: FONTS.body, fontSize: 14, color: COLORS.ink, flex: 1, lineHeight: 22 },
-  footer:     { padding: 16, paddingBottom: 28, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.surface },
-  startBtn:   { borderRadius: 16, paddingVertical: 15, alignItems: 'center' },
-  startBtnText:{ fontFamily: FONTS.heading, fontSize: 15, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
-  settingsCard: { backgroundColor: COLORS.white, borderRadius: 18, padding: 16, borderWidth: 1, marginBottom: 20, borderColor: COLORS.border },
-  settingsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-  settingsTitle: { fontFamily: FONTS.heading, fontSize: 15, textTransform: 'uppercase', letterSpacing: 0.8 },
-  settingSection: { marginBottom: 12 },
-  settingTextRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  settingLabel: { fontFamily: FONTS.headingSemi, fontSize: 12, color: COLORS.ink },
-  settingValue: { fontFamily: FONTS.heading, fontSize: 13 },
-  settingDesc: { fontFamily: FONTS.body, fontSize: 11, color: COLORS.muted, marginTop: 6, lineHeight: 15 },
-  pillRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 4 },
-  pillScrollRow: { flexDirection: 'row', gap: 6, paddingVertical: 4 },
-  pill: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', minWidth: 50 },
-  pillText: { fontFamily: FONTS.headingSemi, fontSize: 11 },
-  memoryExplainerCard: {
-    backgroundColor: '#FAF5FF',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#E9D5FF',
-    marginTop: 8,
-    marginBottom: 20,
-  },
-  memoryExplainerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  memoryExplainerTitle: {
-    fontFamily: FONTS.heading || 'System',
-    fontSize: 13,
-    color: '#6D28D9',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  memoryExplainerText: {
-    fontFamily: FONTS.body || 'System',
-    fontSize: 12.5,
-    color: '#5B21B6',
-    lineHeight: 18,
-  },
-});
-
-const metaStyles = StyleSheet.create({
-  chip:  { flex: 1, backgroundColor: COLORS.white, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
-  value: { fontFamily: FONTS.heading, fontSize: 12, textAlign: 'center' },
-  label: { fontFamily: FONTS.headingSemi, fontSize: 9, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 2, textAlign: 'center' },
-});
-
-const resultStyles = StyleSheet.create({
-  safe:         { flex: 1, backgroundColor: COLORS.canvas },
-  scroll:       { padding: 20, paddingTop: 40 },
-  hero:         { alignItems: 'center', marginBottom: 24 },
-  heroCircle:   { width: 130, height: 130, borderRadius: 65, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  heroLabel:    { fontFamily: FONTS.headingSemi, fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4 },
-  heroTitle:    { fontFamily: FONTS.heading, fontSize: 26, color: COLORS.ink, textAlign: 'center' },
-  statsGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-  statCard:     { flex: 1, minWidth: '44%', backgroundColor: COLORS.white, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: COLORS.border },
-  statValue:    { fontFamily: FONTS.heading, fontSize: 22, color: COLORS.ink },
-  statUnit:     { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },
-  statLabel:    { fontFamily: FONTS.headingSemi, fontSize: 10, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 4 },
-  xpCard:       { backgroundColor: '#FEF3C7', borderWidth: 1.5, borderColor: '#FCD34D', borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  xpLabel:      { fontFamily: FONTS.headingSemi, fontSize: 10, color: '#92400E', textTransform: 'uppercase', letterSpacing: 1 },
-  xpValue:      { fontFamily: FONTS.heading, fontSize: 20, color: '#78350F' },
-  insightCard:  { backgroundColor: COLORS.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: COLORS.border, flexDirection: 'row', gap: 12 },
-  livesNote:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, backgroundColor: '#FEF2F2', borderRadius: 14, borderWidth: 1, borderColor: '#FECACA', paddingVertical: 10, paddingHorizontal: 14 },
-  livesNoteText: { fontFamily: FONTS.headingSemi, fontSize: 13, color: '#991B1B' },
-  calibNote:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16, borderRadius: 14, borderWidth: 1, paddingVertical: 11, paddingHorizontal: 14 },
-  calibOk:       { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
-  calibMiss:     { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-  calibText:     { flex: 1, fontFamily: FONTS.body, fontSize: 12.5, lineHeight: 17 },
-  insightLabel: { fontFamily: FONTS.headingSemi, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 },
-  insightText:  { fontFamily: FONTS.body, fontSize: 13, color: '#374151', lineHeight: 20 },
-  footer:       { padding: 16, paddingBottom: 28, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.surface, flexDirection: 'row', gap: 10 },
-  retryBtn:     { paddingHorizontal: 18, paddingVertical: 14, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border, backgroundColor: COLORS.white },
-  retryBtnText: { fontFamily: FONTS.heading, fontSize: 13, color: COLORS.ink, textTransform: 'uppercase', letterSpacing: 0.5 },
-  continueBtn:  { flex: 1, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
-  continueBtnText:{ fontFamily: FONTS.heading, fontSize: 14, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
-  doubleXpCard: {
-    borderRadius: 18,
-    overflow: 'hidden',
-    marginBottom: 14,
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  doubleXpGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    gap: 12,
-  },
-  doubleXpTitle: {
-    fontFamily: FONTS.headingBold || 'System',
-    fontSize: 12,
-    color: '#fff',
-    letterSpacing: 0.8,
-  },
-  doubleXpDesc: {
-    fontFamily: FONTS.body || 'System',
-    fontSize: 11,
-    color: '#fff',
-    marginTop: 2,
-    lineHeight: 16,
-  },
-});
-
-const limitStyles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  limitCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.8)',
-    padding: 24,
-    width: '100%',
-    maxWidth: 360,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  mascotContainer: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: '#EFF6FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 1.5,
-    borderColor: '#DBEAFE',
-  },
-  limitTitle: {
-    fontFamily: FONTS.heading || 'System',
-    fontSize: 22,
-    color: '#1E3A8A',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  limitText: {
-    fontFamily: FONTS.body || 'System',
-    fontSize: 14,
-    color: '#4B5563',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  limitTip: {
-    fontFamily: FONTS.bodyLight || 'System',
-    fontSize: 12.5,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 20,
-    paddingHorizontal: 8,
-  },
-  upgradeBtn: {
-    width: '100%',
-    borderRadius: 16,
-    overflow: 'hidden',
-    marginBottom: 10,
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  gradientBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-  },
-  upgradeText: {
-    fontFamily: FONTS.heading || 'System',
-    fontSize: 13,
-    color: '#fff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  closeBtn: {
-    width: '100%',
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(243, 244, 246, 0.8)',
-  },
-  closeText: {
-    fontFamily: FONTS.headingSemi || 'System',
-    fontSize: 12,
-    color: '#4B5563',
-  },
-});
+const frame = {
+  width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32, gap: 18,
+} as const;
+const footer = { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 } as const;
 
 const aiStyles = StyleSheet.create({
   helpBar: { backgroundColor: '#f9f8f2', borderTopColor: '#dedfd5', borderTopWidth: 1 },
   open: { minHeight: 46, flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingVertical: 6,
     justifyContent: 'center', alignItems: 'center', gap: 7 },
-  title: { color: '#123e34', fontSize: 15, fontWeight: '600' },
-  note: { color: '#586962', fontSize: 12 },
+  title: { color: '#123e34', fontSize: 15, fontFamily: font.bodyBold },
+  note: { color: '#586962', fontSize: 12, fontFamily: font.bodyLight },
   chat: { flex: 1, backgroundColor: '#f9f8f2' },
 });

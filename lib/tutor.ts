@@ -47,6 +47,7 @@ export function tutorError(error: unknown) {
   const message = error instanceof Error ? error.message : '';
   if (/estado 402\b/.test(message)) return 'La conversación requiere Premium. Puedes seguir con las pistas gratuitas.';
   if (/estado 429.*diario/.test(message)) return 'Has usado las 10 consultas de hoy. Se renuevan a las 00:00 UTC. Puedes seguir con la guía local.';
+  if (/estado 429.*cupo/.test(message)) return 'El cupo de IA de hoy se ha agotado. Se renueva a las 00:00 UTC. Puedes seguir con la guía local.';
   if (/estado 429\b/.test(message)) return 'Llegaste al límite de consultas de esta hora. Puedes seguir con la guía local.';
   if (/estado (401|403)\b|iniciar sesión|sesión expirada/.test(message)) return 'Vuelve a iniciar sesión para consultar al tutor. La guía local sigue disponible.';
   if (/estado 503\b/.test(message)) return 'El tutor con IA está temporalmente fuera de servicio. Usa la guía local mientras tanto.';

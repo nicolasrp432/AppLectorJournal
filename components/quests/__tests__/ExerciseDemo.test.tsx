@@ -10,6 +10,7 @@ jest.mock('../ui', () => ({
 }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'Gradient' }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../VideoLesson', () => ({ VideoLesson: 'Film' }));
 jest.mock('../HintDiagram', () => ({ HintDiagram: () => null }));
 jest.mock('../VisualSymbol', () => ({ SymbolView: 'Shape' }));
 
@@ -83,4 +84,28 @@ it('pausa la demostración, la reanuda y avisa al lector sin duplicar la ayuda',
   expect(onVisibility.mock.calls).toEqual([[true], [false]]);
   expect(onOpen).toHaveBeenCalledTimes(1);
   expect(screen()).toContain(start);
+});
+
+it('ofrece el vídeo junto al ejemplo y pausa el ejercicio mientras se ve', () => {
+  const onVisibility = jest.fn();
+  act(() => {
+    tree = create(<ExerciseDemo id="schulte" onVisibility={onVisibility} />);
+  });
+  const film = tree.root.findByType('Film');
+  expect(film.props.run).toBeUndefined();
+  act(() => film.props.onVisibilityChange(true));
+  expect(onVisibility).toHaveBeenLastCalledWith(true);
+  act(() => tree.update(<ExerciseDemo id="baseline" />));
+  expect(tree.root.findAllByType('Film')).toHaveLength(0);
+});
+
+it('ofrece el vídeo junto al ejemplo, salvo donde contaría la solución', () => {
+  act(() => {
+    tree = create(<ExerciseDemo id="maleta" />);
+  });
+  expect(tree.root.findAllByType('Film')).toHaveLength(1);
+  act(() => tree.update(<ExerciseDemo id="maleta" spoils />));
+  expect(tree.root.findAllByType('Film')).toHaveLength(0);
+  tap(start);
+  expect(screen()).toContain('Ejemplo');
 });

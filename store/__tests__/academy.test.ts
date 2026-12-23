@@ -25,6 +25,7 @@ test('la clase de atención comparte identidad entre la ruta y la academia', () 
     'El objetivo',
     'Lee el aviso',
     'Comprueba',
+    'Otro caso',
     'Tu turno',
   ]);
   const film = readFileSync(join(__dirname, '../../public', attention.src));
