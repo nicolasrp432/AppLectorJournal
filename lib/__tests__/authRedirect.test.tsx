@@ -61,7 +61,7 @@ test.each([
   ['solo con access_token', { type: 'success', url: `${back}#access_token=a` }, 'No se completó'],
   [
     'con un rechazo en ? y #',
-    { type: 'success', url: `${back}?error=access_denied#error=access_denied` },
+    { type: 'success', url: `${back}/?error=access_denied#error=access_denied&sb=` },
     'access_denied',
   ],
   ['al cerrar el navegador', { type: 'cancel' }, 'No se completó'],
@@ -116,7 +116,7 @@ test('Expo Router ignora el retorno de Google y respeta los demás enlaces', () 
   const go = (path: string, initial = false) => redirectSystemPath({ path, initial });
   expect(go(`${back}#${tokens}`)).toBe('');
   expect(go(`exp://192.168.1.2:8081/--/google-auth#${tokens}`)).toBe('');
-  expect(go(`${back}?error=access_denied`, true)).toBe('/');
+  expect(go(`${back}/?error=access_denied#error=access_denied&sb=`, true)).toBe('/');
   expect(go(`lectorapp://reset-password#${tokens}`)).toBe(`lectorapp://reset-password#${tokens}`);
   expect(go('lectorapp://otra?volver=google-auth')).toBe('lectorapp://otra?volver=google-auth');
 });
