@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -9,7 +9,7 @@ import { academyLessons, lessonTime } from '../../constants/lessons';
 import { moduleTones, type ModuleId } from '../../constants/course';
 import { useAcademyStorage } from '../../store/useAcademy';
 import { Guide } from './Guide';
-import { LessonThumb } from './LessonThumb';
+import { LessonThumb, plate } from './LessonThumb';
 import { Link, Meter, Reveal, font, ink, sub, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 import { useCourse } from './useCourse';
@@ -30,7 +30,8 @@ function NextLesson({ course, wide }: { course: Course; wide: boolean }) {
     : second
       ? 'Seguir desde ' + lessonTime(second)
       : 'Ver clase';
-  const size = wide ? 270 : Math.min(158, width < 360 ? 92 : width * 0.38);
+  const art = plate(lesson, true);
+  const size = wide ? (art ? 150 : 270) : Math.min(158, width < 360 ? 92 : width * 0.38);
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,7 +41,7 @@ function NextLesson({ course, wide }: { course: Course; wide: boolean }) {
         borderRadius: 32,
         overflow: 'hidden',
         backgroundColor: tone.deep,
-        minHeight: wide ? 350 : 306,
+        minHeight: wide ? 380 : art ? 350 : 306,
         justifyContent: 'flex-end',
         padding: wide ? 44 : 22,
         opacity: pressed ? 0.93 : 1,
@@ -52,15 +53,34 @@ function NextLesson({ course, wide }: { course: Course; wide: boolean }) {
         end={{ x: 1, y: 0 }}
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
       />
-      <View
-        style={{
-          position: 'absolute',
-          right: wide ? 90 : -4,
-          top: wide ? 42 : 14,
-        }}
-      >
-        <Guide name={lesson.guide.toLowerCase() as MascotKey} size={size} />
-      </View>
+      {art && (
+        <>
+          <Image
+            source={art}
+            accessible={false}
+            resizeMode="cover"
+            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+          />
+          <LinearGradient
+            colors={[tone.deep + 'F5', tone.deep + (wide ? 'B8' : 'D1'), tone.deep + '00']}
+            locations={wide ? [0, 0.45, 0.85] : [0, 0.52, 0.94]}
+            start={wide ? { x: 0, y: 0.6 } : { x: 0, y: 1 }}
+            end={wide ? { x: 0.95, y: 0.4 } : { x: 0, y: 0 }}
+            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+          />
+        </>
+      )}
+      {(wide || !art) && (
+        <View
+          style={{
+            position: 'absolute',
+            right: wide ? (art ? 44 : 90) : -4,
+            ...(art ? { bottom: 26 } : { top: wide ? 42 : 14 }),
+          }}
+        >
+          <Guide name={lesson.guide.toLowerCase() as MascotKey} size={size} />
+        </View>
+      )}
       <View style={{ gap: wide ? 10 : 7, maxWidth: wide ? 540 : undefined }}>
         <Text style={{ color: tone.accent, fontFamily: font.bodyBold, fontSize: 14 }}>
           {!course.next
@@ -78,7 +98,7 @@ function NextLesson({ course, wide }: { course: Course; wide: boolean }) {
             fontSize: wide ? 52 : 32,
             lineHeight: wide ? 56 : 36,
             letterSpacing: wide ? -2 : -1.1,
-            maxWidth: wide ? undefined : '78%',
+            maxWidth: wide || art ? undefined : '78%',
           }}
         >
           {lesson.title}

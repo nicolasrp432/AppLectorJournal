@@ -28,6 +28,8 @@ test.each(academyLessons.map((l) => [l.slug, l] as const))(
     // The voice, the music and the effects travel inside the film.
     expect(film.includes('mp4a')).toBe(true);
     expect(statSync(file(lesson.poster!)).size).toBeGreaterThan(5000);
+    for (const cover of ['.webp', '-grande.webp'])
+      expect(statSync(file(lesson.src.replace('.mp4', cover))).size).toBeGreaterThan(5000);
 
     const starts = lesson.cues!.map((c) => c.at);
     expect(starts[0]).toBe(0);

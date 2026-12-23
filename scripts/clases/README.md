@@ -32,3 +32,12 @@ Cada render escribe el `.mp4`, la portada `.jpg` y los subtítulos `.vtt` en `pu
 Graba las frases del guion en orden, saca la transcripción con tiempos y ejecuta `voz.py`. Los capítulos, los subtítulos y los cortes se ajustan solos. Si el montaje corta sobre una palabra que ya no se dice, el render se detiene y dice cuál.
 
 La voz actual es «Laura» (español de España) de ElevenLabs, modelo `eleven_v4`.
+
+## Portadas de la Academia
+
+`public/clases/<clase>.webp` (480 px) y `<clase>-grande.webp` (1280 px) son la lámina `a` de cada clase, reducida. Si cambias esa lámina, vuelve a generarlas:
+
+```sh
+ffmpeg -y -i scripts/clases/laminas/la-promesa-a.webp -vf scale=480:270 -quality 80 public/clases/la-promesa.webp
+ffmpeg -y -i scripts/clases/laminas/la-promesa-a.webp -vf scale=1280:720 -quality 82 public/clases/la-promesa-grande.webp
+```

@@ -1,5 +1,5 @@
 /* global __dirname */
-// node scripts/clases/render.cjs [slug …] [--sheet dir] [--work dir]
+// node scripts/clases/render.cjs [slug …] [--sheet dir] [--work dir] [--posters]
 // Draws the Academy films, mixes their sound and writes video, poster and captions to
 // public/clases. Needs Playwright, ffmpeg and the sounds of sonido.py. See README.md.
 const { chromium } = require('playwright');
@@ -14,6 +14,7 @@ const root = path.join(__dirname, '../..');
 const out = path.join(root, 'public/clases');
 const args = process.argv.slice(2);
 const take = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+const posters = args.includes('--posters') && args.splice(args.indexOf('--posters'), 1);
 const sheet = take('--sheet'), work = take('--work') ?? path.join(os.tmpdir(), 'clases');
 const stamp = (t) => new Date(Math.round(t * 1000)).toISOString().slice(11, 23);
 const json = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
@@ -58,6 +59,12 @@ function loudness(slug) {
     for (const [i, [a, b]] of plan.shots.entries()) await shot(a + (b - a) * 0.8, { path: path.join(sheet, `${slug}-${String(i).padStart(2, '0')}.jpg`), quality: 80 });
     await page.close(); console.log(slug, plan.shots.length, 'planos');
   }
+  // The end of the first shot, when the whole title has been said.
+  async function poster(slug) {
+    const film = await open(slug);
+    await film.shot(film.plan.shots[0][1] - 0.12, { path: path.join(out, slug + '.jpg'), quality: 82 }); await film.page.close();
+    return film;
+  }
   // A film is drawn in slices, so four pages can share one lesson.
   async function slice(job) {
     const { slug, i, from, to } = job, file = path.join(work, `${slug}.${i}.mp4`);
@@ -70,9 +77,7 @@ function loudness(slug) {
     if (--job.film.left === 0) await finish(slug, job.film.n);
   }
   async function finish(slug, n) {
-    const { page, plan, shot, cues, seconds } = await open(slug), base = path.join(out, slug), mix = path.join(work, slug + '.wav');
-    const [from, to] = plan.shots[0]; // late in the title shot, once every word has landed
-    await shot(from + (to - from) * 0.8, { path: base + '.jpg', quality: 82 }); await page.close();
+    const base = path.join(out, slug), mix = path.join(work, slug + '.wav'), { cues, seconds } = await poster(slug);
     execFileSync('python3', [path.join(__dirname, 'mezcla.py'), slug, work], { stdio: 'inherit' });
     const list = path.join(work, slug + '.txt'); fs.writeFileSync(list, Array.from({ length: n }, (_, i) => `file '${slug}.${i}.mp4'`).join('\n'));
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-i', mix, '-map', '0:v', '-map', '1:a', '-vf', 'hqdn3d=1.5:1.5:5:5', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-pix_fmt', 'yuv420p', '-g', '90', '-c:a', 'aac', '-b:a', '112k', '-shortest', '-movflags', '+faststart', base + '.mp4'], { stdio: 'inherit' });
@@ -81,7 +86,7 @@ function loudness(slug) {
     for (let i = 0; i < n; i++) fs.unlinkSync(path.join(work, `${slug}.${i}.mp4`));
     console.log(slug, seconds + ' s', (fs.statSync(base + '.mp4').size / 1e6).toFixed(1) + ' MB');
   }
-  const jobs = sheet ? slugs.map((slug) => () => stills(slug).catch((e) => { console.error(e.message.split('\n')[0]); process.exitCode = 1; })) : slugs.flatMap((slug) => {
+  const jobs = posters ? slugs.map((slug) => () => poster(slug)) : sheet ? slugs.map((slug) => () => stills(slug).catch((e) => { console.error(e.message.split('\n')[0]); process.exitCode = 1; })) : slugs.flatMap((slug) => {
     const total = Math.round(times[slug].seconds * FPS), n = PAGES, film = { left: n, n };
     return Array.from({ length: n }, (_, i) => () => slice({ slug, i, film, from: Math.round((total * i) / n), to: Math.round((total * (i + 1)) / n) }));
   });
