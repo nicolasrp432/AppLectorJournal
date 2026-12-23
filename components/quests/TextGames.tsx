@@ -15,6 +15,8 @@ import {
 import { Coach } from './Coach';
 import { Countdown } from './Countdown';
 import { LevelPicker } from './LevelPicker';
+import { VideoLesson } from './VideoLesson';
+import { exerciseFilms } from '../../constants/lessons';
 import { isLevel, maxLevel } from '../../lib/levels';
 import { Button, Link, Reveal, font, ink, serif, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
@@ -150,6 +152,7 @@ function Session({ game, initialLevel = 1, best = 0, onWin, onExit, onTutor }: P
   const { paper, accent } = useAppearance();
   const reduced = useReduced();
   const memory = game === 'intruder';
+  const film = exerciseFilms[game];
   const playing = stage !== 'intro' && stage !== 'finish';
   const { total, required } = goal(game, level);
   const trial = trials[index];
@@ -229,6 +232,7 @@ function Session({ game, initialLevel = 1, best = 0, onWin, onExit, onTutor }: P
                   label={memory ? 'Leer la primera historia' : 'Empezar'}
                   run={() => start(level)}
                 />
+                {film && <VideoLesson lesson={film} run={() => start(level)} />}
               </>
             ) : stage === 'finish' ? (
               <>

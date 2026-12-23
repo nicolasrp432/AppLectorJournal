@@ -136,6 +136,10 @@ const FX = {
     for (let i = 0; i < 7; i++) { const a = i * 0.9 + t * 0.055 + hash(i), l = 1500, w = 0.07 + hash(i + 5) * 0.07, r = g.createRadialGradient(sx, sy, 20, sx, sy, 900); r.addColorStop(0, '#ffdca0'); r.addColorStop(1, '#ffdca000'); g.globalAlpha = 0.13 + 0.05 * Math.sin(t * 0.9 + i * 2); g.fillStyle = r; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a - w) * l, sy + Math.sin(a - w) * l); g.lineTo(sx + Math.cos(a + w) * l, sy + Math.sin(a + w) * l); g.fill(); }
     g.globalAlpha = 1;
   },
+  confeti(g, t) {
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 46; i++) { const s = 0.6 + hash(i) * 0.9, x = hash(i + 5) * 1320 - 20 + Math.sin(t * 1.6 + i) * 30, y = (hash(i + 70) * 820 + t * 150 * s) % 820 - 40; g.save(); g.translate(x, y); g.rotate(t * 2.4 * s + i); g.scale(1, Math.cos(t * 5 * s + i)); g.fillStyle = ['#F08D48', '#FBF3E0', '#8FDCFF', '#F5C64C'][i % 4]; g.fillRect(-6 * s, -10 * s, 12 * s, 20 * s); g.restore(); }
+  },
   lluvia(g, t) {
     g.globalCompositeOperation = 'screen'; g.strokeStyle = '#cfe6ef'; g.lineCap = 'round';
     for (let i = 0; i < 90; i++) { const s = 0.7 + hash(i) * 0.9, y = ((hash(i + 6) * 900 + t * 1250 * s) % 900) - 90, x = hash(i + 12) * 1400 - y * 0.16; g.globalAlpha = 0.22 + hash(i + 2) * 0.3; g.lineWidth = 1.4 + s; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 8 * s, y + 50 * s); g.stroke(); }
@@ -217,16 +221,33 @@ const TR = {
     b.clip = `polygon(-60% 0,${x(3) - 2}% 0,${x(3) - 22}% 100%,-60% 100%)`;
     bars.forEach((e, i) => { const l = x(3 - 0) - 2, r = x([2, 1, 0][i]); e.style.cssText = `position:absolute;inset:0;z-index:${58 - i};background:${['var(--ac)', '#FBF3E0', 'var(--deep)'][i]};clip-path:polygon(${l}% 0,${r + 7}% 0,${r - 13}% 100%,${l - 20}% 100%)`; });
   } },
+  // The old shot closes to a square, like one cell of a table, and the new one opens from it.
+  forma: { d: 0.75, sound: 'aire', run(a, b, k, s) {
+    const e = inOut(k), x = (s.x ?? 0.5) * 100, y = (s.y ?? 0.5) * 100, i = [y - 9, 100 - x - 5, 100 - y - 9, x - 5].map((v) => Math.max(0, mix(v, -14, e)));
+    b.clip = `inset(${i.map((v) => v.toFixed(2) + '%').join(' ')} round ${mix(26, 60, e)}px)`; a.move = `scale(${1 - 0.08 * e})`; a.shade = 0.5 * e;
+    ring.style.cssText = `position:absolute;z-index:60;top:${i[0]}%;right:${i[1]}%;bottom:${i[2]}%;left:${i[3]}%;margin:-14px;border:14px solid var(--ac);border-radius:${mix(34, 70, e)}px;opacity:${clamp((1 - k) * 5)}`;
+  } },
+  // An eyelid: shuts over the old shot and opens on the new one.
+  parpadeo: { d: 0.62, sound: 'aire2', run(a, b, k) {
+    const lid = (v) => `ellipse(${mix(62, 90, v)}% ${Math.max(0, mix(0, 76, v))}% at 50% 50%)`;
+    a.clip = lid(1 - inOut(clamp(k / 0.46))); b.clip = k < 0.5 ? 'circle(0)' : lid(inOut(clamp((k - 0.5) / 0.5)));
+  } },
+  persiana: { d: 0.75, sound: 'papel', run(a, b, k) {
+    const n = 8, h = 100 / n, open = Array.from({ length: n }, (_, i) => h * inOut(clamp(k * 1.6 - i * 0.075)));
+    const slats = (from, to) => `polygon(${open.map((o, i) => { const y = i * h, p = from(o), r = to(o); return `0% ${y + p}%,100% ${y + p}%,100% ${y + r}%,0% ${y + r}%,0% ${y + p}%`; }).join(',')},0% 0%)`;
+    b.clip = slats(() => 0, (o) => o + 0.05);
+    edge.style.cssText = `position:absolute;inset:0;z-index:59;background:var(--ac);clip-path:${slats((o) => o, (o) => Math.min(h, o + (o > 0 && o < h ? 1.6 : 0)))}`;
+  } },
 };
 let ring, edge, bars;
 const brand = (m, s) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="${m.base}"/><g transform="translate(-1 3)">${m.leaves.map(([f, d]) => `<path d="${d}" fill="${f}"/>`).join('')}</g></svg>`;
 
 // ── The film ──────────────────────────────────────────────────────────────────────────────
 const HUES = { origen: ['#2B1A15', '#FFBE8F', '#A3482B'], ojos: ['#0D2733', '#8FDCFF', '#1C6B86'], bases: ['#0D2B23', '#D7FF3F', '#1F6B52'], mejor: ['#231A3D', '#D3BCFF', '#5B3FA6'], maximo: ['#331320', '#FFA9B8', '#96324F'] };
-window.start = async ({ slug, title, module, cues, chapters, seconds, voice, level, plates, mark }) => {
+window.start = async ({ slug, title, module, cues, chapters, seconds, voice, level, plates, mark, section = 'Academia' }) => {
   const [bg, ac, deep] = HUES[module], root = document.getElementById('film');
   root.style.cssText = `--bg:${bg};--ac:${ac};--mk:${module === 'bases' ? '#D7FF3F' : ac};--sf:#ffffff12;--deep:${deep};--ink:${deep}`;
-  film = { ticks: [], title, sfx: [], hits: [], amb: [], bg, deep, tint: [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16) / 255), level: (t) => level[Math.min(level.length - 1, Math.max(0, Math.round(t * 30)))] ?? 0 };
+  film = { ticks: [], title, section, sfx: [], hits: [], amb: [], hush: [], bg, deep, tint: [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16) / 255), level: (t) => level[Math.min(level.length - 1, Math.max(0, Math.round(t * 30)))] ?? 0 };
   const stage = div('inset:0', '', 'abs', root);
   ring = div('opacity:0', '', 'abs', stage); edge = div('opacity:0', '', 'abs', stage); bars = [0, 1, 2].map(() => div('opacity:0', '', 'abs', stage));
   const images = {};
@@ -263,10 +284,11 @@ window.start = async ({ slug, title, module, cues, chapters, seconds, voice, lev
     if (s.g) { if (s.s) s.sync = s.s.map((w) => Math.max(0.05, find(s.cue, w) - s.t0 - 0.02)); graphic(s, n % 2 ? 1 : -1); } else { s.meta = VIDA[`${slug}-${key}`] ?? {}; plate(s); const amb = s.rain ? 'lluvia' : s.meta.amb; if (amb) film.amb.push({ t0: s.t0, t1: s.t1, name: amb }); }
     if (s.reloj || s.g?.[2] === 'ask') film.amb.push({ t0: (voice[s.cue].at(-1)[2]) + 0.2, t1: s.t1 - 0.1, name: 'reloj' });
     if (s.guide) { S = { el: s.el, at: s.t0, len: s.t1 - s.t0 }; S0 = (d) => s.t0 + d; guide(s.guide, s.gx ?? 960, s.gy ?? 330, s.gs ?? 230, 0.35, (s.gx ?? 960) > 640 ? -1 : 1); }
+    if (s.hush) film.hush.push([s.t0, s.t0 + s.hush]); // the music holds its breath
     (s.t ?? []).forEach((o) => words(s, o));
   });
   // Brand on the first seconds, then the name of each chapter.
-  const logo = div('left:56px;top:46px;display:flex;align-items:center;gap:14px;font-size:25px;font-weight:700;letter-spacing:-.02em;z-index:80;text-shadow:0 2px 12px #0008', `${brand(mark, 46)}<span>Lector<span style="font-weight:400">App</span></span><span style="font-weight:400;opacity:.8">Academia</span>`, 'abs', root);
+  const logo = div('left:56px;top:46px;display:flex;align-items:center;gap:14px;font-size:25px;font-weight:700;letter-spacing:-.02em;z-index:80;text-shadow:0 2px 12px #0008', `${brand(mark, 46)}<span>Lector<span style="font-weight:400">App</span></span><span style="font-weight:400;opacity:.8">${section}</span>`, 'abs', root);
   run(logo, [{ opacity: 0, transform: 'translateY(-24px)' }, { opacity: 1, transform: 'none' }], 0.15, 0.6);
   const bye = logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, delay: Math.min(4200, (cues[1].at - 0.4) * 1000), fill: 'forwards' }); bye.pause();
   chapters.slice(1).forEach((c, i) => {
@@ -291,10 +313,10 @@ window.start = async ({ slug, title, module, cues, chapters, seconds, voice, lev
     stage.style.transform = q > 0.02 ? `translate(${Math.sin(t * 95) * 7 * q}px,${Math.cos(t * 83) * 6 * q}px) scale(${1 + 0.014 * q})` : 'none';
   };
   window.seek(0); await document.fonts.ready;
-  return { sfx: film.sfx.sort((a, b) => a.t - b.t), amb: film.amb, shots: shots.map((s) => [+s.t0.toFixed(2), +s.t1.toFixed(2), s.tr, s.cue]) };
+  return { sfx: film.sfx.sort((a, b) => a.t - b.t), amb: film.amb, hush: film.hush, shots: shots.map((s) => [+s.t0.toFixed(2), +s.t1.toFixed(2), s.tr, s.cue]) };
 };
 kinds.fin = (name, mark) => {
   const m = div('left:565px;top:120px;width:150px;height:150px', brand(mark, 150)); pop(m, 0.15, 0.7);
-  center('Ahora, *practica*', 306, 92, { delay: 0.35 }); center('LectorApp Academia', 424, 32, { delay: 0.55, weight: 500, color: '#ffffffc4' });
+  center('Ahora, *practica*', 306, 92, { delay: 0.35 }); center('LectorApp ' + film.section, 424, 32, { delay: 0.55, weight: 500, color: '#ffffffc4' });
   guide(name, 1030, 262, 176, 0.45, -1);
 };

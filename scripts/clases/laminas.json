@@ -102,6 +102,24 @@
       "b": "a morning kitchen table with an open book with abstract grey lines, a coffee cup, a pencil and a round clock without numerals",
       "c": "a hiker sitting on a summit at sunset with a book, looking back at the long winding path below",
       "d": "a cosy bookshop with warm lamps, a smiling person taking one bright coral book from a crowded shelf"
+    }],
+    "mundo-despertar": ["ojos", {
+      "a": "a sleeping fishing harbour before dawn, a tall lighthouse on a rock with its lamp completely dark and unlit, small moored boats, one single lit window in a cottage, calm reflecting water, stars (lamp darkened afterwards)",
+      "b": "a closed carved wooden box with a brass keyhole on a table inside a lighthouse keeper's room, a brass oil lamp glowing beside it, spiral stairs behind, dust in the light",
+      "c": "a young woman seen from behind on a wooden pier scanning a long row of many different coloured plain signal flags waving in the wind, one single orange flag catches the light, sea behind",
+      "d": "the same tall lighthouse on the rock now brightly lit at sunrise, its wide beam sweeping over the sea, a person walking up a winding path towards it with a book under the arm"
+    }],
+    "ej-schulte": ["ojos", {
+      "a": "a 1950s clinic office, a doctor in a white coat holding a stopwatch and a patient sit at a desk, on the desk a square card divided into an empty grid of plain blank squares, tall window with blinds throwing striped light",
+      "b": "close portrait of a focused young person's face looking straight ahead, softly lit by a glowing grid of plain blank squares reflected in both eyes, dark teal background",
+      "c": "a fairground salesman with a top hat on a small striped stage holding up a glowing magic book to an amazed crowd, exaggerated spotlights, bunting",
+      "d": "a person stretching both arms at a table next to an open book by a large sunny window, a cup of coffee, plants, calm morning"
+    }],
+    "ej-intruso": ["mejor", {
+      "a": "a small bright red car stopped at a quiet street corner at dusk beside one tall glowing street lamp, a pedestrian crossing in front, a few lit windows, no mailbox, no post box and no bin anywhere",
+      "b": "an investigator in a hat leans over a table and questions a witness under a hanging lamp, violet shadows, film noir mood",
+      "c": "two framed photographs lie side by side on a dark desk seen from above, both show the same red car at the same street corner; in the left photograph a street lamp stands beside the car, in the right photograph a cylindrical orange mailbox stands beside the car instead; a hand reaches for the right photograph",
+      "d": "a large open book with plain abstract grey bars in place of lines of writing, one single bar glows bright orange, a magnifying glass rests over it, desk lamp light"
     }]
   }
 }

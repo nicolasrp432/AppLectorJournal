@@ -18,6 +18,8 @@ import {
 import { shuffled } from '../../lib/warmups';
 import { Coach, Segment } from './Coach';
 import { ExerciseDemo } from './ExerciseDemo';
+import { exerciseFilms } from '../../constants/lessons';
+import { VideoLesson } from './VideoLesson';
 import { Button, Link, font, ink, Reveal, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 
@@ -371,6 +373,7 @@ export function Schulte({
               )}
               {best && <Text style={u.note}>Tu mejor tiempo sin fallos · {seconds(best)}</Text>}
               <Button label="Empezar" icon="play" run={start} />
+              <VideoLesson lesson={exerciseFilms.schulte!} run={start} />
               <ExerciseDemo id="schulte" direction={direction} />
               {!returnToMap &&
                 (comparison ? (

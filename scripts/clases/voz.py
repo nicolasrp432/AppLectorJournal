@@ -17,6 +17,7 @@ PAUSE = {
     'cuando-leer-sonaba': {3: 3.4}, 'de-la-palabra-a-la-idea': {3: 1.0}, 'bloques-demo': {1: 0.8, 2: 2.6},
     'atencion': {2: 2.2}, 'recuerdo': {1: 1.2, 2: 3.4, 3: 0.6}, 'para-que-lees': {6: 1.4},
     'vuelve-atras': {5: 1.2}, 'cambia-de-marcha': {5: 1.2}, 'voz-interior': {5: 1.0},
+    'mundo-despertar': {4: 0.4}, 'ej-schulte': {0: 2.4}, 'ej-intruso': {0: 1.4, 1: 2.4},
 }
 here = Path(__file__).parent; root = here.parent.parent
 slug, recording, transcript = sys.argv[1], sys.argv[2], json.loads(Path(sys.argv[3]).read_text())
@@ -24,7 +25,7 @@ spoken_file, times_file = here / 'voz/palabras.json', root / 'constants/filmTime
 spoken, times = json.loads(spoken_file.read_text()), json.loads(times_file.read_text())
 
 # Each line ends on its own last word, so the split only needs the number of words per line.
-counts = [len(line) for line in spoken[slug]]
+counts = [len(line) for line in spoken.get(slug, [])]
 script = re.search(rf"\n  '?{re.escape(slug)}'?: \[\n(.*?)\n  \],", (root / 'constants/courseScripts.ts').read_text(), re.S).group(1)
 if script.count('\n    [') + 1 != len(counts) or sum(counts) != len(transcript):
     # The script changed: take the lines from it instead.

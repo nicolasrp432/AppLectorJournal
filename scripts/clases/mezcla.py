@@ -41,11 +41,17 @@ level = 20 * np.log10(envelope(voice, 0.006, 0.12) + 1e-9)
 voice = voice * db(-np.maximum(0, level + 24) * 0.66) * db(7)
 talk = np.clip(envelope(voice, 0.04, 0.45) / db(-26), 0, 1)
 
-music = loop(load(plan['module']), N)
-loud = -19.6 if plan['module'] == 'ojos' else -15
+tune = plan.get('music', plan['module']); music = loop(load(tune), N)
+loud = {'ojos': -19.6}.get(tune, -15)
 # Leaves a hole where the consonants live, then rides the level: full in the pauses.
 music = music - 0.5 * signal.sosfilt(signal.butter(1, [900, 4200], 'band', fs=SR, output='sos'), music, axis=0)
+if tune != plan['module']:  # its own tune: as loud as the others, by its weight and by its place next to the voice
+    rms = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)))
+    near = signal.sosfilt(signal.butter(2, [500, 4000], 'band', fs=SR, output='sos'), music.mean(1))
+    loud = (rms(music) + 3 + rms(near) + 10.5) / 2
 music = music * db(-20.5 - loud - 10 * talk)[:, None]
+for a, b in plan.get('hush', []):  # a beat of silence before something important
+    t = np.arange(N) / SR; music = music * np.clip(np.maximum((a - t) / .06, (t - b) / .5), 0, 1)[:, None]
 edge = np.ones(N); edge[:int(.25 * SR)] = np.linspace(0, 1, int(.25 * SR)); edge[-int(1.6 * SR):] = np.cos(np.linspace(0, np.pi / 2, int(1.6 * SR))) ** 2
 bus = music * edge[:, None]
 

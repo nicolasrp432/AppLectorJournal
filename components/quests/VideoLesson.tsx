@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -119,7 +120,8 @@ export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
                   {lesson.guide} · {lesson.demo ? 'Clase de prueba' : 'Clase'}
                   {playable ? ' · ' + duration : ''}
                 </Text>
-                <SaveLesson lesson={lesson} />
+                {/* Only the Academy has a shelf to keep it on. */}
+                {lesson.slug && <SaveLesson lesson={lesson} />}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Cerrar clase"
@@ -193,6 +195,16 @@ function LessonBody({ lesson, playable }: { lesson: Lesson; playable: boolean })
           {lesson.transcript}
         </Text>
       )}
+      {/* Academy lessons list theirs in the lesson room. */}
+      {!lesson.slug &&
+        lesson.sources?.map(({ label, url }) => (
+          <Link
+            key={url}
+            icon="link-outline"
+            label={'Fuente · ' + label}
+            run={() => void Linking.openURL(url).catch(() => {})}
+          />
+        ))}
     </>
   );
 }

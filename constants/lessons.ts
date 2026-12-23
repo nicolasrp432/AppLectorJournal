@@ -87,13 +87,66 @@ export const attention: Lesson = {
   hook: 'Una palabra cambia el plan.',
   check: {
     question: '«Abre a las nueve, salvo los sábados.» ¿Qué indica «salvo»?',
-    choices: ['Que los sábados siguen la misma regla', 'Que los sábados son la excepción', 'Que los sábados cierra'],
+    choices: [
+      'Que los sábados siguen la misma regla',
+      'Que los sábados son la excepción',
+      'Que los sábados cierra',
+    ],
     correct: 1,
     why: 'Salvo, excepto y aunque avisan de que la regla cambia.',
   },
 };
 
-type Item = { lesson: Lesson; exercise: string; skill: CourseEntry['skill']; module: ModuleId; slug: string };
+// Short films outside the Academy. The first one opens a world; the others explain an
+// exercise: how it works, where it comes from and what it is good for.
+export const worldOpeners: Partial<Record<number, Lesson>> = {
+  1: {
+    title: 'El despertar',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'Qué vas a entrenar en este mundo y qué puedes esperar.',
+    module: 'ojos',
+    ...film('mundo-despertar'),
+  },
+};
+export const exerciseFilms: Partial<Record<string, Lesson>> = {
+  schulte: {
+    title: 'La tabla de Schulte',
+    guide: 'Focus',
+    artWorld: 1,
+    goal: 'De dónde viene, cómo se juega y qué no puede hacer por ti.',
+    module: 'ojos',
+    ...film('ej-schulte'),
+    sources: [
+      {
+        label: 'Tabla de Schulte: origen atribuido',
+        url: 'https://handwiki.org/wiki/Schulte_table',
+      },
+    ],
+  },
+  intruder: {
+    title: 'El intruso',
+    guide: 'Memo',
+    artWorld: 1,
+    goal: 'Un detalle cambia sin avisar. Comprueba si tu memoria se da cuenta.',
+    module: 'mejor',
+    ...film('ej-intruso'),
+    sources: [
+      {
+        label: 'Loftus, Miller y Burns, 1978',
+        url: 'https://faculty.kutztown.edu/rryan/classes/cog/resources/Loftus,%20Miller,%20&%20Burns%201978%20Post%20event%20misinformation%20effect.pdf',
+      },
+    ],
+  },
+};
+
+type Item = {
+  lesson: Lesson;
+  exercise: string;
+  skill: CourseEntry['skill'];
+  module: ModuleId;
+  slug: string;
+};
 
 function produced(slug: CourseSlug): Item {
   const { title, hook, guide, module, exercise, skill, check, sources } = course[slug];
@@ -107,7 +160,7 @@ function produced(slug: CourseSlug): Item {
     check,
     sources,
     artWorld: 1,
-      goal: hook,
+    goal: hook,
   };
   return { lesson, exercise, skill, module, slug };
 }
@@ -148,6 +201,7 @@ export const nextLesson = (slug: string): Item | undefined =>
   academyLessons[academyLessons.findIndex((l) => l.slug === slug) + 1];
 
 export function lessonAt(world: number, step: number): Lesson | undefined {
+  if (step === 1 && worldOpeners[world]) return worldOpeners[world];
   if ((world === 1 && step === 8) || (world === 2 && step === 1)) return blocks;
   if (world === 1 && step === 11) return recall;
   if (world === 3 && step === 4) return attention;

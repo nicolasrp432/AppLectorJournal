@@ -64,12 +64,17 @@ SONGS = {
     'bases': dict(bpm=100, root=55, chords=[(0, 'add9'), (7, 'sus2'), (9, 'm7'), (5, 'maj7')], pluck=MARIMBA, lead=FLUTE, bed=STRINGS, low=BASS, feel='bounce', kit=0.8, scale=(0, 2, 4, 7, 9)),
     'mejor': dict(bpm=72, root=53, chords=[(0, 'maj7'), (4, 'm7'), (9, 'm9'), (5, '6')], pluck=EPIANO, lead=CELESTA, bed=PAD, low=BASS, feel='lofi', kit=0.6, scale=(0, 2, 4, 7, 9, 11)),
     'maximo': dict(bpm=92, root=57, chords=[(0, 'm7'), (8, 'maj7'), (3, 'maj7'), (10, 'add9')], pluck=PIANO, lead=HARP, bed=STRINGS, low=CELLO, feel='drive', kit=0.9, scale=(0, 3, 5, 7, 10)),
+    # Tunes for single films. Added at the end: the ones above keep their random notes.
+    'puerto': dict(bpm=100, root=50, chords=[(0, 'add9'), (5, 'maj7'), (9, 'm7'), (7, 'sus2')], pluck=MARIMBA, lead=CLARINET, bed=STRINGS, low=CELLO, feel='bounce', kit=0.6, scale=(0, 2, 4, 7, 9)),
+    'tabla': dict(bpm=108, root=52, chords=[(0, 'm7'), (0, 'm9'), (5, 'm7'), (10, 'sus2')], pluck=PIZZ, lead=CLARINET, bed=PAD, low=BASS, feel='dots', kit=0.85, scale=(0, 3, 5, 7, 10)),
+    'detective': dict(bpm=102, root=48, chords=[(0, 'm7'), (3, '7'), (8, 'maj7'), (7, '7')], pluck=VIBES, lead=CLARINET, bed=PAD, low=BASS, feel='walk', kit=0.7, scale=(0, 3, 5, 6, 7, 10)),
 }
 FEEL = {
     'arp': [(0, 0), (0.5, 1), (1, 2), (1.5, 3), (2, 2), (2.5, 1), (3, 2), (3.5, 3)],
     'dots': [(0, 0), (0.75, 2), (1.5, 3), (2.25, 1), (3, 2), (3.5, 3)],
     'bounce': [(0, 0), (0.5, 2), (1.5, 1), (2, 3), (2.5, 2), (3.5, 1)],
     'lofi': [(0, -1), (1.66, 2), (2.5, -1), (3.33, 3)],
+    'walk': [(0.66, -1), (2.66, -1)],
     'drive': [(i / 2, k) for i, k in enumerate((0, 2, 3, 2, 1, 2, 3, 2))],
 }
 
@@ -90,7 +95,10 @@ def song(name, out, bars=40):
                 pluck += [(b + at + i * 0.03, 1.4, t + 12, 50 - i * 3) for i, t in enumerate(tones)]
             elif lift or at < 2.6:
                 pluck.append((b + at, 0.9, tones[k] + 12, 54 + (at == 0) * 12 + lift * 3))
-        if bar >= 2:
+        if s['feel'] == 'walk':  # the bass takes a step on every beat, with fingers clicking on 2 and 4
+            low += [(b + i, 0.9, tones[k] - 12, 74 - (i % 2) * 8) for i, k in enumerate((0, 1, 2, 3 if bar % 2 else 1))]
+            kit += [(b + x, 0.2, 39 if lift else 37, int(46 * s['kit'])) for x in (1, 3)]
+        elif bar >= 2:
             low.append((b, 2.4, tones[0] - 12, 62))
             if lift:
                 low.append((b + 2.5, 1.3, tones[2] - 12, 50))

@@ -161,7 +161,42 @@ export const courseScripts = {
     ['Ahora te toca. Al terminar un párrafo, aparta la vista y cuéntalo con tus palabras.', 'Tu turno'],
     ['Después, vuelve al texto solo a por lo que te faltó.'],
   ],
+  // The start of each world, and one film per exercise.
+  'mundo-despertar': [
+    ['Primer mundo: el despertar. Un puerto, un faro y una caja cerrada.', 'El puerto'],
+    ['Antes de abrirla, vas a entrenar algo que casi nadie practica: mirar con intención.'],
+    ['Primero, tu punto de partida. No es una nota. Es la marca de salida.', 'Tres pasos'],
+    ['Después, la mirada. Buscarás números, figuras y señales sin elegir la primera que pase.'],
+    ['¿Vas a leer el doble por eso? No. Vas a notar antes cuándo te distraes, y a volver.'],
+    ['Luego llega el texto: frases cortas, leídas por grupos, con pausas donde las pide el sentido.'],
+    ['Y una historia. Al terminarla comprobarás si recuerdas lo que acabas de leer.'],
+    ['Mira, lee y cuéntalo sin mirar. Con el primer paso se enciende el faro.', 'Tu turno'],
+  ],
+  'ej-schulte': [
+    ['Busca el uno. Ahora el dos. ¿Ya vas por el tres?', 'Pruébalo'],
+    ['Esto es una tabla de Schulte. Se atribuye al psiquiatra alemán Walter Schulte.', 'De dónde viene'],
+    ['Se usó como prueba de atención: cuánto tardas en buscar y si aguantas el ritmo.'],
+    ['En la app, toca los números en orden. A veces tendrás que ir al revés o alternar extremos.', 'Cómo funciona'],
+    ['Encontrarás anuncios que prometen leer el doble con esto.', 'Qué no hace'],
+    ['No hemos encontrado pruebas sólidas. Mejorar en la tabla demuestra que mejoras en la tabla.'],
+    ['¿Para qué sirve, entonces? Para practicar una búsqueda con objetivo y volver cuando te vas.', 'Para qué te sirve'],
+    ['Úsala un minuto, como calentamiento. Después abre un texto. Ahí es donde se aprende a leer.', 'Tu turno'],
+  ],
+  'ej-intruso': [
+    ['Un coche rojo se detiene en una esquina. Quédate con la escena.', 'Pruébalo'],
+    ['¿De qué color era el coche que se paró junto al buzón?'],
+    ['Rojo. Pero no había ningún buzón. Lo he añadido yo.'],
+    ['En 1978, Elizabeth Loftus y su equipo hicieron algo parecido con una señal de tráfico.', 'De dónde viene'],
+    ['Con una pregunta engañosa, el acierto bajó del 75 al 41 por ciento.'],
+    ['Aquí lees una historia, se oculta y buscas la frase que no estaba.', 'Cómo funciona'],
+    ['A veces no hay cambio. Decir «está igual» también es una buena respuesta.'],
+    ['Te recuerda que la memoria se deja influir. Ante algo importante, vuelve al original.', 'Para qué te sirve'],
+    ['Hoy, cuando cuentes una noticia, compruébala antes. ¿Lo leíste o lo añadiste?', 'Tu turno'],
+  ],
 } as const satisfies Record<string, readonly Line[]>;
 
 export type FilmSlug = keyof typeof courseScripts;
-export type CourseSlug = Exclude<FilmSlug, 'bloques-demo' | 'atencion' | 'recuerdo'>;
+export type CourseSlug = Exclude<
+  FilmSlug,
+  'bloques-demo' | 'atencion' | 'recuerdo' | `mundo-${string}` | `ej-${string}`
+>;

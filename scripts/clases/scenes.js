@@ -447,8 +447,110 @@ const kinds = {
     if (title) { stack([[title, 76], [sub, 34, 1]], 390, 780); }
     else { text('10 minutos<br>al día', 390, 190, 92, { delay: 0.2 }); }
   },
+  // A Schulte table and the order to follow. The finger reaches each number `hold` seconds
+  // after the voice asks for it, so there is time to find it first.
+  grid(n, order, { label = 'Busca', hold = 0.35, step = 0.5, seed = 1 } = {}) {
+    const size = 560, x0 = 640, y0 = 74, c = size / n, rnd = (i) => { const v = Math.sin(i * 91.7 + seed * 47.3) * 43758.5453; return v - Math.floor(v); };
+    const cells = Array.from({ length: n * n }, (_, i) => i + 1).sort((a, b) => rnd(a) - rnd(b)), at = (v) => cells.indexOf(v);
+    const xy = (v) => [x0 + (at(v) % n) * c + c / 2, y0 + Math.floor(at(v) / n) * c + c / 2], ask = order.map((_, i) => D(i, 0.5 + i * step));
+    pop(div(`left:${x0 - 18}px;top:${y0 - 18}px;width:${size + 36}px;height:${size + 36}px;border-radius:34px;background:#FBF3E0;box-shadow:0 40px 80px #0006`), 0, 0.5);
+    const box = cells.map((v, i) => {
+      const e = div(`left:${x0 + (i % n) * c + 4}px;top:${y0 + Math.floor(i / n) * c + 4}px;width:${c - 8}px;height:${c - 8}px;border-radius:${c * 0.16}px;background:#E9DDC2;color:#17303a;display:grid;place-items:center;font-size:${c * 0.46}px;font-weight:700`, v);
+      pop(e, 0.05 + ((i % n) + Math.floor(i / n)) * 0.035, 0.4); return e;
+    });
+    const pts = order.map(xy), line = svg(pts.slice(1).map(([x, y], i) => {
+      // From edge to edge, so the line never crosses out a number.
+      const [a, b] = pts[i], d = Math.hypot(x - a, y - b), k = (c * 0.34) / d;
+      return `<path d="M${a + (x - a) * k} ${b + (y - b) * k}L${x - (x - a) * k} ${y - (y - b) * k}" stroke="var(--mk)" stroke-width="11"/>`;
+    }).join(''));
+    q(line, 'path').forEach((p, i) => { draw(p, ask[i + 1] + hold - 0.22, 0.24); fade(p, ask[i + 1] + hold - 0.22, 0, 1, 0.02); });
+    text(label, 90, 206, 44, { weight: 500, color: '#ffffffc8', delay: 0.1 });
+    order.forEach((v, i) => {
+      const big = div('left:84px;top:252px;font-size:250px;font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--ac)', v, 't');
+      run(big, [{ opacity: 0, transform: 'translateY(60px) scale(.8)' }, { opacity: 1, transform: 'none' }], S.at + ask[i], 0.35);
+      if (i < order.length - 1) film.ticks.push(((t1) => (t) => { big.style.visibility = t >= t1 ? 'hidden' : 'visible'; })(S.at + ask[i + 1]));
+      const hit = ask[i] + hold, e = box[at(v)];
+      run(e, [{ background: '#E9DDC2', color: '#17303a', scale: 1 }, { background: 'var(--deep)', color: '#fff', scale: 1.16, offset: 0.45 }, { background: 'var(--deep)', color: '#fff', scale: 1 }], S.at + hit, 0.4); sfx('pop', hit, 0.9);
+      const o = svg(`<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${c * 0.5}" stroke="var(--mk)" stroke-width="10"/>`); const [k] = q(o, 'circle'); k.style.transformOrigin = `${pts[i][0]}px ${pts[i][1]}px`;
+      run(k, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, offset: 0.3 }, { opacity: 0, transform: 'scale(1.7)' }], S.at + hit, 0.7);
+    });
+    order.forEach((v, i) => { const e = div(`left:${92 + i * 66}px;top:534px;width:54px;height:54px;border-radius:50%;box-shadow:inset 0 0 0 3px #ffffff50;display:grid;place-items:center;font-size:26px;font-weight:700`, v); run(e, [{ background: '#0000', color: '#ffffff90' }, { background: 'var(--ac)', color: '#14251f' }], S.at + ask[i] + hold, 0.3); });
+  },
+  gauges(rows) {
+    rows.forEach(([label, k], i) => {
+      const x = 390 + i * 500, r = 150, a = (v) => ((-225 + 270 * v) * Math.PI) / 180, p = (v, q = r) => [x + q * Math.cos(a(v)), 300 + q * Math.sin(a(v))].map((n) => n.toFixed(1)).join(' ');
+      const e = svg(`<path d="M${p(0)}A${r} ${r} 0 1 1 ${p(1)}" stroke="#ffffff24" stroke-width="34"/><path class="k" d="M${p(0)}A${r} ${r} 0 ${k > 0.667 ? 1 : 0} 1 ${p(k)}" stroke="${i ? '#FBF3E0' : 'var(--ac)'}" stroke-width="34"/><path class="m" d="M${p(k, r - 44)}L${p(k, r + 44)}" stroke="#FFB27A" stroke-width="12"/>`);
+      pop(e, i * 0.15); draw(q(e, '.k')[0], 0.35 + i * 0.25, 1.1, OUT); fade(q(e, '.m')[0], 1.3 + i * 0.25, 0, 1, 0.25); sfx('subida', 0.2 + i * 0.25, 0.6); sfx('tick', 1.3 + i * 0.25, 0.9);
+      text(label, x - 200, 484, 46, { w: 400, align: 'center', delay: 0.25 + i * 0.25 });
+      text('tu marca', x - 100, 278, 28, { w: 200, align: 'center', weight: 500, color: '#FFB27A', delay: 1.35 + i * 0.25 });
+    });
+  },
+  // One shape points the other way. The ring tries the first one it meets, then finds it.
+  odd() {
+    const nx = 10, ny = 5, X = (i) => 172 + (i % nx) * 104, Y = (i) => 108 + Math.floor(i / nx) * 108, odd = 27, first = 12, t1 = S.len * 0.3, t2 = S.len * 0.58;
+    for (let i = 0; i < nx * ny; i++) {
+      const e = div(`left:${X(i) - 30}px;top:${Y(i) - 28}px;width:60px;height:56px`, `<svg viewBox="0 0 60 56" width="60" height="56"><path d="M30 6 55 50H5Z" fill="${i % 7 === 2 ? '#FFB27A' : i % 3 ? '#ffffff66' : '#FBF3E0'}" stroke="${i % 7 === 2 ? '#FFB27A' : i % 3 ? '#ffffff66' : '#FBF3E0'}" stroke-width="7" stroke-linejoin="round" ${i === odd ? 'transform="rotate(180 30 28)"' : ''}/></svg>`);
+      pop(e, 0.05 + i * 0.012, 0.35);
+      if (i === odd) run(e, [{ scale: 1 }, { scale: 1.7, offset: 0.4 }, { scale: 1.4 }], S.at + t2 + 0.3, 0.5);
+      else run(e, [{ filter: 'brightness(1)' }, { filter: 'brightness(.45)' }], S.at + t2 + 0.3, 0.4);
+    }
+    const r = div('left:-62px;top:-62px;width:124px;height:124px;border-radius:50%;box-shadow:inset 0 0 0 11px var(--ac)');
+    const go = (i, dx = 0) => `translate(${X(i) + dx}px,${Y(i)}px)`;
+    run(r, [{ opacity: 0, transform: go(0) }, { opacity: 1, transform: go(first), offset: 1 }], S.at + 0.45, t1 - 0.4, IO);
+    run(r, [{ transform: go(first) }, { transform: go(first, 14) }, { transform: go(first, -14) }, { transform: go(first, 9) }, { transform: go(first) }, { transform: go(first), offset: 0.7 }, { transform: go(odd) }], S.at + t1, t2 + 0.3 - t1, 'ease-in-out');
+    sfx('duda', t1, 0.8); sfx('bien', t2 + 0.3, 0.9);
+  },
+  // A sentence read in groups: it starts as one block and air opens where the meaning asks for it.
+  groups(parts) {
+    const row = div('left:0;right:0;top:236px;display:flex;justify-content:center;white-space:pre;font-size:62px;font-weight:700;letter-spacing:-.03em');
+    pop(row, 0, 0.5); const open = D(parts.length, S.len * 0.62);
+    parts.forEach((s, i) => {
+      if (i) { const g = div('position:relative;height:120px;display:grid;place-items:center', '<span style="width:16px;height:16px;border-radius:50%;background:#FFB27A"></span>', '', row); run(g, [{ width: '18px', opacity: 0 }, { width: '84px', opacity: 1 }], S.at + open + (i - 1) * 0.18, 0.5); sfx('aire2', open + (i - 1) * 0.18, 0.5); }
+      const at = D(i, 0.4 + i * 0.7), e = div('position:relative;padding:14px 22px;border-radius:24px', s, '', row);
+      run(e, [{ background: '#ffffff14', color: '#ffffff70' }, { background: 'var(--ac)', color: '#14251f' }], S.at + at, 0.3); sfx('pop', at, 0.7);
+    });
+  },
+  // Two columns side by side. The second one starts level and falls when the voice says so.
+  drop(a, b, note) {
+    const base = 494, k = 4.6, [d1, d2] = [D(0, 1), D(1, 2)];
+    text(note, 90, 92, 32, { w: 1100, align: 'center', weight: 400, color: '#ffffffc4', delay: 0.1 });
+    div(`left:280px;top:${base}px;width:720px;height:6px;border-radius:3px;background:#ffffff40`);
+    [[a, 410, '#ffffff66'], [b, 690, '#FF9A80']].forEach(([[label, v], x, color], i) => {
+      const e = div(`left:${x}px;top:${base - a[1] * k}px;width:180px;height:${a[1] * k}px;border-radius:26px 26px 0 0;background:${color};transform-origin:bottom`);
+      run(e, [{ transform: 'scaleY(0)' }, { transform: 'none' }], S.at + 0.3 + i * 0.15, 0.8);
+      const n = text(a[1] + ' %', x - 60, base - a[1] * k + 22, 66, { w: 300, align: 'center', delay: i ? 0.7 : d1, color: '#14251f' });
+      if (i) { n.style.top = base - a[1] * k + 22 + 'px';
+        const f = v / a[1]; e.getAnimations()[0].cancel(); run(e, [{ transform: 'scaleY(0)' }, { transform: 'none', offset: 0.8 * Math.min(1, 1 / d2), easing: 'linear' }, { transform: 'none' }], S.at + 0.45, d2 - 0.45, OUT);
+        const fall = e.animate([{ height: a[1] * k + 'px', top: base - a[1] * k + 'px' }, { height: v * k - 14 + 'px', top: base - v * k + 14 + 'px', offset: 0.7 }, { height: v * k + 'px', top: base - v * k + 'px' }], { duration: 650, delay: (S.at + d2) * 1000, fill: 'forwards', easing: 'cubic-bezier(.6,0,.4,1)' }); fall.id = 'fall';
+        n.getAnimations()[0].cancel(); film.ticks.push(((s) => (t) => { const p = Math.min(1, Math.max(0, (t - s) / 0.6)), z = p * p * (3 - 2 * p); n.style.opacity = t > s - d2 + 0.8 ? 1 : 0; n.style.top = base - (a[1] + (v - a[1]) * z) * k + 22 + 'px'; n.textContent = Math.round(a[1] + (v - a[1]) * z) + ' %'; })(S.at + d2));
+        sfx('latigazo', d2, 0.9); sfx('golpe', d2 + 0.45, 0.9); }
+      text(label, x - 60, base + 20, 30, { w: 300, align: 'center', weight: 500, delay: 0.4 + i * 0.15 });
+    });
+  },
+  // Two versions of a text, checked line by line: no difference.
+  same(badge) {
+    const w = [330, 356, 300, 348, 210], end = D(1, S.len * 0.55), step = Math.min(0.42, (end - 0.7) / 5);
+    [['Original', 200], ['Lo que recuerdas', 680]].forEach(([l, x], j) => {
+      text(l, x, 78, 32, { weight: 500, color: '#ffffffc8', delay: j * 0.12 }); pop(div(`left:${x}px;top:130px;width:400px;height:400px`, '', 'page'), j * 0.12);
+      w.forEach((n, i) => { const e = div(`left:${x + 24}px;top:${172 + i * 70}px;width:${n}px;height:24px;border-radius:12px`); run(e, [{ background: '#CFD3C2' }, { background: 'var(--mk)' }], S.at + 0.5 + i * step, 0.25); });
+    });
+    const s = svg(w.map((_, i) => `<path d="M604 ${184 + i * 70}h72" stroke="var(--ac)" stroke-width="9"/>`).join('')); q(s, 'path').forEach((p, i) => { draw(p, 0.5 + i * step, 0.2); sfx('tick', 0.5 + i * step, 0.7); });
+    pop(div('left:440px;top:262px;width:400px;height:130px;border-radius:65px;background:var(--ac);color:#14251f;font-size:62px;font-weight:700;letter-spacing:-.03em;display:grid;place-items:center;box-shadow:0 30px 60px #0008;z-index:5', badge), end, 0.45); sfx('bien', end, 0.9);
+  },
+  // Practising the table improves the table. Whether it reaches the book is an open question.
+  transfer() {
+    const [d1, d2] = [D(0, 0.2), D(1, 1.8)], cell = (on) => Array.from({ length: 9 }, (_, i) => `<rect x="${(i % 3) * 58}" y="${Math.floor(i / 3) * 58}" width="50" height="50" rx="12" fill="${on ? '#14251f' : 'var(--ac)'}"/>`).join('');
+    const card = (x, y, on, inner, at) => { const e = div(`left:${x}px;top:${y}px;width:230px;height:230px;border-radius:40px;background:${on ? 'var(--ac)' : '#ffffff16'};display:grid;place-items:center`, inner); pop(e, at); return e; };
+    card(170, 200, 0, `<svg width="166" height="166" viewBox="0 0 166 166">${cell(0)}</svg>`, d1);
+    const a = svg('<path class="a" d="M440 260C560 200 640 170 760 170M728 146l34 24-30 28" stroke="var(--ac)" stroke-width="13"/><path class="b" d="M440 370C560 430 640 460 760 460" stroke="#ffffff60" stroke-width="11" stroke-dasharray="4 26"/>');
+    draw(q(a, '.a')[0], d2 - 0.35, 0.5); fade(q(a, '.b')[0], d2 + 0.3, 0, 1);
+    card(800, 58, 1, `<svg width="166" height="166" viewBox="0 0 166 166">${cell(1)}</svg>`, d2); sfx('bien', d2, 0.8);
+    card(800, 346, 0, `<svg width="140" height="140" viewBox="0 0 24 24" fill="none" stroke="#ffffff90" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON.book}</svg>`, d2 + 0.45); sfx('duda', d2 + 0.5, 0.7);
+    pop(div('left:970px;top:318px;width:88px;height:88px;border-radius:50%;background:#FFB27A;color:#14251f;font-size:56px;font-weight:700;display:grid;place-items:center', '?'), d2 + 0.6);
+  },
 };
 const ICON = {
+  talk: '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4V16A2.500 2.500 0 0 1 4 13.500ZM8.500 8.500h7M8.500 11.500h4"/>',
   book: '<path d="M12 7C10 5.500 7 5.200 4 5.500V18c3-.3 6 0 8 1.500 2-1.500 5-1.800 8-1.500V5.500c-3-.3-6 0-8 1.500ZM12 7v12.500"/>', words: '<path d="M4 18 8.500 6 13 18M5.500 14h6M20 18v-7M20 14.500a3 3 0 1 0-6 0 3 3 0 1 0 6 0"/>',
   path: '<path d="M6 19h9a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h9M16 3l2.500 2L16 7"/>', find: '<path d="M4.500 10.500a6 6 0 1 0 12 0 6 6 0 1 0-12 0M15 15l5 5"/>', look: '<path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6ZM9.500 12a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0"/>',
   pen: '<path d="m5 19 1-4L16.500 4.500l3 3L9 18ZM14 7l3 3"/>', clock: '<path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 7.500V12l3 2"/>', quiet: '<path d="M6 10a6 6 0 0 1 9.500-4.900M18 10c0 5 2 6 2 6H9M10 19a2.200 2.200 0 0 0 4 0M4 4l16 16"/>', same: '<path d="M5 4h9v12H5ZM9 19h10V8"/>',

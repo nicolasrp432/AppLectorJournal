@@ -1,6 +1,6 @@
-# Los vídeos de la Academia
+# Los vídeos de LectorApp
 
-Los 16 vídeos se generan con código: si cambia una palabra, una imagen o la música, se vuelve a renderizar solo esa clase.
+Los 19 vídeos se generan con código: si cambia una palabra, una imagen o la música, se vuelve a renderizar solo esa clase.
 
 | Archivo | Qué contiene |
 | --- | --- |
@@ -8,7 +8,7 @@ Los 16 vídeos se generan con código: si cambia una palabra, una imagen o la m�
 | `guion.js` | El montaje: los planos de cada frase, sobre qué palabra se corta, los rótulos y lo que se mueve dentro de cada lámina |
 | `montaje.js` | El motor: cámara, agua, humo, lámparas, partículas, transiciones, texto y lista de efectos de sonido |
 | `scenes.js` | Los gráficos animados |
-| `laminas/`, `laminas.json` | Las 62 ilustraciones y el texto con el que se pidieron |
+| `laminas/`, `laminas.json` | Las 74 ilustraciones y el texto con el que se pidieron |
 | `voz/` | La narración y el momento exacto de cada palabra |
 | `sonido.py` | La música, los ambientes y los efectos, creados desde cero |
 | `mezcla.py` | La mezcla final: −16 LUFS, con la música por debajo de la voz |
@@ -21,11 +21,19 @@ Hacen falta Playwright con Chromium, ffmpeg, fluidsynth con la fuente FluidR3 GM
 ```sh
 python3 scripts/clases/sonido.py /tmp/clases            # música y efectos, una sola vez
 node scripts/clases/render.cjs la-promesa --work /tmp/clases
-node scripts/clases/render.cjs --work /tmp/clases       # los 16, unos 45 minutos con 4 núcleos
+node scripts/clases/render.cjs --work /tmp/clases       # los 19, unos 50 minutos con 4 núcleos
 node scripts/clases/render.cjs la-promesa --sheet /tmp/planos   # una imagen por plano, para revisar
 ```
 
 Cada render escribe el `.mp4`, la portada `.jpg` y los subtítulos `.vtt` en `public/clases`. Las rutas no deben cambiar: son la clave de las posiciones y las clases favoritas guardadas.
+
+## Vídeos fuera de la Academia
+
+Los nombres que empiezan por `mundo-` abren un mundo de la ruta y los que empiezan por `ej-` explican un ejercicio. No están en `course.ts`: se colocan en `worldOpeners` y `exerciseFilms`, en `constants/lessons.ts`.
+
+- El tono sale del primer dato de cada vídeo en `laminas.json`.
+- Un vídeo puede llevar música propia: se compone en `sonido.py` y se asigna en `music`, en `render.cjs`. Añade las canciones nuevas al final de la lista para no alterar las anteriores.
+- `PAUSE`, en `voz.py`, deja silencio después de una frase cuando quien mira tiene que pensar o buscar algo.
 
 ## Cambiar una voz
 
