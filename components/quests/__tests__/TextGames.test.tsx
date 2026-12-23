@@ -52,7 +52,7 @@ it.each(['switch', 'intruder'] as const)('Pausa, reintento y avance de nivel en 
     root = create(<TextGames game={game} onWin={win} onExit={exit} initialLevel={2} />);
   });
   const films = root.root.findAll((node) => (node as { type?: unknown }).type === 'Film');
-  expect(films).toHaveLength(game === 'intruder' ? 1 : 0);
+  expect(films).toHaveLength(1);
   tap(game === 'intruder' ? 'Leer la primera historia' : 'Empezar');
   let batch: Trial[] = [];
   for (const attempt of [0, 1, 2]) {

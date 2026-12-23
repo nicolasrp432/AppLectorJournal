@@ -95,6 +95,17 @@ it('ofrece el vídeo junto al ejemplo y pausa el ejercicio mientras se ve', () =
   expect(film.props.run).toBeUndefined();
   act(() => film.props.onVisibilityChange(true));
   expect(onVisibility).toHaveBeenLastCalledWith(true);
-  act(() => tree.update(<ExerciseDemo id="center" />));
+  act(() => tree.update(<ExerciseDemo id="baseline" />));
   expect(tree.root.findAllByType('Film')).toHaveLength(0);
+});
+
+it('ofrece el vídeo junto al ejemplo, salvo donde contaría la solución', () => {
+  act(() => {
+    tree = create(<ExerciseDemo id="maleta" />);
+  });
+  expect(tree.root.findAllByType('Film')).toHaveLength(1);
+  act(() => tree.update(<ExerciseDemo id="maleta" spoils />));
+  expect(tree.root.findAllByType('Film')).toHaveLength(0);
+  tap(start);
+  expect(screen()).toContain('Ejemplo');
 });

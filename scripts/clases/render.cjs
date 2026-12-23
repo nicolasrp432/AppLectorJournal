@@ -34,7 +34,12 @@ function loudness(slug) {
   const times = json('constants/filmTimes.json'), spoken = json('scripts/clases/voz/palabras.json'), mark = json('constants/mark.json');
   const { films } = json('scripts/clases/laminas.json');
   // A film can have its own tune. The rest share the one of their colour.
-  const music = { 'mundo-despertar': 'puerto', 'ej-schulte': 'tabla', 'ej-intruso': 'detective' };
+  const music = {
+    'mundo-despertar': 'puerto', 'mundo-ritmo': 'anden', 'mundo-concentracion': 'bosque', 'mundo-conexiones': 'biblioteca', 'mundo-dominio': 'observatorio',
+    'ej-schulte': 'tabla', 'ej-intruso': 'detective', 'ej-figuras': 'dibujo', 'ej-cambio-de-regla': 'pronostico', 'ej-punto-central': 'luna', 'ej-radar': 'radar',
+    'ej-pausa': 'cuencos', 'ej-ritmo': 'escobillas', 'ej-ritmo-y-detalle': 'recado', 'ej-comprension': 'colada', 'ej-bandeja': 'bazar', 'ej-cadena': 'eslabones', 'ej-reto-combinado': 'estadio',
+    'ej-panaderia': 'horno', 'ej-ferry': 'ferry', 'ej-butacas': 'rotativa', 'ej-tazas': 'loza', 'ej-azotea': 'bossa', 'ej-zumbido': 'taller', 'ej-traje': 'estacion',
+  };
   const section = (slug) => (slug.startsWith('mundo-') ? 'La ruta' : slug.startsWith('ej-') ? 'Ejercicios' : 'Academia');
   const slugs = args.length ? args : Object.keys(courseScripts);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

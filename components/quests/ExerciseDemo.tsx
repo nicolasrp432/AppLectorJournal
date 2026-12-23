@@ -258,12 +258,14 @@ type DemoProps = {
   level?: number;
   onOpen?: () => void;
   onVisibility?: (shown: boolean) => void;
+  // The film tells the solution of the stories in the valley: there it waits until the end.
+  spoils?: boolean;
 };
 export function ExerciseDemo(props: DemoProps) {
   return examples[props.id] ? <Example key={props.id + (props.direction ?? 0)} {...props} /> : null;
 }
 
-function Example({ id, onOpen, onVisibility, direction = 0, level = 0 }: DemoProps) {
+function Example({ id, onOpen, onVisibility, direction = 0, level = 0, spoils }: DemoProps) {
   const reduced = useReduced();
   const [shown, show] = useState(false);
   const [running, play] = useState(false);
@@ -334,7 +336,7 @@ function Example({ id, onOpen, onVisibility, direction = 0, level = 0 }: DemoPro
       <Text style={s.label}>{label}</Text>
     </Pressable>
   );
-  const film = exerciseFilms[id];
+  const film = spoils ? undefined : exerciseFilms[id];
   if (!shown)
     return (
       <View style={s.row}>

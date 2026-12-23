@@ -10,7 +10,7 @@ const L = { dim: 0.72, side: 1 }, R = { dim: 0.72, side: 2 }, C = { dim: 0.55, s
 const left = (s, y = 220, size = 104, w = 620) => ({ ...L, t: [T(s, 90, y, size, { w })] });
 const right = (s, y = 220, size = 104, w = 560) => ({ ...R, t: [T(s, 660, y, size, { w })] });
 const mid = (s, y = 230, size = 112) => ({ ...C, t: [T(s, 90, y, size, { align: 'center' })] });
-const low = (s, x = 90, y = 440, size = 58) => ({ t: [TAPE(s, x, y, size)] });
+const low = (s, x = 90, y = 440, size = 58, o = {}) => ({ t: [TAPE(s, x, y, size, o)] });
 const rooms = ['clock', 'boat', 'tiger', 'bird'];
 const saltos = [3, 9, 17, 24, 33, 41, 49], vuelta = [3, 9, 17, 24, 14, 24, 33, 41, 49];
 
@@ -91,14 +91,19 @@ const GUION = {
     [P('b', 'in', 0.6, 0.5), P('a', 'close', 0.34, 0.55, { at: 'el', ...mid('El *tren*', 120, 150) }), P('a', 'right', 0.5, 0.5, { at: 'cruzó', ...mid('cruzó *lentamente*', 120, 130) }), P('b', 'tight', 0.72, 0.42, { at: 'el#2', ...mid('el *puente*', 120, 150) }), P('b', 'out', 0.7, 0.42, { at: 'al', ...mid('al *amanecer*', 120, 150) })],
     [P('b', 'in', 0.6, 0.5, { guide: 'focus', reloj: 1, ...left('¿*Cuándo* cruzó el puente?', 170, 112, 780) })],
     [P('b', 'out', 0.72, 0.42, { tr: 'zoom', ...mid('Al *amanecer*', 230, 150) }), P('a', 'in', 0.6, 0.5, { at: 'bloque' })],
-    [P('b', 'left', 0.5, 0.5), P('a', 'right', 0.5, 0.5, { at: 'baja', guide: 'focus', ...left('Baja el *ritmo*', 150, 124, 700) })],
+    [P('c', 'in', 0.5, 0.45, { tr: 'latigo' }), P('c', 'close', 0.62, 0.3, { at: 'muestran', fx: 'paginas', ...low('De *una* en una', 90, 510, 88) }), P('c', 'tight', 0.23, 0.55, { at: 'sin', ...low('Y *sin volver*', 90, 510, 88) })],
+    [G(['bars', [['Pudiendo volver', 80, 1, ''], ['Sin poder volver', 52, 0, '']], 'Comprensión. Esquema basado en Schotter, Tran y Rayner, 2014'], { tr: 'tinta', bg: 'd' })],
+    [P('d', 'in', 0.4, 0.5, { tr: 'papel', ...low('Aquí *mandas tú*', 90, 510, 88) }), G(['groups', ['El tren', 'cruzó', 'el puente']], { at: 'agrupa', tr: 'empuje', bg: 'd', s: ['agrupa', 'el#2', 'sentido'] }), P('d', 'close', 0.42, 0.75, { at: 'no', tr: 'pagina', ...low('Puedes *volver*', 90, 90, 84) })],
+    [P('b', 'left', 0.5, 0.5, { tr: 'iris' }), P('a', 'right', 0.5, 0.5, { at: 'baja', guide: 'focus', ...left('Baja el *ritmo*', 150, 124, 700) })],
   ],
   atencion: [
     [P('b', 'in', 0.55, 0.5, mid('Busca la *excepción*', 220, 128)), P('b', 'tight', 0.55, 0.48, { at: 'palabra' })],
     [P('a', 'in', 0.58, 0.55, left('Tu *objetivo*', 180, 112, 560)), P('a', 'close', 0.6, 0.68, { at: 'es', ...left('Es *sábado*', 200, 124, 560) }), P('a', 'tight', 0.5, 0.22, { at: 'hora', ...low('¿A qué hora *abre*?', 90, 440, 62) })],
     [P('b', 'close', 0.5, 0.45), G(['sentence', [['La biblioteca abre a las 9:00,', 0], ['salvo', 1], ['los sábados, que abre a las 11:00.', 0]], 190, 66], { at: 'la', s: ['la', 'salvo', 'los'] })],
     [P('b', 'tight', 0.55, 0.48, mid('*Salvo*', 220, 190)), P('c', 'in', 0.48, 0.45, { at: 'sábado', ...mid('Sábado: a las *once*', 130, 104) })],
-    [G(['chips', ['excepto', 'aunque', 'solo si', 'a menos que']], { s: ['excepto', 'aunque', 'solo', 'menos'] })],
+    [P('d', 'in', 0.5, 0.55, { tr: 'latigo', ...low('Devoluciones: *30 días*', 90, 566, 64, { at: 1.2 }) }), P('d', 'close', 0.55, 0.68, { at: 'siempre', reloj: 1, ...low('¿La *devuelves*?', 90, 530, 84, { at: 1.6 }) })],
+    [P('d', 'tight', 0.55, 0.74, { tr: 'zoom', ...low('Caja *abierta*', 90, 90, 92) }), P('d', 'left', 0.5, 0.5, { at: 'los', tr: 'latigo', ...low('Ya no te *sirven*', 90, 530, 84) })],
+    [P('b', 'close', 0.5, 0.45, { tr: 'empuje' }), G(['chips', ['excepto', 'aunque', 'solo si', 'a menos que']], { at: 'excepto', tr: 'corte', bg: 'c', s: ['excepto', 'aunque', 'solo', 'menos'] })],
     [P('c', 'in', 0.48, 0.5, { guide: 'focus', ...left('Ahora *te toca*', 200, 124, 700) }), P('a', 'tight', 0.5, 0.22, { at: 'número', ...low('¿A qué *se refiere*?', 90, 440, 62) })],
   ],
   recuerdo: [
@@ -106,9 +111,10 @@ const GUION = {
     [P('a', 'left', 0.5, 0.5), P('a', 'in', 0.5, 0.45, { at: 'caer', ...low('Al caer la tarde,', 90, 130, 62) }), P('a', 'close', 0.6, 0.58, { at: 'Nora', ...low('Nora guardó la *brújula*', 90, 130, 62) }), P('c', 'in', 0.5, 0.55, { at: 'bajo', ...low('bajo el *banco* del muelle', 90, 130, 62) })],
     [P('b', 'still', 0.5, 0.45, { guide: 'memo', gx: 90, gy: 300, reloj: 1, ...R, t: [T('¿*Qué* guardó Nora?', 640, 130, 88, { w: 600 }), T('¿*Dónde* lo dejó?', 640, 350, 88, { w: 600 })] })],
     [P('c', 'tight', 0.5, 0.62, { tr: 'zoom', ...low('Una *brújula*', 90, 130, 72) }), P('c', 'out', 0.45, 0.5, { at: 'bajo', ...low('bajo el *banco*', 90, 130, 72) }), P('b', 'close', 0.42, 0.4, { at: 'recordaste' })],
-    [P('b', 'out', 0.5, 0.45, right('Ese *esfuerzo* lo fija', 190, 108))],
-    [P('a', 'right', 0.5, 0.5), G(['pageNote', 'pause', 'Aparta la vista'], { at: 'terminar' }), P('b', 'close', 0.5, 0.42, { at: 'cuéntalo', guide: 'memo', gx: 90, gy: 330, ...right('Con *tus palabras*', 190, 110) })],
-    [G(['pageNote', 'search', 'Solo lo que te faltó'])],
+    [P('d', 'in', 0.5, 0.5, { tr: 'latigo', t: [T('*2006*', 90, 440, 190)] }), P('d', 'close', 0.27, 0.45, { at: 'releer', tr: 'zoom', ...low('*Releer*', 90, 520, 96) }), P('d', 'close', 0.8, 0.55, { at: 'intentar', tr: 'latigo', ...low('*Recordar*', 90, 520, 96) })],
+    [G(['lines', { lines: [['Recordar', [0.72, 0.66, 0.61, 0.57, 0.55]], ['Releer', [0.82, 0.68, 0.55, 0.46, 0.41], '#FFB27A']], x: ['5 minutos', '1 semana'], y: 'Ideas recordadas', note: 'Esquema basado en Roediger y Karpicke, 2006' }], { tr: 'tinta', bg: 'd', s: ['cinco', 'semana'] })],
+    [P('d', 'left', 0.5, 0.5, { tr: 'parpadeo' }), P('d', 'close', 0.8, 0.6, { at: 'esfuerzo', tr: 'corte', ...low('*Hoy* cuesta', 90, 510, 92) }), P('b', 'close', 0.42, 0.4, { at: 'premio', tr: 'pagina', ...low('El premio *llega más tarde*', 90, 530, 72) })],
+    [P('a', 'right', 0.5, 0.5, { tr: 'iris' }), G(['pageNote', 'pause', 'Aparta la vista'], { at: 'terminar' }), P('b', 'close', 0.5, 0.42, { at: 'cuéntalo', ...right('*Cuéntalo*', 220, 120) }), P('b', 'out', 0.5, 0.45, { at: 'vuelve', tr: 'iris', guide: 'memo', gx: 90, gy: 430, gs: 180, ...right('Vuelve a por *lo que faltó*', 170, 104) })],
   ],
   'voz-interior': [
     [P('a', 'in', 0.5, 0.48, right('Tu voz *interior*', 260, 112, 560)), P('a', 'close', 0.56, 0.36, { at: 'hace' })],
@@ -279,4 +285,8 @@ const VIDA = {
   'ej-intruso-b': { s: [0.42, 0.6, 0.09, 0.25], luz: [[0.5, 0.25, 0.28, 0.3]], humo: [[0.3, 0.2, 0.7, 0.45]], fx: 'motas' },
   'ej-intruso-c': { s: [0.9, 0.8, 0.1, 0.2], luz: [[0.29, 0.34, 0.06, 0.3]], fx: 'motas' },
   'ej-intruso-d': { s: [0.7, 0.55, 0.14, 0.2], luz: [[0.28, 0.17, 0.22, 0.35]], fx: 'motas' },
+  'bloques-demo-c': { s: [0.5, 0.5, 0.14, 0.45], luz: [[0.19, 0.48, 0.12, 0.3]], fx: 'motas' },
+  'bloques-demo-d': { s: [0.3, 0.6, 0.12, 0.4], fx: 'motas rayos', sol: [0.6, 0.05], amb: 'tren' },
+  'atencion-d': { s: [0.5, 0.65, 0.2, 0.35], luz: [[0.5, 0.1, 0.1, 0.4]], fx: 'motas' },
+  'recuerdo-d': { s: [0.75, 0.6, 0.16, 0.4], luz: [[0.13, 0.28, 0.1, 0.45]], mece: [[0.42, 0, 0.62, 0.9]], fx: 'motas rayos', sol: [0.97, 0.05] },
 };

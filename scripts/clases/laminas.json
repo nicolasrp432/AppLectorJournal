@@ -55,12 +55,15 @@
     }],
     "bloques-demo": ["bases", {
       "a": "a small bright train with separate carriages, each carrying exactly two large wooden blocks, crossing green hills",
-      "b": "a quiet train station platform at dawn, mist, empty rails leading to a distant stone bridge"
+      "b": "a quiet train station platform at dawn, mist, empty rails leading to a distant stone bridge",
+      "c": "a person staring at a small bright screen where blank paper slips fly past one at a time, unable to catch them, green dusk",
+      "d": "a train passenger by the window turning back one page of a book with calm, green hills outside"
     }],
     "atencion": ["bases", {
       "a": "the closed doors of a stone town library on a quiet morning, a big clock without numerals above, a young person with a backpack waiting on the steps",
       "b": "a large magnifying glass held over a paper notice pinned to a wooden door, the notice has only abstract grey lines and one lime green line",
-      "c": "the open doors of a town library with warm light flowing out, readers of many ages walking in, trees around"
+      "c": "the open doors of a town library with warm light flowing out, readers of many ages walking in, trees around",
+      "d": "a customer returning a pair of shoes at a shop counter, the shoe box already opened with its lid off, the clerk tilts the head"
     }],
     "voz-interior": ["mejor", {
       "a": "a person reading in silence on a rooftop at night, a flowing ribbon of light like a melody curls from the book to the head",
@@ -77,7 +80,8 @@
     "recuerdo": ["mejor", {
       "a": "a girl kneeling on a wooden pier at dusk hides a small brass compass under a bench, calm sea, fishing boats",
       "b": "a person sitting on a harbour bench with eyes closed, a closed book on the lap, evening sky full of soft drifting shapes",
-      "c": "close view of a brass compass without letters lying in the shadow under a wooden bench, a ray of warm light on it"
+      "c": "close view of a brass compass without letters lying in the shadow under a wooden bench, a ray of warm light on it",
+      "d": "two students at desks separated by a violet curtain, one rereads an open book, the other writes on a blank page with the book closed"
     }],
     "repasa-antes": ["maximo", {
       "a": "a wide beach at sunset where the tide slowly erases a long line of drawings in the sand, a person watching",
@@ -120,6 +124,138 @@
       "b": "an investigator in a hat leans over a table and questions a witness under a hanging lamp, violet shadows, film noir mood",
       "c": "two framed photographs lie side by side on a dark desk seen from above, both show the same red car at the same street corner; in the left photograph a street lamp stands beside the car, in the right photograph a cylindrical orange mailbox stands beside the car instead; a hand reaches for the right photograph",
       "d": "a large open book with plain abstract grey bars in place of lines of writing, one single bar glows bright orange, a magnifying glass rests over it, desk lamp light"
+    }],
+    "mundo-ritmo": ["bases", {
+      "a": "a copper-coloured steam train leaving a green valley at dawn, long shadows, smoke drawn as soft layered shapes",
+      "b": "inside a warm train carriage, five travellers talking at once, a woman by the window listens with a closed notebook",
+      "c": "close view of a passenger raising an open hand to stop another one who is about to step off a moving train, dramatic light through the door",
+      "d": "a train crossing a long viaduct with many regular arches over a deep green valley, seen from the side"
+    }],
+    "mundo-concentracion": ["mejor", {
+      "a": "a misty fir forest at dusk, one small distant lantern between tall trunks, light rain, layered silhouettes",
+      "b": "a person seen from the front wearing big 1950s headphones, a teal ribbon of sound enters one ear and an orange ribbon the other, dark studio",
+      "c": "a crowded mid-century party seen from above, dozens of small groups talking, one couple in a pool of warm light",
+      "d": "a hiker at a fork of forest paths beside a waterfall, wooden posts pointing in different directions without any writing"
+    }],
+    "mundo-conexiones": ["origen", {
+      "a": "a vast library built inside the arch of an old stone bridge, wisteria at the entrance, ladders, warm golden dust",
+      "b": "a chess board in the middle of a real game on a walnut table, dramatic side light, two empty chairs",
+      "c": "chess pieces scattered on a board in total random disorder, some lying down, seen from above, harsh light",
+      "d": "glowing threads connecting floating open books across a stone bridge at night, like a constellation"
+    }],
+    "mundo-dominio": ["maximo", {
+      "a": "a mountain observatory with a copper dome at night, snow, a line of footprints, deep starry sky",
+      "b": "a person seen from behind facing one huge glowing screen that shows an elegant page made of abstract grey shapes, dark room",
+      "c": "a fact checker at a wide desk comparing several glowing screens side by side, confident gesture, red accents",
+      "d": "a person holding a folder on a snowy ridge at first light, the valley below, two distant signal lights"
+    }],
+    "ej-figuras": ["ojos", {
+      "a": "a beach seen from above covered with dozens of blue parasols and a single orange one, long afternoon shadows",
+      "b": "a rainy square full of people with umbrellas in two colours and two shapes, very similar to each other, seen from a balcony",
+      "c": "three almost identical antique keys on a dark workbench, a magnifying glass over the middle one, a locksmith's hands",
+      "d": "a person choosing one bottle among rows of nearly identical bottles in a tall shop shelf, warm light"
+    }],
+    "ej-cambio-de-regla": ["ojos", {
+      "a": "a weather presenter between a big cardboard sun and a rain cloud, hands pointing in opposite directions, tv studio of the 1960s",
+      "b": "a 1920s university laboratory, a student at a wooden desk with two stacks of blank cards, a researcher holds a stopwatch",
+      "c": "a railway switchman pulling a big lever, the tracks shift direction, sparks and steam, dusk",
+      "d": "a reader on a sofa with an open book, a phone glowing on the armrest pulls the gaze away, evening light"
+    }],
+    "ej-punto-central": ["ojos", {
+      "a": "a person looking straight at a big moon while a shooting star crosses the very edge of the sky",
+      "b": "a late 1970s laboratory, a person with the chin on a rest looks at a dark screen with a single bright dot, soft side light",
+      "c": "a cyclist looking ahead on a city street while a car door opens at the side, wide angle",
+      "d": "an open book under a small circle of light, the rest of the page dissolves into soft blur, no readable text"
+    }],
+    "ej-radar": ["ojos", {
+      "a": "a 1940s coastal radar station at night, an operator lit by a round green screen, waves outside the window",
+      "b": "a large plain white dial with one black pointer and no numerals on a dark wall, a tired observer in front of it",
+      "c": "rows of maritime signal flags with simple shapes strung between two masts, strong wind, busy harbour behind",
+      "d": "a traveller with a suitcase scanning a huge departures board made of blank coloured slats, station hall"
+    }],
+    "ej-pausa": ["bases", {
+      "a": "a reader by a rainy window with an open book, tiny paper boats and birds of thought float away from the head",
+      "b": "a group of students sitting quietly with straight backs in a bright wooden room, morning light, plants",
+      "c": "a perfect soft sun circle over a still lake, concentric ripples, very minimal composition",
+      "d": "the same reader now calm under a tree, back to the book, gentle green light"
+    }],
+    "ej-ritmo": ["bases", {
+      "a": "a dark 1960s classroom, a projector beam throws a short bright blank strip on the screen, rows of students seen from behind",
+      "b": "close view of a hand sliding the weight of a wooden metronome on a piano, warm light, green background",
+      "c": "a runner slowing down on purpose at a steep green hill, a flat road behind, long shadows",
+      "d": "a small sailing boat returning to a quiet harbour at sunset, a person waiting on the pier"
+    }],
+    "ej-ritmo-y-detalle": ["bases", {
+      "a": "a woman reading a small folded note in a green kitchen, morning light, a set of keys on the table",
+      "b": "side profile of a head opened like a cabinet, small vivid scenes kept inside drawers while tiny blank paper scraps fly away",
+      "c": "a person with a key standing between two identical green doors in a sunny street, hesitating",
+      "d": "a finger stopping at one line of an open book with abstract grey lines, a small warm highlight, desk"
+    }],
+    "ej-comprension": ["bases", {
+      "a": "a puzzled reader surrounded by floating disconnected shapes, circles, piles and arrows without meaning, foggy green room",
+      "b": "a sunny laundry room with neat piles of clothes sorted by colour, a round washing machine, a cat",
+      "c": "a woman opening a big orange umbrella at her doorstep, grey sky, first drops on the pavement",
+      "d": "a cork board with several blank cards and small drawings, two of them joined by an orange thread, a hand holds the thread"
+    }],
+    "ej-bandeja": ["mejor", {
+      "a": "a crowded curiosity shop in a nineteenth-century hill town, masks and lamps, an older jeweller and a boy face to face over a low table",
+      "b": "a round copper tray full of fifteen different coloured gemstones seen from above, a hand about to cover it with a cloth",
+      "c": "a group of 1920s scouts kneeling around a tray with everyday objects in a forest camp",
+      "d": "a giant key steering a small boat next to a huge compass on lilac waves, playful and surreal"
+    }],
+    "ej-cadena": ["mejor", {
+      "a": "two students at opposite ends of a long table, one repeats with closed eyes, the other smiles as small pictures rise from the paper",
+      "b": "a cheerful sun riding a wooden boat like a captain on a lilac sea",
+      "c": "a wooden boat crashing into a door that stands alone in the middle of the sea, a fish opens it",
+      "d": "a person drawing lines between stars that become small pictures, a chain across the night sky"
+    }],
+    "ej-reto-combinado": ["maximo", {
+      "a": "a small figure in front of a tower with three glowing doors of different shapes, wine red night",
+      "b": "a classroom of children solving very different geometric puzzles at the same table, pieces of several colours mixed",
+      "c": "a tennis player ready for any shot, three balls with different curves in the air, red clay court",
+      "d": "a hiker on a summit looking back at a winding trail with three different terrains"
+    }],
+    "ej-panaderia": ["origen", {
+      "a": "a long queue of people with bread already in their hands turning the corner of a small bakery, golden morning",
+      "b": "a line of young scouts stretched out along a mountain trail, a big gap behind one slow boy with a huge backpack",
+      "c": "a bakery counter with shelves full of bread, a single cashier overwhelmed by customers waiting to pay",
+      "d": "the same bakery corner without a queue, two cash desks inside, relaxed people walking away with bread"
+    }],
+    "ej-ferry": ["ojos", {
+      "a": "a ferry leaving a pier at night, its windows glowing on dark teal water",
+      "b": "a young woman listening to a phone message at a kitchen table with two plates served, blue evening",
+      "c": "a fishmonger auctioning a crate of sardines at sunset, people laughing on the quay",
+      "d": "a father and a daughter having dinner together, warm lamp, a coat still wet on the chair"
+    }],
+    "ej-butacas": ["maximo", {
+      "a": "a 1930s newspaper office buried under mountains of blank ballot cards, clerks climbing ladders",
+      "b": "a theatre seen from the stage, a few people applauding with enthusiasm, half of the red seats are empty",
+      "c": "a person at a doorstep dropping an unanswered card into a paper bin and walking away, red brick street",
+      "d": "a side exit door of a theatre slightly open, light from the street, a forgotten scarf on the floor"
+    }],
+    "ej-tazas": ["origen", {
+      "a": "broken terracotta cups on a workshop floor, several people staring at one embarrassed driver",
+      "b": "a huge delivery van stacked with hundreds of boxes next to a tiny van with a few boxes, country road",
+      "c": "a doctor studying a report at a desk, small identical human silhouettes arranged in rows on the wall behind",
+      "d": "shelves with perfectly aligned rows of cups, two of them cracked, orderly warm light"
+    }],
+    "ej-azotea": ["mejor", {
+      "a": "a rooftop restaurant at night above city lights, one last table with a view already taken by a couple, a woman watches from the lift",
+      "b": "four large blank cards with simple coloured shapes on a lilac table, a hand hesitating above them",
+      "c": "a bartender checking a guest's card at a bar, coloured bottles, mid-century poster feeling",
+      "d": "a folded letter with abstract lines, the last line lit by a magnifying glass"
+    }],
+    "ej-zumbido": ["bases", {
+      "a": "a small podcast studio, a wavy orange thread of noise snakes around a microphone and headphones",
+      "b": "an eighteenth-century British naval ship on a grey green sea, sails half furled",
+      "c": "pairs of pale sailors sitting below deck with different cups, one pair receives oranges and a lemon, lantern light",
+      "d": "two identical potted plants on a windowsill, same watering can, one in full light and one in shade"
+    }],
+    "ej-traje": ["maximo", {
+      "a": "three identical black suitcases on a left-luggage counter, a big plain station clock, a nervous man in a hurry",
+      "b": "a nineteenth-century mathematician at a desk, two overlapping translucent coloured discs of light float above the papers",
+      "c": "a gigantic library where most shelves go dark and only a few books stay lit, a tiny reader with a lamp",
+      "d": "a man jumping onto a departing train with a black suitcase, a flower on the lapel, coral sunset"
     }]
   }
 }

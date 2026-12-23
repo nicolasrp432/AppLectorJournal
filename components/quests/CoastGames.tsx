@@ -17,6 +17,8 @@ import { Coach } from './Coach';
 import { Countdown } from './Countdown';
 import { LevelPicker } from './LevelPicker';
 import { isLevel, maxLevel } from '../../lib/levels';
+import { VideoLesson } from './VideoLesson';
+import { exerciseFilms } from '../../constants/lessons';
 import { Button, Link, Reveal, choiceProps, font, ink, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
 
@@ -312,6 +314,7 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1, best = 0 }: Prop
   const left = useRef<number>(undefined);
   // From level five the radar's model is shown for a moment and then hidden.
   const [hidden, hide] = useState(false);
+  const film = exerciseFilms[game];
   const [stage, setStage] = useState<Stage>('intro');
   const [round, draw] = useState(() => coastRound(game, 1));
   const [selected, select] = useState<number[]>([]);
@@ -395,6 +398,7 @@ function Game({ game, onWin, onExit, onTutor, initialLevel = 1, best = 0 }: Prop
                 />
                 <Demo key={level} game={game} level={level} />
                 <Button label={tray ? 'Observar' : 'Empezar'} run={() => start(level, true)} />
+                {film && <VideoLesson label="Vídeo" lesson={film} />}
               </>
             ) : stage === 'finish' ? (
               <>

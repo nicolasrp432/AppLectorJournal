@@ -1,14 +1,15 @@
 # Los vídeos de LectorApp
 
-Los 19 vídeos se generan con código: si cambia una palabra, una imagen o la música, se vuelve a renderizar solo esa clase.
+Los 41 vídeos se generan con código: si cambia una palabra, una imagen o la música, se vuelve a renderizar solo esa clase.
 
 | Archivo | Qué contiene |
 | --- | --- |
 | `constants/courseScripts.ts` | El guion: una entrada por frase, con el nombre del capítulo cuando empieza uno |
 | `guion.js` | El montaje: los planos de cada frase, sobre qué palabra se corta, los rótulos y lo que se mueve dentro de cada lámina |
 | `montaje.js` | El motor: cámara, agua, humo, lámparas, partículas, transiciones, texto y lista de efectos de sonido |
-| `scenes.js` | Los gráficos animados |
-| `laminas/`, `laminas.json` | Las 74 ilustraciones y el texto con el que se pidieron |
+| `guion-app.js` | Lo mismo para los vídeos de la ruta y de los ejercicios |
+| `scenes.js`, `graficos.js` | Los gráficos animados |
+| `laminas/`, `laminas.json` | Las 166 ilustraciones y el texto con el que se pidieron |
 | `voz/` | La narración y el momento exacto de cada palabra |
 | `sonido.py` | La música, los ambientes y los efectos, creados desde cero |
 | `mezcla.py` | La mezcla final: −16 LUFS, con la música por debajo de la voz |
@@ -21,7 +22,7 @@ Hacen falta Playwright con Chromium, ffmpeg, fluidsynth con la fuente FluidR3 GM
 ```sh
 python3 scripts/clases/sonido.py /tmp/clases            # música y efectos, una sola vez
 node scripts/clases/render.cjs la-promesa --work /tmp/clases
-node scripts/clases/render.cjs --work /tmp/clases       # los 19, unos 50 minutos con 4 núcleos
+node scripts/clases/render.cjs --work /tmp/clases       # los 41, unas dos horas con 4 núcleos
 node scripts/clases/render.cjs la-promesa --sheet /tmp/planos   # una imagen por plano, para revisar
 ```
 
@@ -31,7 +32,7 @@ Cada render escribe el `.mp4`, la portada `.jpg` y los subtítulos `.vtt` en `pu
 
 Los nombres que empiezan por `mundo-` abren un mundo de la ruta y los que empiezan por `ej-` explican un ejercicio. No están en `course.ts`: se colocan en `worldOpeners` y `exerciseFilms`, en `constants/lessons.ts`.
 
-- La bienvenida de un mundo se ofrece encima de «Empezar» hasta terminar el primer paso y después en la lista de mundos. La de un ejercicio sale junto a «Ver ejemplo», nunca durante una ronda.
+- La bienvenida de un mundo se ofrece encima de «Empezar» hasta terminar el primer paso y después en la lista de mundos. La de un ejercicio sale junto a «Ver ejemplo», nunca durante una ronda. En las historias del valle el vídeo cuenta la solución, así que solo aparece al terminar (`spoils`, en `ExerciseDemo`).
 - El tono sale del primer dato de cada vídeo en `laminas.json`.
 - Un vídeo puede llevar música propia: se compone en `sonido.py` y se asigna en `music`, en `render.cjs`. Añade las canciones nuevas al final de la lista para no alterar las anteriores.
 - `PAUSE`, en `voz.py`, deja silencio después de una frase cuando quien mira tiene que pensar o buscar algo.

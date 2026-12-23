@@ -212,6 +212,8 @@ const jag = Array.from({ length: 19 }, (_, i) => hash(i + 0.5) * 3.4);
 const TR = {
   corte: { d: 0 },
   latigo: { d: 0.46, sound: 'latigazo', run(a, b, k) { const e = inOut(k); a.move = `translateX(${-100 * e}%)`; b.move = `translateX(${100 - 100 * e}%)`; a.smear = b.smear = 0.34 * Math.sin(Math.PI * k); } },
+  // The new shot pushes the old one up and out, and settles after a small bounce.
+  empuje: { d: 0.6, sound: 'aire', run(a, b, k) { const e = k < 0.7 ? 1.03 * inOut(k / 0.7) : 1.03 - 0.03 * soft((k - 0.7) / 0.3); a.move = `translateY(${-100 * e}%)`; b.move = `translateY(${100 - 100 * e}%)`; } },
   zoom: { d: 0.55, sound: 'aire', run(a, b, k) { const e = inOut(k); a.move = `scale(${1 + e * 1.5})`; a.top = true; a.fade = 1 - clamp((k - 0.25) * 2); b.move = `scale(${0.84 + 0.16 * out3(k)})`; a.flash = 0.25 * Math.sin(Math.PI * k); } },
   iris: { d: 0.7, sound: 'aire', run(a, b, k, s) { const r = inOut(k) * 1500; b.clip = `circle(${r}px at ${(s.x ?? 0.5) * 100}% ${(s.y ?? 0.5) * 100}%)`; ring.style.cssText = `position:absolute;z-index:60;border-radius:50%;left:${(s.x ?? 0.5) * W - r - 26}px;top:${(s.y ?? 0.5) * H - r - 26}px;width:${2 * r + 52}px;height:${2 * r + 52}px;border:26px solid var(--ac);opacity:${k < 0.98 ? 1 : 0}`; } },
   pagina: { d: 0.85, sound: 'pagina', run(a, b, k) { const e = inOut(k); a.top = true; a.origin = '0 50%'; a.move = `perspective(1700px) rotateY(${-112 * e}deg)`; a.shade = e * 0.75; b.shade = 0.55 * (1 - e); a.fade = k > 0.93 ? 0 : 1; } },
@@ -257,6 +259,7 @@ window.start = async ({ slug, title, module, cues, chapters, seconds, voice, lev
     for (const [n, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, n, v);
     images[k] = { bmp, tex };
   }));
+  film.images = images;
   const guion = GUION[slug]; if (guion.length !== cues.length) throw Error(`${slug}: ${guion.length} escenas, ${cues.length} frases`);
   const find = (i, w) => {
     if (typeof w === 'number') return cues[i].at + w;
@@ -284,6 +287,11 @@ window.start = async ({ slug, title, module, cues, chapters, seconds, voice, lev
     if (s.g) { if (s.s) s.sync = s.s.map((w) => Math.max(0.05, find(s.cue, w) - s.t0 - 0.02)); graphic(s, n % 2 ? 1 : -1); } else { s.meta = VIDA[`${slug}-${key}`] ?? {}; plate(s); const amb = s.rain ? 'lluvia' : s.meta.amb; if (amb) film.amb.push({ t0: s.t0, t1: s.t1, name: amb }); }
     if (s.reloj || s.g?.[2] === 'ask') film.amb.push({ t0: (voice[s.cue].at(-1)[2]) + 0.2, t1: s.t1 - 0.1, name: 'reloj' });
     if (s.guide) { S = { el: s.el, at: s.t0, len: s.t1 - s.t0 }; S0 = (d) => s.t0 + d; guide(s.guide, s.gx ?? 960, s.gy ?? 330, s.gs ?? 230, 0.35, (s.gx ?? 960) > 640 ? -1 : 1); }
+    if (s.crono) { // a countdown in real time over the shot: 6:00 at the start of the film
+      const c = div(`left:530px;top:34px;width:220px;height:84px;border-radius:20px;background:#14080cd9;box-shadow:inset 0 0 0 4px var(--ac);font-size:56px;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums;z-index:6`, '', 'abs', s.el);
+      film.ticks.push((t) => { const v = Math.ceil(s.crono - (s.para ? Math.min(t, s.t0 + 0.4) : t)); c.textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; });
+      if (!s.para) film.amb.push({ t0: s.t0, t1: s.t1, name: 'reloj' });
+    }
     if (s.hush) film.hush.push([s.t0, s.t0 + s.hush]); // the music holds its breath
     (s.t ?? []).forEach((o) => words(s, o));
   });

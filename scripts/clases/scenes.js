@@ -330,7 +330,8 @@ const kinds = {
     });
     if (note) center(note, 492, 44, { delay: 2.4, color: 'var(--ac)' });
   },
-  meters(rows) {
+  meters(rows, note) {
+    if (note) center(note, 540, 26, { weight: 400, color: '#ffffffa8', delay: 0.9 });
     rows.forEach(([l, a, b, end], i) => {
       const y = 150 + i * 190;
       text(l, 200, y, 38, { delay: i * 0.25 }); text(end, 880, y, 38, { w: 200, align: 'right', delay: i * 0.25 + 0.3, color: 'var(--ac)' });

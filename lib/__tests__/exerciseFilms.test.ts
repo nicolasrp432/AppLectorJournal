@@ -31,6 +31,12 @@ test.each(films)('el vídeo de %s se puede ver y seguir, y no entra en la Academ
   expect(academyLessons.some((l) => l.lesson.src === lesson.src)).toBe(false);
 });
 
+test('cada mundo con vídeo tiene uno distinto y cada ejercicio lleva el suyo', () => {
+  expect(Object.keys(worldOpeners)).toEqual(['1', '2', '3', '4', '6']);
+  expect(Object.keys(exerciseFilms)).toHaveLength(20);
+  expect(new Set(films.map(([, lesson]) => lesson.src)).size).toBe(films.length);
+});
+
 test('El intruso deja pensar antes de descubrir el detalle añadido', () => {
   const [, question, reveal] = exerciseFilms.intruder!.cues!;
   expect(question.text).toContain('buzón');
