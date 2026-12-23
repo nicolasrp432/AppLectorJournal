@@ -71,6 +71,9 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
   const [started, begin] = useState(false);
   const [ended, finish] = useState(false);
   const [error, warn] = useState(false);
+  const [local, retreat] = useState(!lesson.hosted);
+  // Where to pick up again when the hosted film fails halfway.
+  const pending = useRef<number | null>(null);
   useEffect(() => {
     const video = media.current;
     const background = () => {
@@ -94,9 +97,20 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
     tick(at);
     video.playbackRate = speed;
     video.play().catch((e) => {
-      if (e.name !== 'AbortError') warn(true);
+      if (e.name !== 'AbortError' && (local || !video.error)) warn(true);
     });
   };
+  const fail = () => {
+    if (local) return onFail();
+    pending.current = media.current?.paused === false ? clock : null;
+    retreat(true);
+  };
+  useEffect(() => {
+    if (local && pending.current !== null) play(pending.current);
+    pending.current = null;
+    // Only the change of source restarts the film.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [local]);
   const toggle = () => {
     const video = media.current;
     if (!video) return;
@@ -199,9 +213,9 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
             preload="metadata"
             style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
             poster={lesson.poster}
-            src={lesson.src}
+            src={local ? lesson.src : lesson.hosted}
             onClick={toggle}
-            onError={onFail}
+            onError={fail}
             onPlay={() => {
               playing.current = true;
               begin(true);

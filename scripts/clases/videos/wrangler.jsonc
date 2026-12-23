@@ -1,0 +1,8 @@
+{
+  "name": "lectorapp-videos",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "cache": { "enabled": true, "cross_version_cache": true },
+  "r2_buckets": [{ "binding": "FILMS", "bucket_name": "lectorapp-videos" }],
+}

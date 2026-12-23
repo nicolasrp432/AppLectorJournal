@@ -28,6 +28,18 @@ node scripts/clases/render.cjs la-promesa --sheet /tmp/planos   # una imagen por
 
 Cada render escribe el `.mp4`, la portada `.jpg` y los subtítulos `.vtt` en `public/clases`. Las rutas no deben cambiar: son la clave de las posiciones y las clases favoritas guardadas.
 
+## Subirlos a Cloudflare
+
+La app reproduce los vídeos desde Cloudflare R2 y, si no responde, sigue en el mismo segundo con la copia de `public/clases`. Después de renderizar hay que subirlos, o la prueba `filmFiles` avisa:
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… node scripts/clases/subir.cjs --limpia
+```
+
+Sube solo los que cambian, escribe sus nombres en `constants/filmFiles.json` y `--limpia` borra las versiones antiguas. Se detiene si el almacén fuera a pasar de 2 GB: R2 es gratis hasta 10 GB por cuenta. Dentro de un proxy, Node necesita `NODE_USE_ENV_PROXY=1`.
+
+`videos/worker.mjs` es el Worker que los entrega. Se publica con `npx wrangler deploy` desde esa carpeta. En el plan gratuito de Workers hay 100.000 peticiones al día para toda la cuenta; al agotarse, los vídeos salen de la copia de la web.
+
 ## Vídeos fuera de la Academia
 
 Los nombres que empiezan por `mundo-` abren un mundo de la ruta y los que empiezan por `ej-` explican un ejercicio. No están en `course.ts`: se colocan en `worldOpeners` y `exerciseFilms`, en `constants/lessons.ts`.
