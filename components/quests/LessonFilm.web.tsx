@@ -3,7 +3,6 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from '../ui/Icon';
 import { lessonTime } from '../../constants/lessons';
 import { moduleTones } from '../../constants/course';
-import { hush, onVoices, say, spanishVoice } from '../../lib/narrator';
 import { useAcademy } from '../../store/useAcademy';
 import { useStudy } from '../../store/useStudy';
 import { useTrail } from '../../store/useTrail';
@@ -53,17 +52,12 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
   const frame = useRef<HTMLDivElement>(null);
   const owner = useTrail((s) => s.owner);
   const saved = useAcademy((s) => (owner ? (s.readers[owner]?.[lesson.src]?.second ?? 0) : 0));
-  const { voice, captions, speed, set } = useStudy();
+  const { sound, captions, speed, set } = useStudy();
   const resume = saved >= lesson.seconds ? 0 : saved;
   const playing = useRef(false);
   const [clock, tick] = useState(resume);
   const [active, activate] = useState(false);
   const [full, fill] = useState(false);
-  const speakable = React.useSyncExternalStore(
-    onVoices,
-    () => !!spanishVoice(),
-    () => false,
-  );
   const checkpoint = React.useCallback(
     (video: HTMLVideoElement) => {
       if (owner && playing.current && !video.error) {
@@ -90,7 +84,6 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
       document.removeEventListener('fullscreenchange', resized);
       if (video) checkpoint(video);
       video?.pause();
-      hush();
     };
   }, [checkpoint]);
   const play = (at: number) => {
@@ -133,13 +126,6 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
     if (track) track.mode = captions ? 'showing' : 'hidden';
   }, [captions, started]);
 
-  const line = latest(lesson.cues ?? [], clock);
-  useEffect(() => {
-    const text = lesson.cues?.[line]?.text;
-    if (voice && speakable && active && text) say(text.replace(/ \/ /g, ', '), speed);
-    else hush();
-  }, [voice, speakable, active, line, speed, lesson]);
-
   const keys = useRef<(e: KeyboardEvent) => void>(undefined);
   useEffect(() => {
     keys.current = (e) => {
@@ -159,6 +145,7 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
         ArrowRight: () => skip(5),
         f: expand,
         c: () => set({ captions: !captions }),
+        m: () => set({ sound: !sound }),
       }[e.key];
       if (!act) return;
       e.preventDefault();
@@ -208,6 +195,7 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
             ref={media}
             aria-label={lesson.title}
             playsInline
+            muted={!sound}
             preload="metadata"
             style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
             poster={lesson.poster}
@@ -331,22 +319,16 @@ export function LessonFilm({ lesson, onFail, room, control, onTime, onEnd }: Fil
                 ? ''
                 : ' / ' + lessonTime(lesson.seconds) + '  ·  ' + lesson.chapters[chapter].label}
             </Text>
-            {speakable && lesson.cues && (
-              <Control
-                label={voice ? 'Quitar la narración' : 'Escuchar con la voz del dispositivo'}
-                on={voice}
-                run={() => set({ voice: !voice })}
-              >
-                <View style={[u.row, { gap: 6 }]}>
-                  <Icon name="volume-high-outline" size={22} color="#FFFFFF" />
-                  {!narrow && (
-                    <Text style={{ color: 'white', fontFamily: font.body, fontSize: 14 }}>
-                      Narración
-                    </Text>
-                  )}
-                </View>
-              </Control>
-            )}
+            <Control
+              label={sound ? 'Silenciar' : 'Activar el sonido'}
+              run={() => set({ sound: !sound })}
+            >
+              <Icon
+                name={sound ? 'volume-high-outline' : 'volume-mute-outline'}
+                size={22}
+                color="#FFFFFF"
+              />
+            </Control>
             {lesson.captions && (
               <Control
                 label={captions ? 'Quitar subtítulos' : 'Poner subtítulos'}

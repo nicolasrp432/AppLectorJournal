@@ -148,3 +148,12 @@ it('does not contact tables for guests, cancelled sessions or another account', 
   }
   expect(from).not.toHaveBeenCalled();
 });
+it('keeps the record of a reader who finished a lesson that is now shorter', () => {
+  const books = { [attention.src]: { favorite: true, second: attention.seconds + 9 } };
+  const old = snapshot({}, books, { [attention.src]: { favorite: now, second: now } });
+  const merged = mergeLearning(a, old);
+  expect(merged.academy.books[attention.src]).toEqual({
+    favorite: true,
+    second: attention.seconds,
+  });
+});

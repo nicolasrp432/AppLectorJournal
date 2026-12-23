@@ -118,7 +118,6 @@ export function VideoLesson({ lesson, run, onVisibilityChange }: Props) {
                 <Text style={[u.label, { flex: 1 }]}>
                   {lesson.guide} · {lesson.demo ? 'Clase de prueba' : 'Clase'}
                   {playable ? ' · ' + duration : ''}
-                  {lesson.silent && playable ? ' · Sin sonido' : ''}
                 </Text>
                 <SaveLesson lesson={lesson} />
                 <Pressable

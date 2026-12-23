@@ -17,8 +17,9 @@ test('Memo enseña a recordar en Regreso a Bermeo con un ejemplo ajeno a la eval
 });
 
 test('la recuperación tiene un intervalo propio antes de mostrar la respuesta', () => {
-  expect(recall.chapters.map(({ at }) => at)).toEqual([0, 5, 13, 23, 29]);
-  expect(lessonTime(recall.seconds)).toBe('0:36');
+  const at = (label: string) => recall.chapters.find((c) => c.label === label)!.at;
+  expect(at('Comprueba') - at('Sin mirar')).toBeGreaterThan(6);
+  expect(lessonTime(recall.seconds)).toBe('0:43');
   expect(recall.transcript).toContain('¿Qué guardó Nora?');
   expect(recall.transcript).toContain('Una brújula, bajo el banco del muelle.');
 });

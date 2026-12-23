@@ -20,7 +20,13 @@ test('la clase de atención comparte identidad entre la ruta y la academia', () 
     expect.arrayContaining([blocks, attention, recall]),
   );
   expect(attention.transcript).toContain('salvo los sábados');
-  expect(attention.chapters.map(({ at }) => at)).toEqual([0, 5, 12, 21, 28]);
+  expect(attention.chapters.map((c) => c.label)).toEqual([
+    'La técnica',
+    'El objetivo',
+    'Lee el aviso',
+    'Comprueba',
+    'Tu turno',
+  ]);
   const film = readFileSync(join(__dirname, '../../public', attention.src));
   expect(film.toString('ascii', 4, 8)).toBe('ftyp');
   const moov = film.indexOf('moov');

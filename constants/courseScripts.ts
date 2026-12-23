@@ -1,6 +1,7 @@
 // The script is the single source for a lesson. The film, its captions, the transcript and
 // the narration all read these lines, so they can't drift apart.
-// A third value opens a chapter. Run `node scripts/clases/render.cjs` after editing a line.
+// A third value opens a chapter. See scripts/clases/README.md to
+// record and render a film again after editing a line.
 export type Line = readonly [text: string, chapter?: string];
 
 export const courseScripts = {
@@ -135,25 +136,32 @@ export const courseScripts = {
     ['Si un día fallas, no recuperes el doble. Vuelve al siguiente y ya está.'],
     ['Lo que más enseña a leer es leer. Elige un libro que te apetezca y empieza hoy.', 'Empieza'],
   ],
+  // The first three lessons keep their file names: saved positions use them as keys.
+  'bloques-demo': [
+    ['Lee por bloques. Dos palabras en cada parada.', 'La técnica'],
+    ['Sigue la guía. El tren, cruzó lentamente, el puente, al amanecer.', 'Sigue la guía'],
+    ['Ahora, sin volver al texto: ¿cuándo cruzó el puente?', 'Recuerda'],
+    ['Al amanecer. Si lo sabías, el bloque te ha ayudado.', 'Comprueba'],
+    ['¿Perdiste el hilo? Baja el ritmo y prueba con otra frase.', 'Tu turno'],
+  ],
+  atencion: [
+    ['Busca la excepción. Una palabra cambia el plan.', 'La técnica'],
+    ['Define tu objetivo. Es sábado. ¿A qué hora abre la biblioteca?', 'El objetivo'],
+    ['Lee el aviso. La biblioteca abre a las nueve, salvo los sábados, que abre a las once.', 'Lee el aviso'],
+    ['¿Lo tienes? «Salvo» indica que la regla cambia. El sábado abre a las once.', 'Comprueba'],
+    ['Otras palabras avisan igual: excepto, aunque, solo si, a menos que.'],
+    ['Ahora te toca. Cuando veas un número, pregúntate a qué se refiere.', 'Tu turno'],
+  ],
+  recuerdo: [
+    ['Recuerda sin mirar. Lee, tapa y comprueba.', 'La técnica'],
+    ['Lee una vez. Al caer la tarde, Nora guardó la brújula bajo el banco del muelle.', 'Lee una vez'],
+    ['Dilo sin mirar. ¿Qué guardó Nora? ¿Dónde lo dejó?', 'Sin mirar'],
+    ['Una brújula, bajo el banco del muelle. ¿Recordaste los dos detalles?', 'Comprueba'],
+    ['Ese pequeño esfuerzo de recordar es lo que ayuda a fijarlo.'],
+    ['Ahora te toca. Al terminar un párrafo, aparta la vista y cuéntalo con tus palabras.', 'Tu turno'],
+    ['Después, vuelve al texto solo a por lo que te faltó.'],
+  ],
 } as const satisfies Record<string, readonly Line[]>;
 
-export type CourseSlug = keyof typeof courseScripts;
-export type Cue = { at: number; text: string };
-
-const wait = (text: string) => (/^¿|qué dice|Inténtalo/.test(text) ? 2.2 : 0);
-// Leaves room to read the caption or hear the line at a calm pace.
-export const lineSeconds = (text: string) =>
-  Math.round(Math.max(3.4, text.length / 14 + 1 + wait(text)) * 10) / 10;
-
-export function timing(slug: CourseSlug) {
-  let clock = 0;
-  const cues: Cue[] = [];
-  const chapters: { at: number; label: string }[] = [];
-  for (const [text, chapter] of courseScripts[slug] as readonly Line[]) {
-    const at = Math.round(clock * 10) / 10;
-    cues.push({ at, text });
-    if (chapter) chapters.push({ at, label: chapter });
-    clock += lineSeconds(text);
-  }
-  return { cues, chapters, seconds: Math.ceil(clock + 0.8) };
-}
+export type FilmSlug = keyof typeof courseScripts;
+export type CourseSlug = Exclude<FilmSlug, 'bloques-demo' | 'atencion' | 'recuerdo'>;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { attention } from '../../../constants/lessons';
 import { useAcademy } from '../../../store/useAcademy';
+import { useStudy } from '../../../store/useStudy';
 import { LessonFilm } from '../LessonFilm.web';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -66,5 +67,21 @@ test('reanuda en el segundo guardado, pausa al cerrar y repite desde cero al ter
   expect(button()['aria-label']).toBe('Repetir clase');
   act(() => button().onClick());
   expect(video.currentTime).toBe(0);
+  act(() => tree.unmount());
+});
+
+test('la clase suena desde el principio y el botón de silencio lo recuerda', () => {
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(<LessonFilm lesson={attention} onFail={jest.fn()} />);
+  });
+  const press = (label: string) =>
+    act(() => tree.root.findAll((n: any) => n.props.accessibilityLabel === label)[0].props.onPress());
+  expect(tree!.root.findByType('video').props.muted).toBe(false);
+  press('Silenciar');
+  expect(tree!.root.findByType('video').props.muted).toBe(true);
+  expect(useStudy.getState().sound).toBe(false);
+  press('Activar el sonido');
+  expect(tree!.root.findByType('video').props.muted).toBe(false);
   act(() => tree.unmount());
 });
