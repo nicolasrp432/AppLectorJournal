@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
   NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator,
-  FlatList, useWindowDimensions, Platform, Switch,
+  FlatList, useWindowDimensions, Platform, Switch, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -145,7 +145,8 @@ export default function ReaderScreen() {
   const online=useDevice(s=>s.online);
   const [unavailable,missing]=useState(false);
   const [retry,reload]=useState(0);
-  const target=book?.id;
+  const journalEntry = !!book && /^ll_[a-f0-9]{32}$/.test(book.id) && book.kind==='book' && !book.words;
+  const target=journalEntry?undefined:book?.id;
   useEffect(()=>{
     if(!target)return;
     let active=true;
@@ -365,6 +366,22 @@ export default function ReaderScreen() {
       </SafeAreaView>
     );
   }
+
+  if(journalEntry)return <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
+    <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',alignItems:'center',padding:24}}>
+      <View style={{width:'100%',maxWidth:540,gap:16}}>
+        <Text style={u.note}>MI BIBLIOTECA · LECTORLAB</Text>
+        <Text style={u.h2}>{book.title}</Text>
+        {!!book.author&&<Text style={u.body}>{book.author}</Text>}
+        <ProgressBar value={book.progress} color="#25624f" height={8}/>
+        <Text style={u.body}>{Math.round(book.progress*100)} % leído</Text>
+        <Text style={u.note}>Esta ficha acompaña la lectura de tu propio ejemplar. Consulta tu plan, apuntes y repasos en la Academia con la misma cuenta.</Text>
+        <Button label="Abrir mi ficha" run={()=>{void Linking.openURL('https://lectorlab-aula-piloto.vercel.app/api/aula#ficha-'+encodeURIComponent(book.id))}}/>
+        <Text style={u.note}>Si se solicita un código, abre primero tu invitación privada en el navegador.</Text>
+        <Link icon="arrow-back" label="Biblioteca" run={()=>router.replace('/(tabs)/libros')}/>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
 
   if(!book.content)return <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
     <View style={[styles.emptyCenter,{gap:16,padding:24}]}>

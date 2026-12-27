@@ -274,6 +274,10 @@ function Cover({ book, loading }: { book: { title: string; cover_color: string; 
   );
 }
 
+function journalEntry(book: Partial<LibraryItem>){
+  return book.kind==='book' && !book.words && /^ll_[a-f0-9]{32}$/.test(book.id||'');
+}
+
 function BookCard({
   book, onPress, loading = false, badge, onMenu,
 }: {
@@ -311,7 +315,8 @@ function BookCard({
         </View>
         {book.author && <Text style={styles.bookAuthor}>{book.author}</Text>}
         {book.words ? <Text style={styles.bookMeta}>{book.words.toLocaleString('es-ES')} palabras</Text> : null}
-        {book.user_id && webBooks && <View>
+        {journalEntry(book)&&<Text style={styles.bookMeta}>Ficha de lectura · Academia</Text>}
+        {!journalEntry(book) && book.user_id && webBooks && <View>
           <Pressable accessibilityRole="button" disabled={saved||downloading||!online}
             style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:44}}
             onPress={e=>{e.stopPropagation();void save();}}>
@@ -371,11 +376,13 @@ function BookActionSheet({
             </>
           ) : (
             <>
+              {!journalEntry(book)&&<>
               <Item icon="create-outline" label="Editar" onPress={onEdit} />
               <Item icon="sparkles-outline" label="Analizar con IA (generar preguntas)" onPress={onAnalyze} />
               <Item icon="help-circle-outline" label="Quiz de comprensión" onPress={onQuiz} />
               <Item icon="refresh-outline" label="Regenerar preguntas" onPress={onRegenerate} />
               <Item icon="albums-outline" label="Recordar hasta mi marcador" onPress={onFlashcards} />
+              </>}
               <Item icon="trash-outline" label="Eliminar" onPress={() => setConfirmDelete(true)} danger />
             </>
           )}
