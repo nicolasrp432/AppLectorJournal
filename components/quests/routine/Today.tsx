@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { probes, scenes, storyTitle } from '../../../constants/routineStory';
 import { wordCount } from '../../../lib/assessment';
 import { routineState, wordsIn } from '../../../lib/routine';
+import { warmups } from '../../../lib/routineWarmups';
 import { useReader } from '../../../store/useReaderSettings';
 import { Icon } from '../../ui/Icon';
 import { useAppearance } from '../useAppearance';
@@ -13,6 +14,16 @@ import { Results } from './Results';
 import { Session } from './Session';
 import { StoryArt } from './StoryArt';
 import { Welcome } from './Welcome';
+
+const dayNames: Record<string, string> = {
+  L: 'Lun',
+  M: 'Mar',
+  X: 'Mié',
+  J: 'Jue',
+  V: 'Vie',
+  S: 'Sáb',
+  D: 'Dom',
+};
 
 export function Today({ owner }: { owner: string }) {
   const reader = useReader();
@@ -29,8 +40,11 @@ export function Today({ owner }: { owner: string }) {
   const minutes = Math.max(3, Math.ceil(words / 180 + 1.5));
   const asked = test ? 5 : Math.min(3, plan.count);
   const steps = [
-    ['Calentar', 'menos de 1 min'],
-    [test ? 'Prueba de lectura' : 'Leer', words + ' palabras'],
+    ['Calentar', warmups[plan.agenda[0].id].name],
+    [
+      test ? 'Prueba de lectura' : 'Leer',
+      words + ' palabras' + (!test && plan.guided ? ` · guía a ${plan.pace}` : ''),
+    ],
     ['Recordar', asked + (asked === 1 ? ' pregunta' : ' preguntas')],
   ];
   const ended = mode === 'end';
@@ -71,7 +85,7 @@ export function Today({ owner }: { owner: string }) {
                     : storyTitle}
             </Text>
             <View style={[u.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
-              <StoryArt />
+              <StoryArt read={plan.next} />
               <View style={{ padding: 18, gap: 14 }}>
                 {ended ? (
                   <Text style={u.body}>
@@ -151,6 +165,39 @@ export function Today({ owner }: { owner: string }) {
                 <Text style={[u.body, { color: sub }]}>Llevas leídas {plan.total} palabras.</Text>
               )}
             </View>
+            {!ended && (
+              <View style={{ gap: 10 }}>
+                <Text style={[u.body, { fontFamily: font.bodyBold }]}>
+                  Tu plan de calentamiento
+                </Text>
+                <View style={[u.card, { gap: 0, paddingVertical: 6 }]}>
+                  {plan.agenda.map(({ day, id, label }, i) => (
+                    <View
+                      key={day}
+                      style={[
+                        u.row,
+                        {
+                          gap: 14,
+                          paddingVertical: 9,
+                          borderTopWidth: i ? 1 : 0,
+                          borderColor: '#E8E6DB',
+                        },
+                      ]}
+                    >
+                      <Text style={[u.note, { width: 48, fontFamily: font.bodyBold }]}>
+                        {i ? dayNames[label] : 'Hoy'}
+                      </Text>
+                      <Text style={[u.body, { flex: 1, color: i ? sub : '#122F29' }]}>
+                        {warmups[id].name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={u.note}>
+                  Cada semana se repite igual, para que puedas comparar tus marcas.
+                </Text>
+              </View>
+            )}
             {plan.tests.length > 0 && (
               <>
                 <Link

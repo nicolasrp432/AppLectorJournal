@@ -1,6 +1,8 @@
 import { asLocalDate, calendarDay } from './activity';
 import { probes, scenes, type Quiz } from '../constants/routineStory';
 import { measuredWpm, wordCount } from './assessment';
+import { paceStep } from './practice';
+import { warmupOn, warmups, type Warm } from './routineWarmups';
 
 // One entry per finished session. Everything else (level, next scene, tests)
 // is replayed from the log, so two devices can be merged entry by entry.
@@ -13,7 +15,9 @@ export type Entry = {
   seconds: number;
   hits: number;
   total: number;
-  warm?: number;
+  warm?: number; // seconds spent on the warm-up
+  warmup?: Warm;
+  pace?: number; // the speed of the guide, when it was followed to the end
 };
 export type Routine = { anchor?: string; set?: number; log: Entry[] };
 
@@ -48,6 +52,19 @@ const start: Climb = { level: 1, good: 0, bad: 0 };
 export const wordsIn = (from: number, count: number) =>
   scenes.slice(from, from + count).reduce((sum, s) => sum + wordCount(s.text), 0);
 
+const firstPace = 180;
+// The guide starts at the reader's own speed. It only goes up after a text that
+// was understood, and never on the day the text itself gets longer.
+function nextPace(pace: number | undefined, e: Entry, longer: boolean) {
+  const result = understood(e);
+  if (e.pace === undefined) {
+    if (pace !== undefined || isRushed(e)) return pace;
+    return paceStep(Math.round(speed(e) / 10) * 10, 0);
+  }
+  if (result === 'bad') return paceStep(e.pace, -20);
+  return paceStep(e.pace, result === 'good' && !longer ? 10 : 0);
+}
+
 function isTest(number: number, tests: number) {
   return number % testEvery === 0 && tests < probes.length;
 }
@@ -59,6 +76,8 @@ export function routineState(routine: Routine | undefined, now: number) {
   let next = 0;
   let sessions = 0;
   let total = 0;
+  let guidePace: number | undefined;
+  let guided: boolean | undefined;
   const tests: Entry[] = [];
   const days = new Set<number>();
   for (const e of log) {
@@ -66,7 +85,13 @@ export function routineState(routine: Routine | undefined, now: number) {
     total += e.words;
     if (e.kind === 'test') tests.push(e);
     else next = Math.max(next, e.from + e.count);
-    if (e.kind === 'read') step = climb(step, understood(e));
+    if (e.kind === 'read') {
+      const { level } = step;
+      step = climb(step, understood(e));
+      guidePace = nextPace(guidePace, e, step.level > level);
+      // Once the reader has tried the guide, their last choice is kept.
+      if (e.pace !== undefined || guided !== undefined) guided = e.pace !== undefined;
+    }
     if (e.kind !== 'extra') sessions++;
   }
   next = Math.min(next, scenes.length);
@@ -89,6 +114,10 @@ export function routineState(routine: Routine | undefined, now: number) {
     const day = today - 6 + i;
     return { day, done: days.has(day), label: 'DLMXJVS'[asLocalDate(day).getDay()] };
   });
+  const agenda = Array.from({ length: 7 }, (_, i) => {
+    const day = today + i;
+    return { day, id: warmupOn(day), label: 'DLMXJVS'[asLocalDate(day).getDay()] };
+  });
   return {
     ...step,
     missing: cleanSessions - step.good,
@@ -100,6 +129,10 @@ export function routineState(routine: Routine | undefined, now: number) {
     total,
     tests,
     week,
+    agenda,
+    pace: guidePace ?? firstPace,
+    // The very first text is read freely: it tells us where the guide should start.
+    guided: guided ?? log.some((e) => e.kind === 'read'),
     active: week.filter((d) => d.done).length,
     done,
     mode: test ? ('test' as const) : left ? ('read' as const) : ('end' as const),
@@ -140,6 +173,13 @@ function check(r: Routine) {
         int(e.words, 1, 9999) &&
         int(e.total, 1, 9) &&
         int(e.hits, 0, e.total) &&
+        (e.pace === undefined || int(e.pace, 80, 400)) &&
+        (e.warmup === undefined ||
+          (Object.keys(warmups).includes(e.warmup.id) &&
+            int(e.warmup.rung, 0, 99) &&
+            Number.isFinite(e.warmup.mark) &&
+            e.warmup.mark > 0 &&
+            e.warmup.mark <= 86400)) &&
         [e.seconds, e.warm ?? 1].every((s) => Number.isFinite(s) && s > 0 && s <= 86400),
     );
   if (!ok) throw Error('Invalid routine');

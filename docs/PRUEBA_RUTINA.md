@@ -7,6 +7,17 @@ se queda en su dispositivo.
 Regla: tres sesiones bien entendidas suben un nivel y dos malas seguidas bajan uno. Cada nivel
 añade una escena. Las sesiones 7 y 14 son una prueba de lectura con un texto nuevo.
 
+El calentamiento lo marca la app según el día: tabla de números (lunes y jueves), frases fugaces
+(martes, viernes y domingo) y caza la palabra (miércoles y sábado). Se repite cada semana para poder
+comparar marcas, y solo se comparan marcas del mismo ejercicio y nivel.
+
+La lectura puede ser libre o con guía. La guía empieza en el ritmo de la primera lectura. Sube 10
+palabras por minuto si se entendió el texto, no sube el día en que el texto se alarga y baja 20 si
+se falló más de la mitad. El lector puede cambiarla en cualquier momento, entre 80 y 400. Las
+pruebas de las sesiones 7 y 14 son siempre libres, para que sus ritmos se puedan comparar.
+
+Las imágenes de `assets/routine` enseñan algo que el lector ya ha leído, nunca la escena siguiente.
+
 ## Quién sigue en la segunda semana
 
 El criterio se fijó antes de empezar: contar a quienes hacen la sesión al menos 3 días entre el

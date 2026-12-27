@@ -126,3 +126,43 @@ it('writes a daily reminder that starts tomorrow and stops with the trial', () =
     'dates=20270105T210000/20270105T210500',
   );
 });
+describe('guide speed', () => {
+  const after = (...entries: Partial<Entry>[]) =>
+    routineState(
+      { log: entries.map((e, i) => ({ ...read(start + i * day, i * 2, 2), ...e })) },
+      start + 20 * day,
+    );
+  it('starts free, then at the speed the reader showed', () => {
+    expect(routineState(undefined, start)).toMatchObject({ guided: false, pace: 180 });
+    const words = wordsIn(0, 2);
+    expect(after({ seconds: (words / 204) * 60 })).toMatchObject({ guided: true, pace: 200 });
+    expect(after({ seconds: 4 }).pace).toBe(180);
+  });
+  it('goes up only when the text was understood, and not together with the length', () => {
+    expect(after({ pace: 200 }).pace).toBe(210);
+    expect(after({ pace: 200, hits: 1 }).pace).toBe(200);
+    expect(after({ pace: 200, hits: 0 }).pace).toBe(180);
+    const longer = after({ pace: 200 }, { pace: 210 }, { pace: 220 });
+    expect(longer).toMatchObject({ level: 2, pace: 220 });
+    expect(after({ pace: 400 }).pace).toBe(400);
+  });
+  it('keeps the last choice of the reader', () => {
+    expect(after({ pace: 200 }, {})).toMatchObject({ guided: false, pace: 210 });
+    expect(after({}, {}).guided).toBe(true);
+  });
+});
+it('refuses damaged warm-ups and speeds from another device', () => {
+  const good = {
+    ...read(start, 0, 2),
+    pace: 200,
+    warmup: { id: 'hunt' as const, rung: 0, mark: 9 },
+  };
+  expect(mergeRoutine({ log: [good] }, undefined)?.log).toEqual([good]);
+  for (const bad of [
+    { pace: 900 },
+    { warmup: { ...good.warmup, id: 'toString' as 'hunt' } },
+    { warmup: { ...good.warmup, mark: NaN } },
+    { warmup: null as never },
+  ])
+    expect(() => mergeRoutine({ log: [{ ...good, ...bad }] }, undefined)).toThrow();
+});

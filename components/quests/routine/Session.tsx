@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { probes, scenes, storyTitle, type Quiz } from '../../../constants/routineStory';
 import { wordCount } from '../../../lib/assessment';
@@ -8,163 +8,21 @@ import {
   isRushed,
   questionsFor,
   routineState,
+  speed,
   understood,
   wordsIn,
   type Entry,
   type RoutineState,
 } from '../../../lib/routine';
-import { ladder, sequence, sizesFor, stageAt } from '../../../lib/training';
-import { shuffled } from '../../../lib/warmups';
-import {
-  recordRoutine,
-  usePracticeLog,
-  useReader,
-  useReaderSettings,
-} from '../../../store/useReaderSettings';
+import type { Warm } from '../../../lib/routineWarmups';
+import { recordRoutine, useReader, useReaderSettings } from '../../../store/useReaderSettings';
 import { Icon } from '../../ui/Icon';
-import { SchulteBoard } from '../SchulteBoard';
 import { useAppearance } from '../useAppearance';
-import { Button, font, ink, Link, serif, sub, u } from '../ui';
+import { Button, font, ink, serif, sub, u } from '../ui';
+import { Reading } from './Reading';
 import { Results } from './Results';
 import { StoryArt } from './StoryArt';
-
-export const formatSeconds = (s: number) => s.toFixed(1).replace('.', ',') + ' s';
-
-function Warmup({ done }: { done: (seconds?: number) => void }) {
-  const { width } = useWindowDimensions();
-  const log = usePracticeLog();
-  const reader = useReader();
-  const [{ stage, size, direction, order, cells }] = useState(() => {
-    const available = sizesFor(width).length * 3;
-    const stage = Math.min(ladder(reader.attempts ?? []).stage, available - 1, 14);
-    const { size, direction } = stageAt(stage);
-    const order = sequence(size, direction);
-    return { stage, size, direction, order, cells: shuffled(order.length).map((n) => n + 1) };
-  });
-  const state = useRef({ start: 0, count: 0, errors: 0 });
-  const [{ count, miss }, show] = useState<{ count: number; miss?: number }>({ count: 0 });
-  const [time, finish] = useState<number>();
-  const touch = (n: number) => {
-    const s = state.current;
-    if (s.count === order.length || order.indexOf(n) < s.count) return;
-    // The clock starts on the first tap: nobody is timed while reading the rules.
-    if (!s.start) s.start = Date.now();
-    if (n !== order[s.count]) {
-      s.errors++;
-      show({ count: s.count, miss: n });
-      return;
-    }
-    s.count++;
-    show({ count: s.count });
-    if (s.count < order.length) return;
-    const seconds = Math.max(0.01, Math.round((Date.now() - s.start) / 10) / 100);
-    log({ kind: 'schulte', size, direction, seconds, errors: s.errors, guided: true });
-    finish(seconds);
-  };
-  return (
-    <>
-      <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 16 }}>
-        <Text accessibilityRole="header" style={u.h2}>
-          {direction === 2
-            ? `Alterna los extremos: ${order.slice(0, 4).join(', ')}…`
-            : `Toca los números en orden, del ${order[0]} al ${order[order.length - 1]}`}
-        </Text>
-        <View style={u.between}>
-          <Text accessibilityLiveRegion="polite" style={u.body}>
-            {time ? `Hecho en ${formatSeconds(time)}` : `Busca el ${order[count]}`}
-          </Text>
-          <Text style={u.note}>Reto {stage + 1} de 15</Text>
-        </View>
-        <SchulteBoard
-          size={size}
-          cells={cells}
-          order={order}
-          count={count}
-          miss={miss}
-          touch={touch}
-        />
-        <Text style={u.note}>Es un calentamiento de atención. Tu lectura la medimos aparte.</Text>
-      </ScrollView>
-      {time ? (
-        <Button label="Ahora, a leer" run={() => done(time)} />
-      ) : (
-        <Link label="Saltar calentamiento" run={() => done()} />
-      )}
-    </>
-  );
-}
-
-// Counts only the time the text was on screen. A call or a locked phone pauses it.
-function useReadingClock() {
-  const clock = useRef({ since: Date.now(), spent: 0 });
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      const c = clock.current;
-      if (state === 'active') c.since ||= Date.now();
-      else if (c.since) {
-        c.spent += Date.now() - c.since;
-        c.since = 0;
-      }
-    });
-    return () => sub.remove();
-  }, []);
-  return () => {
-    const { since, spent } = clock.current;
-    const total = spent + (since ? Date.now() - since : 0);
-    return Math.min(86400, Math.max(0.1, Math.round(total / 100) / 10));
-  };
-}
-
-function Reading({
-  title,
-  goal,
-  text,
-  done,
-}: {
-  title: string;
-  goal?: string;
-  text: string;
-  done: (seconds: number) => void;
-}) {
-  const reader = useReader();
-  const { tint } = useAppearance();
-  const elapsed = useReadingClock();
-  return (
-    <>
-      <View style={{ backgroundColor: tint, borderRadius: 16, padding: 14 }}>
-        <Text style={[u.body, { fontSize: 15, lineHeight: 22 }]}>
-          {goal ? (
-            <>
-              <Text style={{ fontFamily: font.bodyBold }}>Mientras lees, busca: </Text>
-              {goal}
-            </>
-          ) : (
-            'Prueba de lectura. Lee a tu ritmo, como lees siempre. Después habrá cinco preguntas.'
-          )}
-        </Text>
-      </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 15, paddingBottom: 24 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 27, color: ink }}>
-          {title}
-        </Text>
-        {text.split('\n\n').map((p, i) => (
-          <Text
-            key={i}
-            style={{
-              fontFamily: serif,
-              color: ink,
-              fontSize: reader.size,
-              lineHeight: reader.size * (reader.spaced ? 1.86 : 1.58),
-            }}
-          >
-            {p}
-          </Text>
-        ))}
-      </ScrollView>
-      <Button label="He terminado" run={() => done(elapsed())} />
-    </>
-  );
-}
+import { formatMark, Warmup } from './Warmup';
 
 function Recall({ quiz, done }: { quiz: readonly Quiz[]; done: (hits: number) => void }) {
   const { accent, tint } = useAppearance();
@@ -247,6 +105,17 @@ function progress(entry: Entry, before: RoutineState, after: RoutineState) {
     : 'Hoy se escaparon detalles. ' + pending;
 }
 
+function paceNote(entry: Entry, before: RoutineState, after: RoutineState) {
+  const change = after.pace - entry.pace!;
+  if (change > 0) return `Lo has entendido, así que la guía empezará mañana a ${after.pace}.`;
+  if (change < 0) return `La guía bajará a ${after.pace} para que no se te escapen los detalles.`;
+  if (after.level > before.level)
+    return `La guía sigue en ${after.pace}: primero te acostumbras al texto más largo.`;
+  return understood(entry) === 'good'
+    ? `La guía sigue en ${after.pace}.`
+    : `La guía se queda en ${after.pace}. Subirá cuando recuerdes más.`;
+}
+
 function Finish({
   entry,
   before,
@@ -296,19 +165,24 @@ function Finish({
             {!extra && (
               <Text style={[u.body, { color: sub }]}>{progress(entry, before, after)}</Text>
             )}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            {entry.pace !== undefined && !extra && (
+              <Text style={[u.body, { color: sub }]}>{paceNote(entry, before, after)}</Text>
+            )}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <Fact label="Recordaste" value={`${entry.hits} de ${entry.total}`} />
-              {entry.warm ? (
-                <Fact label="Calentaste en" value={formatSeconds(entry.warm)} />
+              {!isRushed(entry) && <Fact label="Tu ritmo" value={`${speed(entry)} ppm`} />}
+              {entry.warmup ? (
+                <Fact label="Calentar" value={formatMark(entry.warmup)} />
               ) : (
                 <Fact label="Llevas leídas" value={`${after.total} palabras`} />
               )}
             </View>
+            <Text style={u.note}>ppm son palabras por minuto, con tus pausas incluidas.</Text>
           </>
         )}
         {after.left > 0 ? (
           <View style={{ backgroundColor: '#0F342C', borderRadius: 24, overflow: 'hidden' }}>
-            <StoryArt height={130} />
+            <StoryArt read={after.next} ratio={2.2} />
             <View style={{ padding: 20, gap: 6 }}>
               <Text style={[u.note, { color: '#C9D8C9' }]}>
                 {'Mañana' + (anchor ? ', ' + anchor[0].toLowerCase() + anchor.slice(1) : '')}
@@ -331,9 +205,9 @@ function Finish({
 }
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <View style={[u.card, { flex: 1, gap: 3, padding: 14 }]}>
+    <View style={[u.card, { flexGrow: 1, flexBasis: 96, gap: 3, padding: 12 }]}>
       <Text style={u.note}>{label}</Text>
-      <Text style={[u.body, { fontFamily: font.bodyBold, fontSize: 20 }]}>{value}</Text>
+      <Text style={[u.body, { fontFamily: font.bodyBold, fontSize: 18 }]}>{value}</Text>
     </View>
   );
 }
@@ -355,8 +229,9 @@ export function Session({
   // The plan moves on as soon as the session is saved. Keep the one we started with.
   const [before] = useState(plan);
   const [step, go] = useState(extra ? 1 : 0);
-  const [warm, setWarm] = useState<number>();
-  const [seconds, setSeconds] = useState(0);
+  const { routine } = useReader();
+  const [warm, setWarm] = useState<{ warmup: Warm; warm: number }>();
+  const [reading, setReading] = useState<{ seconds: number; pace?: number }>({ seconds: 0 });
   const [entry, save] = useState<Entry>();
   const kind = extra ? 'extra' : before.mode === 'test' ? 'test' : 'read';
   const probe = kind === 'test' ? probes[before.tests.length] : undefined;
@@ -371,10 +246,10 @@ export function Session({
       from: probe ? before.tests.length : before.next,
       count: probe ? 1 : count,
       words: probe ? wordCount(probe.text) : wordsIn(before.next, count),
-      seconds,
+      ...reading,
       hits,
       total: quiz.length,
-      ...(warm ? { warm } : {}),
+      ...warm,
     };
     recordRoutine(owner, result);
     save(result);
@@ -416,8 +291,10 @@ export function Session({
         )}
         {step === 0 && (
           <Warmup
-            done={(s) => {
-              setWarm(s);
+            id={before.agenda[0].id}
+            log={routine?.log ?? []}
+            done={(warmup, seconds) => {
+              setWarm({ warmup, warm: seconds });
               go(1);
             }}
           />
@@ -427,8 +304,9 @@ export function Session({
             title={probe?.title ?? storyTitle}
             goal={probe ? undefined : read[0].ask}
             text={probe?.text ?? read.map((s) => s.text).join('\n\n')}
-            done={(s) => {
-              setSeconds(s);
+            guide={probe ? undefined : { pace: before.pace, on: before.guided }}
+            done={(seconds, pace) => {
+              setReading({ seconds, ...(pace === undefined ? {} : { pace }) });
               go(2);
             }}
           />
