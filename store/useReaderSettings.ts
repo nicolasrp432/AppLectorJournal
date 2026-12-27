@@ -12,6 +12,7 @@ import { type Attempt, type Result, mergeAttempts, keyFor } from '../lib/trainin
 type Settings = {
   marks?: import('../lib/learningCloud').Clocks;
   coachHints?: boolean;
+  routine?: import('../lib/routine').Routine;
   coach?: import('../lib/dailyCoach').CoachSettings;
   checks?: import('../lib/adaptive').Check[];
   journal?: import('../lib/serials').Journal;
@@ -155,5 +156,17 @@ export function recordDiscovery(owner: string, game: Detour, level: number, now 
   save(owner, {
     discoveries: level > (previous[game] ?? 0) ? { ...previous, [game]: level } : previous,
     practiceTimes: [...new Set([...(local.practiceTimes ?? []), now])].sort((a, b) => a - b),
+  });
+}
+
+// The daily routine keeps its own log. Its sessions also count as active days.
+export function recordRoutine(owner: string, entry: import('../lib/routine').Entry) {
+  if (!owner || owner !== useTrail.getState().owner) return;
+  const { readers, save } = useReaderSettings.getState();
+  const local = readers[owner] ?? defaults;
+  const routine = local.routine ?? { log: [] };
+  save(owner, {
+    routine: { ...routine, log: [...routine.log, entry] },
+    practiceTimes: [...new Set([...(local.practiceTimes ?? []), entry.at])].sort((a, b) => a - b),
   });
 }

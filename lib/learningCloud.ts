@@ -4,6 +4,7 @@ import { serialWorlds, season, type Journal, type Recall } from './serials';
 import { durations, goals, type CoachSettings } from './dailyCoach';
 import { activities } from './dailyPractice';
 import type { Check } from './adaptive';
+import { mergeRoutine, type Routine } from './routine';
 import type { Attempt, BaselineResult } from './training';
 
 export type Prefs = {
@@ -13,6 +14,8 @@ export type Prefs = {
   pace?: number;
   span?: number;
   levels?: Record<string, number>;
+  // Merged session by session instead of by field clock.
+  routine?: Routine;
 };
 export const keys = ['coach', 'coachHints', 'goal', 'pace', 'span', 'levels'] as const;
 export type Clocks = Partial<Record<(typeof keys)[number], number>>;
@@ -91,6 +94,7 @@ export function snapshot(reader: Local = {}, books: Books = {}, at: Marks = {}):
     Object.assign(values, { [k]: reader[k] });
     clocks[k] = reader.marks?.[k] ?? 0;
   }
+  if (reader.routine) values.routine = reader.routine;
   const times = new Set((reader.attempts ?? []).map((t) => t.at));
   return {
     journal: reader.journal ?? {},
@@ -207,6 +211,8 @@ export function mergeLearning(a: State, b: State): State {
     }
   }
   const prefs = result.preferences.values;
+  const routine = mergeRoutine(a.preferences.values.routine, b.preferences.values.routine);
+  if (routine) prefs.routine = routine;
   if (prefs.coach !== undefined) checkCoach(prefs.coach);
   if (prefs.goal !== undefined) valid(int(prefs.goal, 1, 7));
   if (prefs.span !== undefined) valid(int(prefs.span, 1, 4));
