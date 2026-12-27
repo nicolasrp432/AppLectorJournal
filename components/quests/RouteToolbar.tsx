@@ -7,6 +7,7 @@ import { SerialLink } from './SerialLink';
 import type { SerialWorld } from '../../lib/serials';
 import { font, ink, u } from './ui';
 import { useAppearance } from './useAppearance';
+import { useRoutineMember } from '../../store/useRoutineInvite';
 
 export function RouteToolbar({
   world,
@@ -23,6 +24,7 @@ export function RouteToolbar({
 }) {
   const { width, height, fontScale } = useWindowDimensions();
   const { accent, tint } = useAppearance();
+  const routine = useRoutineMember();
   const tight = width < 375 || fontScale > 1.12 || (height < 510 && width < 850);
   const arc = 2 * Math.PI * 18;
   const valley = world === 5;
@@ -80,7 +82,7 @@ export function RouteToolbar({
       </Pressable>
       <View style={[u.row, { gap: tight ? 4 : 14 }]}>
         <Pressable
-          onPress={() => router.push('/entrenamiento')}
+          onPress={() => (routine ? router.setParams({ vista: 'hoy' }) : router.push('/entrenamiento'))}
           accessibilityRole="button"
           accessibilityLabel="Sesión de hoy"
           style={({ pressed }) => [

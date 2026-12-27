@@ -157,3 +157,23 @@ it('keeps the record of a reader who finished a lesson that is now shorter', () 
     second: attention.seconds,
   });
 });
+
+it('keeps daily routine sessions from both devices', () => {
+  const entry = {
+    at: now,
+    kind: 'read' as const,
+    from: 0,
+    count: 2,
+    words: 189,
+    seconds: 60,
+    hits: 2,
+    total: 2,
+  };
+  const one = snapshot({ routine: { anchor: 'A', set: 1, log: [entry] } });
+  const two = snapshot({ routine: { log: [{ ...entry, at: now + day, from: 2 }] } });
+  const merged = mergeLearning(one, two);
+  expect(merged.preferences.values.routine?.log.map((e) => e.from)).toEqual([0, 2]);
+  expect(merged.preferences.values.routine?.anchor).toBe('A');
+  expect(canonical(mergeLearning(two, one))).toBe(canonical(merged));
+  expect(mergeLearning(a, b).preferences.values).not.toHaveProperty('routine');
+});

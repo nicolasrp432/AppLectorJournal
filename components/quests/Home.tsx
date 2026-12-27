@@ -12,7 +12,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon as Ionicons } from '../ui/Icon';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Today } from './routine/Today';
+import { useRoutineInvite, useRoutineMember } from '../../store/useRoutineInvite';
 import { challenge, expeditionXP } from '../../lib/expedition';
 import { QUESTS } from '../../constants/quests';
 import { valleySelection } from '../../lib/valleyMap';
@@ -35,7 +37,11 @@ import { useAppearance } from './useAppearance';
 import { CoastHome } from './CoastHome';
 export function Home() {
   const { owner, ready, trail, send } = useTrail();
-  if (!ready || !owner) return <ActivityIndicator color={teal} />;
+  const { vista } = useLocalSearchParams<{ vista?: string }>();
+  const member = useRoutineMember();
+  const loaded = useRoutineInvite((s) => s.ready);
+  if (!ready || !owner || !loaded) return <ActivityIndicator color={teal} />;
+  if (member && vista !== 'mapa') return <Today key={owner} owner={owner} />;
   if (owner !== 'guest' && !trail.introduced && !trail.draft && !Object.keys(trail.records).length)
     return <Intro welcome={false} done={() => send({ type: 'introDone' })} />;
   return <CoastHome key={owner} valley={(close) => <ValleyHome onBack={close} />} />;

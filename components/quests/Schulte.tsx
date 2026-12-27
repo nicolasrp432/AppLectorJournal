@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { Icon as Ionicons } from '../ui/Icon';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { usePracticeLog, useReader, useReaderSettings } from '../../store/useReaderSettings';
 import { useTrail } from '../../store/useTrail';
 import { compareVisual } from '../../lib/guidance';
@@ -16,10 +15,10 @@ import {
   type Direction,
 } from '../../lib/training';
 import { shuffled } from '../../lib/warmups';
+import { SchulteBoard } from './SchulteBoard';
 import { Coach, Segment } from './Coach';
 import { ExerciseDemo } from './ExerciseDemo';
-import { Button, Link, font, ink, Reveal, u, useReduced } from './ui';
-import { useAppearance } from './useAppearance';
+import { Button, Link, ink, Reveal, u, useReduced } from './ui';
 
 type Run = {
   cells: number[];
@@ -41,8 +40,7 @@ export function Schulte({
   coastStep?: number;
   returnToMap?: () => void;
 }) {
-  const { accent, tint } = useAppearance();
-  const { height, width } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const reduced = useReduced();
   const log = usePracticeLog();
   const reader = useReader();
@@ -171,66 +169,7 @@ export function Schulte({
               {run.count} de {total} · {run.errors} {run.errors === 1 ? 'fallo' : 'fallos'}
             </Text>
           </View>
-          <View
-            style={{
-              gap: 4,
-              width: '100%',
-              maxWidth: Math.min(480, Math.max(size * 48, height - 296)),
-              alignSelf: 'center',
-            }}
-          >
-            {Array.from({ length: size }, (_, i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: 4 }}>
-                {run.cells.slice(i * size, (i + 1) * size).map((n) => {
-                  const done = order.indexOf(n) < run.count;
-                  const wrong = n === run.miss;
-                  return (
-                    <Pressable
-                      key={n}
-                      accessibilityRole="button"
-                      accessibilityLabel={String(n)}
-                      disabled={done}
-                      accessibilityState={{ disabled: done }}
-                      onPress={() => touch(n)}
-                      style={({ pressed }) => ({
-                        flex: 1,
-                        minHeight: 44,
-                        aspectRatio: 1,
-                        borderRadius: size >= 5 ? 11 : 17,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        backgroundColor: done
-                          ? tint
-                          : wrong
-                            ? '#FCE6DB'
-                            : pressed
-                              ? accent
-                              : '#FFFEFA',
-                        borderWidth: 1,
-                        borderColor: wrong ? '#A64622' : done ? 'transparent' : '#D4DBD1',
-                      })}
-                    >
-                      {({ pressed }) =>
-                        done ? (
-                          <Ionicons name="checkmark" size={21} color={accent} />
-                        ) : (
-                          <Text
-                            style={{
-                              fontFamily: font.bodyBold,
-                              color: pressed ? 'white' : wrong ? '#A64622' : ink,
-                              fontSize: size >= 5 ? 20 : 26,
-                            }}
-                          >
-                            {n}
-                          </Text>
-                        )
-                      }
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
+          <SchulteBoard {...run} order={order} touch={touch} />
           <Link
             label={returnToMap ? 'Reiniciar' : 'Reiniciar o cambiar nivel'}
             icon="refresh-outline"

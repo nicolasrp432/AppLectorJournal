@@ -36,6 +36,7 @@ import { isDetour } from '../../lib/harbor';
 import { LearningLink } from './LearningLink';
 import { ExerciseTile } from './ExerciseTile';
 import { DailyPractice } from './DailyPractice';
+import { useRoutineMember } from '../../store/useRoutineInvite';
 import { TextGames } from './TextGames';
 import { CoastGames } from './CoastGames';
 import { NextClass } from './NextClass';
@@ -199,6 +200,8 @@ export function ExerciseStudio() {
   return <Studio key={owner} />;
 }
 function Studio() {
+  // The trial replaces the older daily session instead of competing with it.
+  const routine = useRoutineMember();
   const [id, choose] = useState<string>();
   const { data, send, temporary } = useEdition();
   const { width, height } = useWindowDimensions();
@@ -289,7 +292,7 @@ function Studio() {
           >
             {all && (
               <View style={wide ? { flex: 1.55 } : undefined}>
-                <DailyPractice />
+                {!routine && <DailyPractice />}
               </View>
             )}
             <View style={[wide && all && { flex: 1 }, wide && !all && { width: 430 }, { gap: 10 }]}>
