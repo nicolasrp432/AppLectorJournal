@@ -45,8 +45,8 @@ export async function scheduleDailyReminder(time: string): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: 'daily-reminder',
     content: {
-      title: '¡Tu sesión de hoy te espera! 🧠',
-      body: 'Entrena 10 minutos y mantén tu racha.',
+      title: 'Tu lectura de hoy',
+      body: 'Tres minutos. La historia sigue donde la dejaste.',
       data: { type: 'daily-reminder' },
     },
     trigger: {

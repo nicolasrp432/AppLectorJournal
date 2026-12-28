@@ -137,7 +137,7 @@ function Session({ owner }: { owner: string }) {
             <Link
               icon="map-outline"
               label="Ganar XP en mi ruta"
-              run={() => router.navigate('/(tabs)/ruta')}
+              run={() => router.navigate('/(tabs)/ruta?vista=mapa')}
             />
           ) : (
             extra?.next && (
@@ -295,7 +295,7 @@ function Session({ owner }: { owner: string }) {
           accessibilityRole="header"
           style={[u.h1, wide ? { fontSize: 44, lineHeight: 52 } : { fontSize: 32 }]}
         >
-          Sesión de hoy
+          Más práctica
         </Text>
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 30 : 18 }}>
           {profile}

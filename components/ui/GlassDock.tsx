@@ -84,7 +84,7 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Inicio"
-            onPress={() => navigation.navigate('ruta')}
+            onPress={() => navigation.navigate('ruta', { vista: 'hoy' })}
           >
             <Wordmark compact />
           </Pressable>
@@ -105,9 +105,10 @@ export function GlassNavbar({ state, navigation, accentColor = '#123E34' }: TabB
                 aria-selected={selected}
                 accessibilityState={{ selected }}
                 onPress={() => {
-                  if (route === name) return;
+                  // Inicio also leaves the map, which lives in the same tab.
+                  if (route === name && name !== 'ruta') return;
                   if (!reduced) haptics.tap();
-                  navigation.navigate(name);
+                  navigation.navigate(name, name === 'ruta' ? { vista: 'hoy' } : undefined);
                 }}
                 style={({ pressed }) => ({
                   flex: 1,

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useTrail } from './useTrail';
@@ -6,6 +7,7 @@ import { useTrail } from './useTrail';
 import { isDiscovery } from '../lib/detourCloud';
 import type { Detour, Discoveries } from '../lib/harbor';
 import { latestWorld } from '../lib/worlds';
+import { mergeRoutine } from '../lib/routine';
 import { initialSchulte } from '../lib/practice';
 import { type Attempt, type Result, mergeAttempts, keyFor } from '../lib/training';
 
@@ -96,6 +98,24 @@ export function startReaderSync(owner: string) {
   }
 }
 
+// The home screen must not offer a first session before the saved ones are read.
+// Broken storage never reports back, so it only waits for a moment.
+export function useSettingsLoaded() {
+  const [loaded, set] = useState(() => useReaderSettings.persist.hasHydrated());
+  useEffect(() => {
+    if (loaded) return;
+    const done = () => set(true);
+    const stop = useReaderSettings.persist.onFinishHydration(done);
+    if (useReaderSettings.persist.hasHydrated()) done();
+    const timer = setTimeout(done, 2000);
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [loaded]);
+  return loaded;
+}
+
 export function useReader() {
   const owner = useTrail((s) => s.owner) ?? 'guest';
   return useReaderSettings((s) => s.readers[owner] ?? defaults);
@@ -157,6 +177,22 @@ export function recordDiscovery(owner: string, game: Detour, level: number, now 
     discoveries: level > (previous[game] ?? 0) ? { ...previous, [game]: level } : previous,
     practiceTimes: [...new Set([...(local.practiceTimes ?? []), now])].sort((a, b) => a - b),
   });
+}
+
+// Sessions done before signing in belong to the device. They move to an account
+// only when its reader asks for it, and they leave nothing behind for the next one.
+export function adoptGuestRoutine(owner: string) {
+  if (!owner || owner === 'guest' || owner !== useTrail.getState().owner) return;
+  const { readers, save } = useReaderSettings.getState();
+  const guest = readers.guest?.routine;
+  if (!guest?.log.length) return;
+  save(owner, {
+    routine: mergeRoutine(readers[owner]?.routine, guest),
+    practiceTimes: [
+      ...new Set([...(readers[owner]?.practiceTimes ?? []), ...guest.log.map((e) => e.at)]),
+    ].sort((a, b) => a - b),
+  });
+  save('guest', { routine: undefined });
 }
 
 // The daily routine keeps its own log. Its sessions also count as active days.

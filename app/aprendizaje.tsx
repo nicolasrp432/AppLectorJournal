@@ -73,7 +73,7 @@ function Dashboard({ owner }: { owner: string }) {
         <View style={u.between}>
           <Link label="Volver" run={back} icon="arrow-back" />
           <Link
-            label="Sesión de hoy"
+            label="Más práctica"
             run={() => router.push('/entrenamiento')}
             icon="timer-outline"
           />

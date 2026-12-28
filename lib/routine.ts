@@ -1,5 +1,5 @@
 import { asLocalDate, calendarDay } from './activity';
-import { probes, scenes, type Quiz } from '../constants/routineStory';
+import { probes, scenes, storyAt, type Quiz } from '../constants/routineStory';
 import { measuredWpm, wordCount } from './assessment';
 import { paceStep } from './practice';
 import { warmupOn, warmups, type Warm } from './routineWarmups';
@@ -8,7 +8,8 @@ import { warmupOn, warmups, type Warm } from './routineWarmups';
 // is replayed from the log, so two devices can be merged entry by entry.
 export type Entry = {
   at: number;
-  kind: 'read' | 'extra' | 'test';
+  // 'book' is a sitting with the reader's own book, once the stories are over.
+  kind: 'read' | 'extra' | 'test' | 'book';
   from: number; // first scene, or the index of the test text
   count: number;
   words: number;
@@ -22,9 +23,11 @@ export type Entry = {
 export type Routine = { anchor?: string; set?: number; log: Entry[] };
 
 export const maxLevel = 4;
-export const trialSessions = 14;
+// The first fortnight must never run out of story.
+const trialSessions = 14;
 const cleanSessions = 3;
 const testEvery = 7;
+const awayDays = 4;
 const rushed = 600; // words per minute, the same guard as the diagnostics
 
 export const speed = (e: Entry) => measuredWpm(e.words, e.seconds) ?? 0;
@@ -65,9 +68,8 @@ function nextPace(pace: number | undefined, e: Entry, longer: boolean) {
   return paceStep(e.pace, result === 'good' && !longer ? 10 : 0);
 }
 
-function isTest(number: number, tests: number) {
-  return number % testEvery === 0 && tests < probes.length;
-}
+// Every seventh session, counted from the last test.
+const isTest = (since: number, tests: number) => since >= testEvery - 1 && tests < probes.length;
 
 export function routineState(routine: Routine | undefined, now: number) {
   const log = [...(routine?.log ?? [])].sort((a, b) => a.at - b.at);
@@ -75,6 +77,8 @@ export function routineState(routine: Routine | undefined, now: number) {
   let step = start;
   let next = 0;
   let sessions = 0;
+  let since = 0;
+  let books = 0;
   let total = 0;
   let guidePace: number | undefined;
   let guided: boolean | undefined;
@@ -84,6 +88,7 @@ export function routineState(routine: Routine | undefined, now: number) {
     days.add(calendarDay(e.at));
     total += e.words;
     if (e.kind === 'test') tests.push(e);
+    else if (e.kind === 'book') books++;
     else next = Math.max(next, e.from + e.count);
     if (e.kind === 'read') {
       const { level } = step;
@@ -92,20 +97,31 @@ export function routineState(routine: Routine | undefined, now: number) {
       // Once the reader has tried the guide, their last choice is kept.
       if (e.pace !== undefined || guided !== undefined) guided = e.pace !== undefined;
     }
-    if (e.kind !== 'extra') sessions++;
+    if (e.kind !== 'extra') {
+      sessions++;
+      since = e.kind === 'test' ? 0 : since + 1;
+    }
   }
   next = Math.min(next, scenes.length);
   const done = log.some((e) => e.kind !== 'extra' && calendarDay(e.at) === today);
   const number = sessions + 1;
   const left = scenes.length - next;
-  const test = isTest(number, tests.length);
+  const story = storyAt(next);
+  const last = log[log.length - 1];
+  const away = last ? today - calendarDay(last.at) : 0;
+  // Coming back is hard enough: no test that day, and a shorter text.
+  const back = away >= awayDays;
+  const test = isTest(since, tests.length) && !back;
   // Offer an extra scene only if the story still lasts the whole trial for
   // someone who moves up as fast as possible.
   let need = 0;
   let pace = step;
-  for (let n = number, t = tests.length; n <= trialSessions; n++) {
-    if (isTest(n, t)) t++;
-    else {
+  for (let n = number, t = tests.length, s = since; n <= trialSessions; n++) {
+    if (isTest(s, t)) {
+      t++;
+      s = 0;
+    } else {
+      s++;
       need += pace.level + 1;
       pace = climb(pace, 'good');
     }
@@ -123,7 +139,12 @@ export function routineState(routine: Routine | undefined, now: number) {
     missing: cleanSessions - step.good,
     next,
     left,
-    count: Math.min(step.level + 1, left),
+    story,
+    count: Math.min(back ? Math.max(2, step.level) : step.level + 1, Math.max(0, story.end - next)),
+    back,
+    // What happened last, for whoever has been away long enough to forget.
+    recap: away >= 2 && next > story.from ? scenes.slice(Math.max(story.from, next - 2), next) : [],
+    minutes: Math.min(15, 5 + Math.floor(books / 3)),
     sessions,
     number,
     total,
@@ -135,9 +156,12 @@ export function routineState(routine: Routine | undefined, now: number) {
     guided: guided ?? log.some((e) => e.kind === 'read'),
     active: week.filter((d) => d.done).length,
     done,
-    mode: test ? ('test' as const) : left ? ('read' as const) : ('end' as const),
+    mode: test ? ('test' as const) : left ? ('read' as const) : ('book' as const),
     extra:
-      done && left > need && !log.some((e) => e.kind === 'extra' && calendarDay(e.at) === today),
+      done &&
+      left > need &&
+      next < story.end &&
+      !log.some((e) => e.kind === 'extra' && calendarDay(e.at) === today),
   };
 }
 export type RoutineState = ReturnType<typeof routineState>;
@@ -166,11 +190,11 @@ function check(r: Routine) {
     (r.set === undefined || int(r.set, 1, 8640000000000000)) &&
     r.log.every(
       (e) =>
-        ['read', 'extra', 'test'].includes(e.kind) &&
+        ['read', 'extra', 'test', 'book'].includes(e.kind) &&
         int(e.at, 1, 8640000000000000) &&
         int(e.from, 0, 999) &&
         int(e.count, 1, 9) &&
-        int(e.words, 1, 9999) &&
+        int(e.words, e.kind === 'book' ? 0 : 1, 9999) &&
         int(e.total, 1, 9) &&
         int(e.hits, 0, e.total) &&
         (e.pace === undefined || int(e.pace, 80, 400)) &&
@@ -207,14 +231,15 @@ export const anchors = [
 const pad = (n: number) => String(n).padStart(2, '0');
 const local = (d: Date) =>
   `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-const reminder = 'La llave del 4B · 3 minutos';
+const reminder = 'Tu lectura de hoy · 3 minutos';
+const reminderDays = 60;
 function slot(hour: number, now: number) {
   const from = new Date(now);
   from.setHours(hour, 0, 0, 0);
   from.setDate(from.getDate() + 1); // today's session is about to happen
   return [from, new Date(from.getTime() + 5 * 60000)].map(local);
 }
-const rule = `RRULE:FREQ=DAILY;COUNT=${trialSessions - 1}`;
+const rule = `RRULE:FREQ=DAILY;COUNT=${reminderDays}`;
 export function googleReminder(hour: number, now: number, link: string) {
   const query = {
     action: 'TEMPLATE',

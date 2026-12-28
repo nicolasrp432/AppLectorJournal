@@ -31,7 +31,7 @@ export function DailyPractice() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${extra ? 'Ronda extra' : 'Sesión de hoy'} · ${minutes} min · ${next ? stepTitle(next) : 'Sesión terminada'} · ${count} de ${total} · ${action}`}
+      accessibilityLabel={`${extra ? 'Ronda extra' : 'Más práctica'} · ${minutes} min · ${next ? stepTitle(next) : 'Sesión terminada'} · ${count} de ${total} · ${action}`}
       onPress={() => router.push('/entrenamiento')}
       style={({ pressed }) => [
         u.card,
@@ -63,7 +63,7 @@ export function DailyPractice() {
             { color: '#295346', letterSpacing: small ? 0.4 : 1, fontSize: small ? 10 : 11 },
           ]}
         >
-          {extra ? 'Ronda extra' : 'Sesión de hoy'} · {minutes} min
+          {extra ? 'Ronda extra' : 'Más práctica'} · {minutes} min
         </Text>
         <Text
           style={[

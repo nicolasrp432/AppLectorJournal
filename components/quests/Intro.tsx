@@ -141,9 +141,9 @@ export function Intro({ welcome, done }: { welcome: boolean; done: () => void })
                   </Text>
                 </Text>
                 <Text style={[u.body, { fontSize: wide ? 19 : 16, lineHeight: wide ? 29 : 24 }]}>
-                  Entrena tu atención y comprensión con lecturas breves. Empieza con tres minutos.
+                  Una historia por entregas, tres minutos al día. Empieza por el primer capítulo, sin cuenta.
                 </Text>
-                <Button label="Probar sin cuenta" run={() => move(0)} />
+                <Button label="Empezar a leer" run={done} />
                 <View style={[u.between, { flexWrap: 'wrap', gap: 0 }]}>
                   <Link
                     label="Crear una cuenta"

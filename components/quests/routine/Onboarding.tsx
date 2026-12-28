@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { anchors, googleReminder, icsReminder } from '../../../lib/routine';
-import { useReaderSettings } from '../../../store/useReaderSettings';
+import { adoptGuestRoutine, useReaderSettings } from '../../../store/useReaderSettings';
 import { Icon } from '../../ui/Icon';
 import { useAppearance } from '../useAppearance';
-import { Button, choiceProps, font, Link, sub, u } from '../ui';
+import { Button, choiceProps, font, Link, u } from '../ui';
 
 function addReminder(hour: number) {
   const now = Date.now();
@@ -29,44 +29,25 @@ function addReminder(hour: number) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export function Welcome({ owner }: { owner: string }) {
+// Asked after the first session, when there is already something to come back to.
+export function Anchor({ owner }: { owner: string }) {
   const [index, pick] = useState<number>();
-  const [asked, ask] = useState(false);
   const { accent, tint } = useAppearance();
   const chosen = index === undefined ? undefined : anchors[index];
-  const begin = () => {
+  const confirm = () => {
     if (!chosen) return;
     const { readers, save } = useReaderSettings.getState();
     save(owner, {
       routine: { log: readers[owner]?.routine?.log ?? [], anchor: chosen.id, set: Date.now() },
     });
   };
-  if (owner === 'guest' && !asked)
-    return (
-      <>
-        <Text accessibilityRole="header" style={u.h1}>
-          Tres minutos al día, una historia
-        </Text>
-        <Text style={u.body}>
-          Cada sesión tiene un calentamiento corto, un trozo de «La llave del 4B» y unas preguntas.
-          Con el tiempo leerás trozos más largos.
-        </Text>
-        <Text style={u.body}>
-          Crea una cuenta para guardar tu progreso. Sin cuenta, se queda solo en este dispositivo.
-        </Text>
-        <Button label="Crear cuenta" run={() => router.push('/(auth)/register')} />
-        <Button label="Ya tengo cuenta" secondary run={() => router.push('/(auth)/login')} />
-        <Link label="Probar sin cuenta" run={() => ask(true)} />
-      </>
-    );
   return (
-    <>
-      <Text style={u.note}>Solo el primer día</Text>
-      <Text accessibilityRole="header" style={[u.h1, { fontSize: 32, lineHeight: 38 }]}>
-        ¿Cuándo vas a leer?
+    <View style={[u.card, { gap: 12 }]}>
+      <Text accessibilityRole="header" style={u.h2}>
+        ¿Cuándo seguirás mañana?
       </Text>
-      <Text style={u.body}>Son unos tres minutos. Únelos a algo que ya haces todos los días.</Text>
-      <View style={{ gap: 10 }}>
+      <Text style={u.body}>Únelo a algo que ya haces todos los días.</Text>
+      <View style={{ gap: 8 }}>
         {anchors.map((a, i) => (
           <Pressable
             key={a.id}
@@ -75,9 +56,9 @@ export function Welcome({ owner }: { owner: string }) {
             style={[
               u.between,
               {
-                minHeight: 60,
-                paddingHorizontal: 18,
-                borderRadius: 18,
+                minHeight: 52,
+                paddingHorizontal: 16,
+                borderRadius: 16,
                 borderWidth: 2,
                 backgroundColor: i === index ? tint : '#FFFFFF',
                 borderColor: i === index ? accent : '#E4E3D8',
@@ -90,19 +71,47 @@ export function Welcome({ owner }: { owner: string }) {
         ))}
       </View>
       {chosen && (
-        <Link
-          icon="calendar-outline"
-          label={`Añadir a mi calendario, a las ${chosen.hour}:00`}
-          run={() => addReminder(chosen.hour)}
-        />
+        <>
+          <Link
+            icon="calendar-outline"
+            label={`Avisarme en mi calendario, a las ${chosen.hour}:00`}
+            run={() => addReminder(chosen.hour)}
+          />
+          <Button label="Guardar" run={confirm} />
+        </>
       )}
-      <View style={{ backgroundColor: tint, borderRadius: 18, padding: 16, gap: 4 }}>
-        <Text style={[u.body, { fontFamily: font.bodyBold }]}>
-          Si un día fallas, no pierdes nada
-        </Text>
-        <Text style={[u.body, { color: sub }]}>La historia te espera donde la dejaste.</Text>
-      </View>
-      <Button label="Guardar y empezar" disabled={!chosen} run={begin} />
-    </>
+      <Text style={u.note}>Si un día no puedes, la historia te espera donde la dejaste.</Text>
+    </View>
+  );
+}
+
+export function SaveProgress() {
+  return (
+    <View style={[u.card, { gap: 12 }]}>
+      <Text accessibilityRole="header" style={u.h2}>
+        No pierdas tu sitio
+      </Text>
+      <Text style={u.body}>
+        Tu historia solo está en este dispositivo. Con una cuenta gratis la sigues en cualquiera.
+      </Text>
+      <Button label="Crear cuenta" run={() => router.push('/(auth)/register')} />
+      <Link label="Ya tengo cuenta" run={() => router.push('/(auth)/login')} />
+    </View>
+  );
+}
+
+export function AdoptProgress({ owner, sessions }: { owner: string; sessions: number }) {
+  return (
+    <View style={[u.card, { gap: 12 }]}>
+      <Text accessibilityRole="header" style={u.h2}>
+        Hay una historia empezada
+      </Text>
+      <Text style={u.body}>
+        En este dispositivo hay{' '}
+        {sessions === 1 ? 'una sesión hecha' : `${sessions} sesiones hechas`} sin cuenta. Si son
+        tuyas, pásalas a la tuya y sigue por ahí.
+      </Text>
+      <Button label="Son mías, seguir por ahí" run={() => adoptGuestRoutine(owner)} />
+    </View>
   );
 }
