@@ -7,7 +7,7 @@ import { classroomOrigin, connectRoom } from '../lib/academyBridge';
 
 export default function Aula(){
  const {vista}=useLocalSearchParams<{vista?:string}>();
- const target=typeof vista==='string'&&/^(?:biblioteca|entrenador|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
+ const target=typeof vista==='string'&&/^(?:habitos|biblioteca|entrenador|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
  const [uid,setUid]=useState<string|null>(null);
  const channel=useRef<ReturnType<typeof connectRoom>|null>(null);
  const exit=()=>{if(router.canGoBack())router.back();else router.replace('/academia')};
