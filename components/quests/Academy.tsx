@@ -1,3 +1,4 @@
+import { CoachLink } from './CoachLink';
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -322,6 +323,7 @@ export function Academy() {
             )}
           </Pressable>
         </View>
+        {!onlySaved && <CoachLink />}
         <Reveal reduced={reduced} key={String(onlySaved)} style={{ gap: wide ? 58 : 34 }}>
           {onlySaved ? (
             favorites.length ? (

@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
   NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator,
-  FlatList, useWindowDimensions, Platform, Switch, Linking,
+  FlatList, useWindowDimensions, Platform, Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -376,8 +376,7 @@ export default function ReaderScreen() {
         <ProgressBar value={book.progress} color="#25624f" height={8}/>
         <Text style={u.body}>{Math.round(book.progress*100)} % leído</Text>
         <Text style={u.note}>Esta ficha acompaña la lectura de tu propio ejemplar. Consulta tu plan, apuntes y repasos en la Academia con la misma cuenta.</Text>
-        <Button label="Abrir mi ficha" run={()=>{void Linking.openURL('https://lectorlab-aula-piloto.vercel.app/api/aula#ficha-'+encodeURIComponent(book.id))}}/>
-        <Text style={u.note}>Si se solicita un código, abre primero tu invitación privada en el navegador.</Text>
+        <Button label="Abrir mi ficha" run={()=>router.push({pathname:'/aula',params:{vista:'ficha-'+book.id}})}/>
         <Link icon="arrow-back" label="Biblioteca" run={()=>router.replace('/(tabs)/libros')}/>
       </View>
     </ScrollView>
