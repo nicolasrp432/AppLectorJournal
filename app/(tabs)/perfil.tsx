@@ -33,6 +33,7 @@ import type { MascotKey } from '../../components/ui/MascotChar';
 import { COLORS } from '../../constants/colors';
 import { FONTS } from '../../constants/typography';
 import { levelProgress, xpForNextLevel } from '../../lib/xpEngine';
+import { removeReminder } from '../../lib/push';
 import { scheduleDailyReminder, cancelDailyReminder } from '../../lib/notifications';
 import { supabase } from '../../lib/supabase';
 import { REWARDS } from '../../constants/rewards';
@@ -274,6 +275,8 @@ function AccountProfile() {
   const handleSignOut = () => {
     const performSignOut = async () => {
       try {
+        // Este navegador deja de avisar a quien se va, aunque falle la red.
+        await Promise.race([removeReminder().catch(()=>{}), new Promise(done=>setTimeout(done,3000))]);
         const {error}=await supabase.auth.signOut({scope:'local'});
         if (error) throw error;
       } catch {
@@ -1004,7 +1007,8 @@ function AccountProfile() {
                   </View>
                 </View>
 
-                <View style={styles.toggleRow}>
+                {/* La web tiene su propio aviso en /avisos. */}
+                {Platform.OS !== 'web' && (                <View style={styles.toggleRow}>
                   <View style={{ flex: 1, paddingRight: 10 }}>
                     <Text style={styles.toggleLabel}>Recordatorio Diario</Text>
                     <Text style={styles.settingsSubtext}>Recibe una alerta para tu entrenamiento</Text>
@@ -1015,9 +1019,9 @@ function AccountProfile() {
                     trackColor={{ false: COLORS.border, true: themeColor }}
                     thumbColor={Platform.OS === 'android' ? '#fff' : undefined}
                   />
-                </View>
+                </View>)}
 
-                {prefNotif && (
+                {Platform.OS !== 'web' && prefNotif && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
                     <Text style={styles.label}>Hora del recordatorio</Text>
                     <TextInput

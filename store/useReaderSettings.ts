@@ -24,6 +24,8 @@ type Settings = {
   legacyFirst?: Record<number, boolean>;
   attempts?: Attempt[];
   trainingSync?: boolean;
+  // The reader said no to the reminder on this device.
+  reminderSkipped?: boolean;
 
   name: string;
   bio: string;

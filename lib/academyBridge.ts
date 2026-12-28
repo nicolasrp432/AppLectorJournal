@@ -88,7 +88,7 @@ export function connectRoom(frame:Window,uid:string,exit:()=>void){
    const update=previous?table.update(clean(meta)).eq('user_id',uid).eq('kind','book').eq('id',id)
     .eq('title',previous.title).eq('progress',previous.progress):null;
    const guarded=update&&previous?(previous.author==null?update.is('author',null):update.eq('author',previous.author))
-    :table.insert(newBook(id,meta,uid));
+    :table.insert<Record<string,unknown>>(newBook(id,meta,uid));
    const {data,error}=await guarded.select(fields).single();
    if(error||!data)throw Error('conflict');
    return data

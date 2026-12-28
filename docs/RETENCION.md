@@ -24,6 +24,13 @@ cuenta. El mapa sigue a un toque (`/ruta?vista=mapa`) y `/hoy` es la dirección 
 - **De invitado a cuenta:** las sesiones de este dispositivo se pasan a la cuenta solo si su
   lector lo pide.
 
+- **Aviso diario (web):** lo activa cada lector con cuenta, a la hora que elija. La tarea
+  `push-reminders` de la base llama cada hora a la función del mismo nombre, que manda una señal
+  vacía. El texto lo pone el navegador. No avisa a quien ya ha entrenado ese día y, tras tres días
+  de ausencia, solo vuelve a avisar el 7, el 14 y el 30. En iPhone hace falta instalar la app.
+  Las claves viven en Vault (`push_vapid` y `push_cron_key`). Si se cambia `push_vapid`, todos
+  tendrán que activar el aviso otra vez.
+
 Las imágenes de `assets/routine` enseñan algo que ya se ha leído, nunca la escena siguiente.
 
 ## Quién vuelve

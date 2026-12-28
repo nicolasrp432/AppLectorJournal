@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { anchors, googleReminder, icsReminder } from '../../../lib/routine';
+import { pushSupport } from '../../../lib/push';
 import { adoptGuestRoutine, useReaderSettings } from '../../../store/useReaderSettings';
 import { Icon } from '../../ui/Icon';
 import { useAppearance } from '../useAppearance';
@@ -72,11 +73,13 @@ export function Anchor({ owner }: { owner: string }) {
       </View>
       {chosen && (
         <>
-          <Link
-            icon="calendar-outline"
-            label={`Avisarme en mi calendario, a las ${chosen.hour}:00`}
-            run={() => addReminder(chosen.hour)}
-          />
+          {(owner === 'guest' || !['ready', 'install'].includes(pushSupport())) && (
+            <Link
+              icon="calendar-outline"
+              label={`Avisarme en mi calendario, a las ${chosen.hour}:00`}
+              run={() => addReminder(chosen.hour)}
+            />
+          )}
           <Button label="Guardar" run={confirm} />
         </>
       )}
@@ -92,7 +95,8 @@ export function SaveProgress() {
         No pierdas tu sitio
       </Text>
       <Text style={u.body}>
-        Tu historia solo está en este dispositivo. Con una cuenta gratis la sigues en cualquiera.
+        Tu historia solo está en este dispositivo. Con una cuenta gratis la sigues en cualquiera y
+        podemos avisarte cada día.
       </Text>
       <Button label="Crear cuenta" run={() => router.push('/(auth)/register')} />
       <Link label="Ya tengo cuenta" run={() => router.push('/(auth)/login')} />
