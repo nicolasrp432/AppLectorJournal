@@ -1,3 +1,4 @@
+import { CoachLink } from '../../components/quests/CoachLink';
 import { LibraryCover } from '../../components/quests/LibraryCover';
 import { OfflineStatus } from '../../components/quests/OfflineStatus';
 import React, { useState } from 'react';
@@ -150,6 +151,7 @@ function AccountLibrary() {
         <View style={{width:wide?'40%':'100%',gap:16}}>
           <LibraryCover add={add}/>
           {connected&&<OfflineStatus/>}
+          <CoachLink />
           <AcademyLink />
           {wide&&(
             <View style={{gap:14}}>
