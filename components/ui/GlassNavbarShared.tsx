@@ -51,7 +51,7 @@ export function TabIcon({
 
 export interface TabBarProps {
   state: { index: number; routes: { name: string }[] };
-  navigation: { navigate: (name: string) => void };
+  navigation: { navigate: (name: string, params?: { vista: string }) => void };
   descriptors?: Record<string, unknown>;
   accentColor?: string;
 }

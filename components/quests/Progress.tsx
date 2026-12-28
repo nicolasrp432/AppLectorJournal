@@ -298,7 +298,7 @@ export default function Progress({onBack}:{onBack?:()=>void}){
           </View>;
         })}
         {!guest&&<Link icon="time-outline" label="Historial y ejercicios clásicos" run={()=>router.navigate('/(tabs)/historial')}/>}
-        <Button label={onBack?'Volver al valle':'Volver a la ruta'} run={onBack??(()=>router.navigate('/(tabs)/ruta'))}/>
+        <Button label={onBack?'Volver al valle':'Volver a la ruta'} run={onBack??(()=>router.navigate('/(tabs)/ruta?vista=mapa'))}/>
       </View>
     </ScrollView>
   </SafeAreaView>;

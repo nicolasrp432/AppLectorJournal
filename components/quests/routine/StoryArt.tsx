@@ -109,6 +109,77 @@ const pictures = [
     art: require('../../../assets/routine/primavera.jpg'),
     alt: 'Una ventana abierta sobre los tejados, con una llave colgada',
   },
+  // The next story keeps its cover for its own first day.
+  {
+    read: 48.5,
+    art: require('../../../assets/routine/maleta.jpg'),
+    alt: 'Una maleta verde sola en una estantería',
+  },
+  {
+    read: 51,
+    art: require('../../../assets/routine/telefono.jpg'),
+    alt: 'Un teléfono de disco sobre un mostrador, de noche, en una estación',
+  },
+  {
+    read: 55,
+    art: require('../../../assets/routine/objetos.jpg'),
+    alt: 'Estanterías llenas de objetos perdidos',
+  },
+  {
+    read: 57,
+    art: require('../../../assets/routine/guante.jpg'),
+    alt: 'Un hombre mayor espera el autobús una mañana de invierno',
+  },
+  {
+    read: 58,
+    art: require('../../../assets/routine/cuaderno.jpg'),
+    alt: 'Un cuaderno de tapas negras olvidado junto a la ventanilla de un tren',
+  },
+  {
+    read: 61,
+    art: require('../../../assets/routine/cabina.jpg'),
+    alt: 'Una cabina abandonada con una silla, un teléfono y huellas en el polvo',
+  },
+  {
+    read: 64,
+    art: require('../../../assets/routine/anden.jpg'),
+    alt: 'Una mujer joven espera de noche en un andén con una maleta verde',
+  },
+  {
+    read: 69,
+    art: require('../../../assets/routine/abrigo.jpg'),
+    alt: 'Un abrigo gris largo dentro de un armario, junto a unos paraguas',
+  },
+  {
+    read: 71,
+    art: require('../../../assets/routine/altavoz.jpg'),
+    alt: 'Un altavoz viejo con el cable suelto en un andén vacío',
+  },
+  {
+    read: 75,
+    art: require('../../../assets/routine/taller.jpg'),
+    alt: 'Un camión de madera en el banco de un taller de juguetes',
+  },
+  {
+    read: 78,
+    art: require('../../../assets/routine/cajas.jpg'),
+    alt: 'Cajas apiladas en la oficina y una maleta verde en un estante',
+  },
+  {
+    read: 81,
+    art: require('../../../assets/routine/maqueta.jpg'),
+    alt: 'Una maleta abierta con la maqueta de un café dentro',
+  },
+  {
+    read: 83,
+    art: require('../../../assets/routine/cajon.jpg'),
+    alt: 'Un cuaderno de tapas negras en un cajón abierto',
+  },
+  {
+    read: 84,
+    art: require('../../../assets/routine/cafe.jpg'),
+    alt: 'Un café con toldo a rayas dentro de una estación',
+  },
 ];
 
 export function StoryArt({ read, ratio = 1.75 }: { read: number; ratio?: number }) {

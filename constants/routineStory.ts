@@ -1,12 +1,12 @@
 // "La llave del 4B", the serial behind the daily routine. A session reads one or
 // more scenes in a row, so every scene has to work as a first and as a last one:
 // `ask` closes the previous session and opens the next, and its scene answers it.
+import { laterProbes, lostProperty } from './routineStory2';
+
 export type Quiz = readonly [prompt: string, right: string, wrong: string, wrong: string];
 export type Scene = { ask: string; text: string; quiz: Quiz };
 
-export const storyTitle = 'La llave del 4B';
-
-export const scenes: readonly Scene[] = [
+const firstStory: readonly Scene[] = [
   {
     ask: '¿Qué no encaja en ese edificio?',
     text: `Marta llevaba tres días en el piso cuando encontró la llave. Estaba pegada con cinta adhesiva debajo del cajón de los cubiertos, y de la cinta colgaba una etiqueta escrita a mano: «4B. No antes del domingo».
@@ -964,6 +964,16 @@ Marta pensó en una silla, en un sábado, en una trampilla blanca. Pensó en alg
   },
 ];
 
+// The scenes of every story in reading order. A reader's place is an index into
+// this list, so new stories may only be added at the end.
+export const scenes: readonly Scene[] = [...firstStory, ...lostProperty];
+export const stories = [
+  { title: 'La llave del 4B', from: 0, end: firstStory.length },
+  { title: 'Objetos perdidos', from: firstStory.length, end: scenes.length },
+];
+export const storyAt = (scene: number) =>
+  stories.find((s) => scene < s.end) ?? stories[stories.length - 1];
+
 // New texts for the periodic test. Same length and structure, so that two
 // results can be compared without pretending they are identical in difficulty.
 export type Probe = { title: string; text: string; quiz: readonly Quiz[] };
@@ -1060,4 +1070,5 @@ Rosa se quedó con la cola única y añadió un cartel en el escaparate: «Avanz
       ],
     ],
   },
+  ...laterProbes,
 ];

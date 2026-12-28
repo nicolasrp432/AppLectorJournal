@@ -1,4 +1,4 @@
-import { probes, scenes } from '../../constants/routineStory';
+import { probes, scenes, stories, storyAt } from '../../constants/routineStory';
 import { wordCount } from '../assessment';
 import {
   choices,
@@ -33,12 +33,13 @@ function play(days: number, hits = (total: number) => total, extras = false) {
     const at = start + d * day;
     const s = routineState(routine, at);
     seen.push(s.mode === 'read' ? 'r' + s.count : s.mode);
-    if (s.mode === 'end') continue;
     const total = s.mode === 'test' ? 5 : Math.min(3, s.count);
     routine.log.push(
-      s.mode === 'test'
-        ? { ...read(at, s.tests.length, 1, 4, 5), kind: 'test', words: 300 }
-        : read(at, s.next, s.count, hits(total), total),
+      s.mode === 'book'
+        ? { ...read(at, 0, 1, 1, 1), kind: 'book', words: 0, seconds: 300 }
+        : s.mode === 'test'
+          ? { ...read(at, s.tests.length, 1, 4, 5), kind: 'test', words: 300 }
+          : read(at, s.next, s.count, hits(total), total),
     );
     if (extras && routineState(routine, at + 1).extra) {
       const { next } = routineState(routine, at + 1);
@@ -54,16 +55,15 @@ it('starts with two scenes and grows after three understood sessions', () => {
 it('lasts the whole trial even for a perfect reader who takes every extra scene', () => {
   for (const extras of [false, true]) {
     const { seen, routine } = play(14, undefined, extras);
-    expect(seen).not.toContain('end');
+    expect(seen).not.toContain('book');
     expect(seen[6]).toBe('test');
     expect(seen[13]).toBe('test');
     expect(routine.log.some((e) => e.kind === 'extra')).toBe(extras);
   }
-  expect(play(40).seen.at(-1)).toBe('end');
 });
 it('never skips or repeats a scene', () => {
-  const visited = play(40, undefined, true)
-    .routine.log.filter((e) => e.kind !== 'test')
+  const visited = play(60, undefined, true)
+    .routine.log.filter((e) => e.kind === 'read' || e.kind === 'extra')
     .flatMap((e) => Array.from({ length: e.count }, (_, i) => e.from + i));
   expect(visited).toEqual(scenes.map((_, i) => i));
 });
@@ -118,10 +118,10 @@ it('keeps every scene and question readable on its own', () => {
   expect(Math.max(...places)).toBeLessThan(all.length / 2);
   expect(questionsFor(0, 5)).toEqual([scenes[0].quiz, scenes[2].quiz, scenes[4].quiz]);
 });
-it('writes a daily reminder that starts tomorrow and stops with the trial', () => {
+it('writes a daily reminder that starts tomorrow and stops after two months', () => {
   const ics = icsReminder(21, start, 'https://example.test/hoy');
   expect(ics).toContain('DTSTART:20270105T210000');
-  expect(ics).toContain('RRULE:FREQ=DAILY;COUNT=13');
+  expect(ics).toContain('RRULE:FREQ=DAILY;COUNT=60');
   expect(decodeURIComponent(googleReminder(21, start, 'https://example.test/hoy'))).toContain(
     'dates=20270105T210000/20270105T210500',
   );
@@ -165,4 +165,44 @@ it('refuses damaged warm-ups and speeds from another device', () => {
     { warmup: null as never },
   ])
     expect(() => mergeRoutine({ log: [{ ...good, ...bad }] }, undefined)).toThrow();
+});
+
+describe('more than one story', () => {
+  it('never mixes two stories in one session', () => {
+    for (const e of play(60, undefined, true).routine.log)
+      if (e.kind === 'read' || e.kind === 'extra')
+        expect(storyAt(e.from + e.count - 1)).toBe(storyAt(e.from));
+    expect(stories.map((s) => s.from)).toEqual([0, stories[0].end]);
+    expect(stories.at(-1)!.end).toBe(scenes.length);
+  });
+  it('goes on with the own book of the reader, a little longer every three sittings', () => {
+    const { seen, routine } = play(60);
+    expect(seen.at(-1)).toBe('book');
+    expect(seen.filter((m) => m === 'test')).toHaveLength(probes.length);
+    const books = routine.log.filter((e) => e.kind === 'book').length;
+    const state = routineState(routine, start + 60 * day);
+    expect(state).toMatchObject({ left: 0, count: 0, extra: false });
+    expect(state.minutes).toBe(Math.min(15, 5 + Math.floor(books / 3)));
+    expect(mergeRoutine(routine, routine)?.log).toEqual(routine.log);
+  });
+});
+describe('coming back', () => {
+  const log = Array.from({ length: 6 }, (_, i) => read(start + i * day, i * 2, 2, 1, 2));
+  const after = (days: number) => routineState({ log }, start + (5 + days) * day);
+  it('reminds the last scenes from the second day on', () => {
+    expect(after(1).recap).toEqual([]);
+    expect(after(2).recap).toEqual(scenes.slice(10, 12));
+  });
+  it('puts the test off once after four days away', () => {
+    expect(after(1).mode).toBe('test');
+    expect(after(4)).toMatchObject({ mode: 'read', back: true });
+    const resumed = [...log, read(start + 9 * day, 12, 2)];
+    expect(routineState({ log: resumed }, start + 10 * day).mode).toBe('test');
+  });
+  it('shortens the first text by one scene, never below two', () => {
+    const three = [0, 1, 2].map((i) => read(start + i * day, i * 2, 2));
+    expect(routineState({ log: three }, start + 3 * day).count).toBe(3);
+    expect(routineState({ log: three }, start + 6 * day)).toMatchObject({ level: 2, count: 2 });
+    expect(routineState({ log: [three[0]] }, start + 9 * day).count).toBe(2);
+  });
 });

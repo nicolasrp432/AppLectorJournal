@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { probes, scenes, storyTitle, type Quiz } from '../../../constants/routineStory';
+import { probes, scenes, type Quiz } from '../../../constants/routineStory';
 import { wordCount } from '../../../lib/assessment';
 import {
   choices,
@@ -19,6 +19,7 @@ import { recordRoutine, useReader, useReaderSettings } from '../../../store/useR
 import { Icon } from '../../ui/Icon';
 import { useAppearance } from '../useAppearance';
 import { Button, font, ink, serif, sub, u } from '../ui';
+import { OwnBook, TellIt } from './OwnBook';
 import { Reading } from './Reading';
 import { Results } from './Results';
 import { StoryArt } from './StoryArt';
@@ -89,10 +90,13 @@ function Recall({ quiz, done }: { quiz: readonly Quiz[]; done: (hits: number) =>
 }
 
 function progress(entry: Entry, before: RoutineState, after: RoutineState) {
-  if (!after.left) return 'Has llegado al final de la historia.';
+  if (after.story !== before.story)
+    return `Has terminado «${before.story.title}». La próxima vez empieza «${after.story.title}».`;
+  if (!after.left)
+    return `Has terminado «${before.story.title}» y todas las historias. A partir de ahora la rutina sigue con tus propios libros.`;
   if (isRushed(entry))
     return 'Has pasado el texto a más de 600 palabras por minuto. La sesión cuenta, pero no suma para subir de nivel.';
-  const higher = wordsIn(after.next, Math.min(after.level + 2, after.left));
+  const higher = wordsIn(after.next, Math.min(after.level + 2, after.story.end - after.next));
   if (after.level > before.level)
     return `Subes al nivel ${after.level}. La próxima vez leerás ${wordsIn(after.next, after.count)} palabras seguidas.`;
   if (after.level < before.level)
@@ -132,6 +136,8 @@ function Finish({
   const after = routineState(reader.routine, entry.at);
   const extra = entry.kind === 'extra';
   const test = entry.kind === 'test';
+  const book = entry.kind === 'book';
+  const spent = Math.max(1, Math.round(entry.seconds / 60));
   return (
     <>
       <ScrollView contentContainerStyle={{ gap: 18, paddingBottom: 20 }}>
@@ -147,6 +153,22 @@ function Finish({
               </Text>
             )}
             <Results tests={after.tests} />
+          </>
+        ) : book ? (
+          <>
+            <View accessible accessibilityRole="header">
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 68, lineHeight: 76, color: ink }}>
+                {spent}
+              </Text>
+              <Text style={[u.body, { fontSize: 20 }]}>
+                {spent === 1 ? 'minuto con tu libro' : 'minutos con tu libro'}
+              </Text>
+            </View>
+            <Text style={[u.body, { color: sub }]}>
+              {entry.hits
+                ? 'Y has sabido contarlo. Deja el libro donde vayas a leer mañana.'
+                : 'Mañana vuelve una página atrás antes de seguir. A todo el mundo le pasa.'}
+            </Text>
           </>
         ) : (
           <>
@@ -199,7 +221,7 @@ function Finish({
           </Text>
         )}
       </ScrollView>
-      <Button label={after.left ? 'Hasta mañana' : 'Volver'} run={close} />
+      <Button label="Hasta mañana" run={close} />
     </>
   );
 }
@@ -228,27 +250,30 @@ export function Session({
   const { paper, accent } = useAppearance();
   // The plan moves on as soon as the session is saved. Keep the one we started with.
   const [before] = useState(plan);
-  const [step, go] = useState(extra ? 1 : 0);
+  // The very first session goes straight to the story.
+  const first = extra || !before.sessions ? 1 : 0;
+  const [step, go] = useState(first);
   const { routine } = useReader();
   const [warm, setWarm] = useState<{ warmup: Warm; warm: number }>();
   const [reading, setReading] = useState<{ seconds: number; pace?: number }>({ seconds: 0 });
   const [entry, save] = useState<Entry>();
-  const kind = extra ? 'extra' : before.mode === 'test' ? 'test' : 'read';
+  const kind = extra ? 'extra' : before.mode;
+  const book = kind === 'book';
   const probe = kind === 'test' ? probes[before.tests.length] : undefined;
   const count = extra ? 1 : before.count;
   const read = scenes.slice(before.next, before.next + count);
-  const quiz = probe?.quiz ?? questionsFor(before.next, count);
+  const quiz = book ? [] : (probe?.quiz ?? questionsFor(before.next, count));
   const finish = (hits: number) => {
     if (entry) return;
     const result: Entry = {
       at: Date.now(),
       kind,
-      from: probe ? before.tests.length : before.next,
-      count: probe ? 1 : count,
-      words: probe ? wordCount(probe.text) : wordsIn(before.next, count),
+      from: probe ? before.tests.length : book ? 0 : before.next,
+      count: probe || book ? 1 : count,
+      words: book ? 0 : probe ? wordCount(probe.text) : wordsIn(before.next, count),
       ...reading,
       hits,
-      total: quiz.length,
+      total: book ? 1 : quiz.length,
       ...warm,
     };
     recordRoutine(owner, result);
@@ -272,10 +297,10 @@ export function Session({
             </Pressable>
             <View
               accessible
-              accessibilityLabel={`Paso ${step + 1} de 3`}
+              accessibilityLabel={`Paso ${step - first + 1} de ${3 - first}`}
               style={{ flex: 1, flexDirection: 'row', gap: 6 }}
             >
-              {[0, 1, 2].map((i) => (
+              {[0, 1, 2].slice(first).map((i) => (
                 <View
                   key={i}
                   style={{
@@ -299,9 +324,19 @@ export function Session({
             }}
           />
         )}
-        {step === 1 && (
+        {step === 1 && book && (
+          <OwnBook
+            minutes={before.minutes}
+            close={close}
+            done={(seconds) => {
+              setReading({ seconds });
+              go(2);
+            }}
+          />
+        )}
+        {step === 1 && !book && (
           <Reading
-            title={probe?.title ?? storyTitle}
+            title={probe?.title ?? before.story.title}
             goal={probe ? undefined : read[0].ask}
             text={probe?.text ?? read.map((s) => s.text).join('\n\n')}
             guide={probe ? undefined : { pace: before.pace, on: before.guided }}
@@ -311,7 +346,7 @@ export function Session({
             }}
           />
         )}
-        {step === 2 && <Recall quiz={quiz} done={finish} />}
+        {step === 2 && (book ? <TellIt done={finish} /> : <Recall quiz={quiz} done={finish} />)}
         {step === 3 && entry && (
           <Finish entry={entry} before={before} anchor={anchor} close={close} />
         )}

@@ -25,7 +25,9 @@ import { Button, font, u } from '../ui';
 
 export const formatMark = (w: Pick<Warm, 'id' | 'mark'>) =>
   w.mark.toFixed(w.id === 'flash' ? 2 : 1).replace('.', ',') + ' s';
-const seconds = (since: number) => Math.max(0.01, Math.round((Date.now() - since) / 10) / 100);
+// Anything over a day would be refused when the account is saved.
+const seconds = (since: number) =>
+  Math.min(80000, Math.max(0.01, Math.round((Date.now() - since) / 10) / 100));
 
 type Finish = (mark: number, rung: number) => void;
 type Props = { log: Entry[]; finish: Finish; finished: boolean };

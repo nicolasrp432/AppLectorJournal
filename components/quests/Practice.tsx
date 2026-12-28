@@ -36,7 +36,6 @@ import { isDetour } from '../../lib/harbor';
 import { LearningLink } from './LearningLink';
 import { ExerciseTile } from './ExerciseTile';
 import { DailyPractice } from './DailyPractice';
-import { useRoutineMember } from '../../store/useRoutineInvite';
 import { TextGames } from './TextGames';
 import { CoastGames } from './CoastGames';
 import { NextClass } from './NextClass';
@@ -201,7 +200,6 @@ export function ExerciseStudio() {
 }
 function Studio() {
   // The trial replaces the older daily session instead of competing with it.
-  const routine = useRoutineMember();
   const [id, choose] = useState<string>();
   const { data, send, temporary } = useEdition();
   const { width, height } = useWindowDimensions();
@@ -280,7 +278,7 @@ function Studio() {
                   worldThemes[world].title +
                   (route.finished ? ' · Completado' : ' · Paso ' + (route.completed + 1) + ' de 12')
                 }
-                run={() => router.navigate('/(tabs)/ruta')}
+                run={() => router.navigate('/(tabs)/ruta?vista=mapa')}
               />
             )}
             <Link icon="chatbubbles-outline" label="Mis guías" run={() => router.push('/guias')} />
@@ -292,7 +290,7 @@ function Studio() {
           >
             {all && (
               <View style={wide ? { flex: 1.55 } : undefined}>
-                {!routine && <DailyPractice />}
+                <DailyPractice />
               </View>
             )}
             <View style={[wide && all && { flex: 1 }, wide && !all && { width: 430 }, { gap: 10 }]}>
@@ -389,7 +387,7 @@ function Studio() {
                 worldThemes[world].title +
                 (route.finished ? ' · Completado' : ' · Paso ' + (route.completed + 1) + ' de 12')
               }
-              run={() => router.navigate('/(tabs)/ruta')}
+              run={() => router.navigate('/(tabs)/ruta?vista=mapa')}
             />
           )}
           <Text style={u.note}>

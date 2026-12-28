@@ -2,18 +2,19 @@ import React, { useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { probes, scenes, storyTitle } from '../../../constants/routineStory';
+import { probes, scenes } from '../../../constants/routineStory';
 import { wordCount } from '../../../lib/assessment';
 import { routineState, wordsIn } from '../../../lib/routine';
 import { warmups } from '../../../lib/routineWarmups';
-import { useReader } from '../../../store/useReaderSettings';
+import { useReader, useReaderSettings } from '../../../store/useReaderSettings';
+import { useTrail } from '../../../store/useTrail';
 import { Icon } from '../../ui/Icon';
 import { useAppearance } from '../useAppearance';
 import { Button, font, Link, serif, sub, u, useNow, useReduced } from '../ui';
+import { AdoptProgress, Anchor, SaveProgress } from './Onboarding';
 import { Results } from './Results';
 import { Session } from './Session';
 import { StoryArt } from './StoryArt';
-import { Welcome } from './Welcome';
 
 const dayNames: Record<string, string> = {
   L: 'Lun',
@@ -24,31 +25,44 @@ const dayNames: Record<string, string> = {
   S: 'Sáb',
   D: 'Dom',
 };
+const openMap = () => router.setParams({ vista: 'mapa' });
 
-export function Today({ owner }: { owner: string }) {
+export function Today({ owner, begin = false }: { owner: string; begin?: boolean }) {
   const reader = useReader();
   const routine = reader.routine;
+  const guestLog = useReaderSettings((s) => s.readers.guest?.routine?.log);
+  const played = useTrail((s) => Object.keys(s.trail.records).length > 0);
   const now = Math.max(useNow(), Date.now());
   const plan = routineState(routine, now);
-  const [open, launch] = useState<'main' | 'extra'>();
+  const { mode, done, week, sessions, recap } = plan;
+  const [open, launch] = useState<'main' | 'extra' | undefined>(
+    begin && !sessions ? 'main' : undefined,
+  );
   const [results, showResults] = useState(false);
   const { paper, accent } = useAppearance();
   const reduced = useReduced();
-  const { mode, done, week } = plan;
   const test = mode === 'test';
+  const book = mode === 'book';
+  const fresh = !sessions;
+  const remind = !done && mode === 'read' && recap.length > 0;
+  const adopt = owner !== 'guest' && fresh && !!guestLog?.length;
+  const veteran = fresh && (played || !!reader.attempts?.length);
   const words = test ? wordCount(probes[plan.tests.length].text) : wordsIn(plan.next, plan.count);
-  const minutes = Math.max(3, Math.ceil(words / 180 + 1.5));
+  const minutes = book ? plan.minutes + 2 : Math.max(fresh ? 2 : 3, Math.ceil(words / 180 + 1.5));
   const asked = test ? 5 : Math.min(3, plan.count);
   const steps = [
-    ['Calentar', warmups[plan.agenda[0].id].name],
-    [
-      test ? 'Prueba de lectura' : 'Leer',
-      words + ' palabras' + (!test && plan.guided ? ` · guía a ${plan.pace}` : ''),
-    ],
-    ['Recordar', asked + (asked === 1 ? ' pregunta' : ' preguntas')],
+    ...(fresh ? [] : [['Calentar', warmups[plan.agenda[0].id].name]]),
+    book
+      ? ['Leer tu libro', plan.minutes + ' min']
+      : [
+          test ? 'Prueba de lectura' : 'Leer',
+          words + ' palabras' + (!test && plan.guided ? ` · guía a ${plan.pace}` : ''),
+        ],
+    book
+      ? ['Contarlo', 'en voz alta']
+      : ['Recordar', asked + (asked === 1 ? ' pregunta' : ' preguntas')],
   ];
-  const ended = mode === 'end';
-  const waiting = done || ended;
+  const teaser = scenes[plan.next]?.ask;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: paper }} edges={['top', 'left', 'right']}>
       <ScrollView
@@ -63,74 +77,89 @@ export function Today({ owner }: { owner: string }) {
       >
         <View style={u.between}>
           <Text style={u.note}>
-            {!routine?.anchor
-              ? 'LectorApp'
-              : waiting
-                ? `${plan.sessions} ${plan.sessions === 1 ? 'sesión' : 'sesiones'} · Nivel ${plan.level}`
+            {fresh
+              ? 'Una historia por entregas'
+              : done
+                ? `${sessions} ${sessions === 1 ? 'sesión' : 'sesiones'} · Nivel ${plan.level}`
                 : `Sesión ${plan.number} · Nivel ${plan.level}`}
           </Text>
-          <Link icon="map-outline" label="Mapa" run={() => router.setParams({ vista: 'mapa' })} />
+          <Link icon="map-outline" label="Mapa" run={openMap} />
         </View>
-        {!routine?.anchor ? (
-          <Welcome owner={owner} />
-        ) : (
-          <>
-            <Text accessibilityRole="header" style={[u.h1, { fontSize: 32, lineHeight: 38 }]}>
-              {ended
-                ? 'Has terminado la historia'
-                : done
-                  ? 'Hecho por hoy'
-                  : test
-                    ? 'Hoy toca prueba'
-                    : storyTitle}
-            </Text>
-            <View style={[u.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
-              <StoryArt read={plan.next} />
-              <View style={{ padding: 18, gap: 14 }}>
-                {ended ? (
-                  <Text style={u.body}>
-                    Has leído {plan.total} palabras en {plan.sessions} sesiones.
+        {adopt && <AdoptProgress owner={owner} sessions={guestLog.length} />}
+        <Text accessibilityRole="header" style={[u.h1, { fontSize: 32, lineHeight: 38 }]}>
+          {done
+            ? 'Hecho por hoy'
+            : test
+              ? 'Hoy toca prueba'
+              : book
+                ? 'Hoy, tu propio libro'
+                : plan.story.title}
+        </Text>
+        <View style={[u.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
+          {/* A story that has not started yet shows its own cover. */}
+          <StoryArt read={plan.next === plan.story.from ? plan.next + 0.5 : plan.next} />
+          <View style={{ padding: 18, gap: 14 }}>
+            {remind && (
+              <View style={{ gap: 6 }}>
+                <Text style={[u.body, { fontFamily: font.bodyBold }]}>Sigues donde lo dejaste</Text>
+                {recap.map(({ quiz }) => (
+                  <Text key={quiz[0]} style={[u.body, { color: sub }]}>
+                    {quiz[0]} {quiz[1]}.
                   </Text>
-                ) : (
-                  <View style={{ gap: 4 }}>
-                    <Text style={u.note}>
-                      {done
-                        ? 'Mañana lo sabrás'
-                        : test
-                          ? 'Después de la prueba, sigue la historia'
-                          : 'Hoy lo sabrás'}
-                    </Text>
-                    <Text
-                      style={{ fontFamily: serif, fontSize: 20, lineHeight: 28, color: '#122F29' }}
-                    >
-                      {scenes[plan.next]?.ask ?? 'Un texto nuevo y cinco preguntas.'}
-                    </Text>
+                ))}
+              </View>
+            )}
+            <View style={{ gap: 4 }}>
+              <Text style={u.note}>
+                {!teaser
+                  ? 'Has terminado las historias'
+                  : done
+                    ? 'Mañana lo sabrás'
+                    : test
+                      ? 'Después de la prueba, sigue la historia'
+                      : 'Hoy lo sabrás'}
+              </Text>
+              <Text style={{ fontFamily: serif, fontSize: 20, lineHeight: 28, color: '#122F29' }}>
+                {teaser ?? 'Ahora la rutina sigue con el libro que tú elijas.'}
+              </Text>
+            </View>
+            {!done && (
+              <>
+                {/* Whoever comes back needs the thread of the story and the button. */}
+                {!remind && (
+                  <View>
+                    {steps.map(([name, detail]) => (
+                      <View
+                        key={name}
+                        style={[
+                          u.between,
+                          { paddingVertical: 10, borderTopWidth: 1, borderColor: '#E8E6DB' },
+                        ]}
+                      >
+                        <Text style={u.body}>{name}</Text>
+                        <Text style={u.note}>{detail}</Text>
+                      </View>
+                    ))}
                   </View>
                 )}
-                {!waiting && (
-                  <>
-                    <View>
-                      {steps.map(([name, detail]) => (
-                        <View
-                          key={name}
-                          style={[
-                            u.between,
-                            { paddingVertical: 10, borderTopWidth: 1, borderColor: '#E8E6DB' },
-                          ]}
-                        >
-                          <Text style={u.body}>{name}</Text>
-                          <Text style={u.note}>{detail}</Text>
-                        </View>
-                      ))}
-                    </View>
-                    <Button label={`Empezar · ${minutes} min`} run={() => launch('main')} />
-                  </>
-                )}
-                {plan.extra && (
-                  <Button label="Leer una escena más" secondary run={() => launch('extra')} />
-                )}
-              </View>
-            </View>
+                <Button label={`Empezar · ${minutes} min`} run={() => launch('main')} />
+              </>
+            )}
+            {plan.extra && (
+              <Button label="Leer una escena más" secondary run={() => launch('extra')} />
+            )}
+          </View>
+        </View>
+        {veteran && (
+          <Text style={[u.body, { color: sub }]}>
+            Inicio ahora empieza por una lectura corta. Tu ruta, tus XP y tus ejercicios siguen en
+            el mapa y en Practicar.
+          </Text>
+        )}
+        {!fresh && !routine?.anchor && <Anchor owner={owner} />}
+        {!fresh && owner === 'guest' && <SaveProgress />}
+        {!fresh && (
+          <>
             <View style={{ gap: 12 }}>
               <Text style={[u.body, { fontFamily: font.bodyBold }]}>
                 {plan.active} de los últimos 7 días
@@ -165,50 +194,59 @@ export function Today({ owner }: { owner: string }) {
                 <Text style={[u.body, { color: sub }]}>Llevas leídas {plan.total} palabras.</Text>
               )}
             </View>
-            {!ended && (
-              <View style={{ gap: 10 }}>
-                <Text style={[u.body, { fontFamily: font.bodyBold }]}>
-                  Tu plan de calentamiento
-                </Text>
-                <View style={[u.card, { gap: 0, paddingVertical: 6 }]}>
-                  {plan.agenda.map(({ day, id, label }, i) => (
-                    <View
-                      key={day}
-                      style={[
-                        u.row,
-                        {
-                          gap: 14,
-                          paddingVertical: 9,
-                          borderTopWidth: i ? 1 : 0,
-                          borderColor: '#E8E6DB',
-                        },
-                      ]}
-                    >
-                      <Text style={[u.note, { width: 48, fontFamily: font.bodyBold }]}>
-                        {i ? dayNames[label] : 'Hoy'}
-                      </Text>
-                      <Text style={[u.body, { flex: 1, color: i ? sub : '#122F29' }]}>
-                        {warmups[id].name}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-                <Text style={u.note}>
-                  Cada semana se repite igual, para que puedas comparar tus marcas.
-                </Text>
+            <View style={{ gap: 10 }}>
+              <Text style={[u.body, { fontFamily: font.bodyBold }]}>Tu plan de calentamiento</Text>
+              <View style={[u.card, { gap: 0, paddingVertical: 6 }]}>
+                {plan.agenda.map(({ day, id, label }, i) => (
+                  <View
+                    key={day}
+                    style={[
+                      u.row,
+                      {
+                        gap: 14,
+                        paddingVertical: 9,
+                        borderTopWidth: i ? 1 : 0,
+                        borderColor: '#E8E6DB',
+                      },
+                    ]}
+                  >
+                    <Text style={[u.note, { width: 48, fontFamily: font.bodyBold }]}>
+                      {i ? dayNames[label] : 'Hoy'}
+                    </Text>
+                    <Text style={[u.body, { flex: 1, color: i ? sub : '#122F29' }]}>
+                      {warmups[id].name}
+                    </Text>
+                  </View>
+                ))}
               </View>
-            )}
-            {plan.tests.length > 0 && (
-              <>
-                <Link
-                  icon="bar-chart-outline"
-                  label={results ? 'Ocultar mis pruebas' : 'Ver mis pruebas de lectura'}
-                  run={() => showResults(!results)}
-                />
-                {results && <Results tests={plan.tests} />}
-              </>
-            )}
+              <Text style={u.note}>
+                Cada semana se repite igual, para que puedas comparar tus marcas.
+              </Text>
+            </View>
           </>
+        )}
+        {plan.tests.length > 0 && (
+          <>
+            <Link
+              icon="bar-chart-outline"
+              label={results ? 'Ocultar mis pruebas' : 'Ver mis pruebas de lectura'}
+              run={() => showResults(!results)}
+            />
+            {results && <Results tests={plan.tests} />}
+          </>
+        )}
+        {done && (
+          <View style={{ gap: 4 }}>
+            <Text style={[u.body, { fontFamily: font.bodyBold }]}>¿Te queda un rato?</Text>
+            <View style={[u.row, { flexWrap: 'wrap', gap: 14 }]}>
+              <Link
+                icon="grid-outline"
+                label="Practicar"
+                run={() => router.navigate('/(tabs)/ejercicios')}
+              />
+              <Link icon="map-outline" label="Seguir mi ruta" run={openMap} />
+            </View>
+          </View>
         )}
       </ScrollView>
       {open && (
