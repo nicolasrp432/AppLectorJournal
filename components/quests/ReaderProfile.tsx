@@ -399,11 +399,25 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
             {account && (
               <>
                 <Row
-                  icon="reminders"
-                  title="Lectura y recordatorios"
-                  sub={prefs.notifications_enabled ? prefs.notifications_time : 'Desactivados'}
+                  icon={Platform.OS === 'web' ? 'preferences' : 'reminders'}
+                  title={Platform.OS === 'web' ? 'Tamaño y tipo de letra' : 'Lectura y recordatorios'}
+                  sub={
+                    Platform.OS === 'web'
+                      ? undefined
+                      : prefs.notifications_enabled
+                        ? prefs.notifications_time
+                        : 'Desactivados'
+                  }
                   run={account.reminders}
                 />
+                {Platform.OS === 'web' && (
+                  <Row
+                    icon="reminders"
+                    title="Aviso diario"
+                    sub="Elegir la hora o quitarlo"
+                    run={() => router.push('/avisos')}
+                  />
+                )}
                 <Row icon="goals" title="Metas diarias clásicas" run={account.goals} />
                 <Row
                   icon="medals"

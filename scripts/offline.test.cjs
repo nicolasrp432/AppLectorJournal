@@ -7,7 +7,10 @@ function harness(incomplete = false) {
   const events = {},
     stored = new Map(),
     removed = [];
-  let active = false,
+  let shown,
+    opened,
+    windows = [],
+    active = false,
     online = true;
   const worker = fs
     .readFileSync(require.resolve('./worker.template'), 'utf8')
@@ -22,7 +25,12 @@ function harness(incomplete = false) {
       skipWaiting: () => {
         active = true;
       },
-      clients: { claim() {} },
+      registration: { showNotification: async (title, options) => (shown = [title, options.body]) },
+      clients: {
+        claim() {},
+        matchAll: async () => windows,
+        openWindow: (url) => (opened = url),
+      },
     },
     caches: {
       open: async () => ({ put: (key, v) => stored.set(key, v), match: (key) => stored.get(key) }),
@@ -40,12 +48,12 @@ function harness(incomplete = false) {
     },
   };
   vm.runInNewContext(worker, scope);
-  function run(name, request) {
+  function run(name, request, notification) {
     let output;
     const set = (p) => {
       output = p;
     };
-    events[name]({ request, waitUntil: set, respondWith: set });
+    events[name]({ request, notification, waitUntil: set, respondWith: set });
     return output;
   }
   return {
@@ -53,6 +61,11 @@ function harness(incomplete = false) {
     removed,
     stored,
     active: () => active,
+    shown: () => shown,
+    opened: () => opened,
+    tabs: (list) => {
+      windows = list;
+    },
     off: () => {
       online = false;
     },
@@ -100,4 +113,26 @@ test('no intercepta API, multimedia, peticiones privadas ni otros dominios', () 
     ['/clases/intro.mp4'],
   ])
     assert.equal(worker.get(...args), undefined);
+});
+
+test('el aviso usa el texto guardado en el dispositivo y no interrumpe un ejercicio', async () => {
+  const worker = harness();
+  await worker.run('push');
+  assert.deepEqual(worker.shown(), [
+    'Tu lectura de hoy',
+    'Tres minutos. La historia sigue donde la dejaste.',
+  ]);
+  worker.stored.set('/aviso', new Response('¿Quién sabe cómo se llama Marta?'));
+  await worker.run('push');
+  assert.equal(worker.shown()[1], '¿Quién sabe cómo se llama Marta?');
+  let closed = 0,
+    focused = 0;
+  const tap = () => worker.run('notificationclick', undefined, { close: () => closed++ });
+  worker.tabs([{ visibilityState: 'visible', focus: () => focused++ }]);
+  await tap();
+  assert.equal(worker.opened(), undefined);
+  worker.tabs([{ visibilityState: 'hidden' }]);
+  await tap();
+  assert.equal(worker.opened(), '/hoy');
+  assert.deepEqual([closed, focused], [2, 1]);
 });

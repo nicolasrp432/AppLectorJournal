@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { probes, scenes } from '../../../constants/routineStory';
+import { noteForReminder, pushSupport } from '../../../lib/push';
 import { wordCount } from '../../../lib/assessment';
-import { routineState, wordsIn } from '../../../lib/routine';
+import { anchorHour, routineState, wordsIn } from '../../../lib/routine';
 import { warmups } from '../../../lib/routineWarmups';
 import { useReader, useReaderSettings } from '../../../store/useReaderSettings';
 import { useTrail } from '../../../store/useTrail';
@@ -12,6 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { useAppearance } from '../useAppearance';
 import { Button, font, Link, serif, sub, u, useNow, useReduced } from '../ui';
 import { AdoptProgress, Anchor, SaveProgress } from './Onboarding';
+import { clock, Reminder, useReminder } from './Reminder';
 import { Results } from './Results';
 import { Session } from './Session';
 import { StoryArt } from './StoryArt';
@@ -63,6 +65,18 @@ export function Today({ owner, begin = false }: { owner: string; begin?: boolean
       : ['Recordar', asked + (asked === 1 ? ' pregunta' : ' preguntas')],
   ];
   const teaser = scenes[plan.next]?.ask;
+  const [reminder, changeReminder] = useReminder(owner);
+  useEffect(() => {
+    noteForReminder(teaser ?? 'Hoy toca un rato con tu libro.');
+  }, [teaser, reminder]);
+  // One question at a time: first when to read, then whether to be told.
+  const support = pushSupport();
+  const offer =
+    owner !== 'guest' &&
+    !fresh &&
+    !!routine?.anchor &&
+    !reader.reminderSkipped &&
+    (support === 'install' || (support === 'ready' && reminder === null));
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: paper }} edges={['top', 'left', 'right']}>
       <ScrollView
@@ -157,6 +171,14 @@ export function Today({ owner, begin = false }: { owner: string; begin?: boolean
           </Text>
         )}
         {!fresh && !routine?.anchor && <Anchor owner={owner} />}
+        {offer && (
+          <Reminder
+            start={anchorHour(routine?.anchor)}
+            hour={null}
+            change={changeReminder}
+            skip={() => useReaderSettings.getState().save(owner, { reminderSkipped: true })}
+          />
+        )}
         {!fresh && owner === 'guest' && <SaveProgress />}
         {!fresh && (
           <>
@@ -234,6 +256,13 @@ export function Today({ owner, begin = false }: { owner: string; begin?: boolean
             />
             {results && <Results tests={plan.tests} />}
           </>
+        )}
+        {typeof reminder === 'number' && (
+          <Link
+            icon="notifications-outline"
+            label={`Aviso diario a las ${clock(reminder)}`}
+            run={() => router.push('/avisos')}
+          />
         )}
         {done && (
           <View style={{ gap: 4 }}>

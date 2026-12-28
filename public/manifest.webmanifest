@@ -15,7 +15,7 @@
     { "src": "/install/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Sesión de hoy", "url": "/entrenamiento" },
+    { "name": "Lectura de hoy", "url": "/hoy" },
     { "name": "Ejercicios", "url": "/ejercicios" },
     { "name": "Mi ruta", "url": "/ruta" }
   ]

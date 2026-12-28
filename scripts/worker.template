@@ -26,6 +26,29 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
     .map(key => caches.delete(key)));
 })()));
 
+// The push is empty. The text was left here by the app, so no reading data travels.
+self.addEventListener('push', event => event.waitUntil((async () => {
+  let body = 'Tres minutos. La historia sigue donde la dejaste.';
+  try {
+    const note = await (await caches.open('lectorapp-aviso')).match('/aviso');
+    if (note) body = (await note.text()) || body;
+  } catch {}
+  await self.registration.showNotification('Tu lectura de hoy', {
+    body, icon: '/install/app-192.png', tag: 'lectura', lang: 'es',
+  });
+})()));
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window' });
+    // Never move someone out of an exercise they are looking at.
+    const seen = open.find(client => client.visibilityState === 'visible');
+    if (seen) return seen.focus();
+    return self.clients.openWindow('/hoy');
+  })());
+});
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   const url = new URL(req.url);
