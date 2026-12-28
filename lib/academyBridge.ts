@@ -42,13 +42,37 @@ export function connectRoom(frame:Window,uid:string,exit:()=>void){
   if(!r.script||!r.initial?.owner)throw Error('inactive');
   const {data}=await client.from('profiles').select('name').eq('id',uid).maybeSingle();
   opened=true;
-  return {uid,name:data?.name||s.user.email?.split('@')[0]||'Lector',script:r.script,initial:r.initial}
+  return {uid,tutor:true,name:data?.name||s.user.email?.split('@')[0]||'Lector',script:r.script,initial:r.initial}
  }
  async function run({op,args}:Message){
   if(op==='exit'){exit();return}
   if(op==='room'&&!opened)return request(true);
   if(!opened)throw Error('session');
   if(op==='sync')return request(false,args[0]);
+  if(op==='tutor'){
+   const s=await session();
+   const payload=args[0] as Record<string,unknown>;
+   const {stage,answer,question,reference}=payload;
+   if(!['recall','connect','apply'].includes(String(stage))||
+      [answer,question,reference].some(v=>typeof v!=='string'||v.length>800))throw Error('input');
+   const ctrl=new AbortController();
+   const deadline=setTimeout(()=>ctrl.abort(),24000);
+   try{
+    const response=await fetch(process.env.EXPO_PUBLIC_SUPABASE_URL+'/functions/v1/ai-coach',{
+     method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:ctrl.signal,
+     headers:{Authorization:'Bearer '+s.access_token,apikey:process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY||'','Content-Type':'application/json'},
+     body:JSON.stringify({stage,answer,question,reference})
+    });
+    if(!response.ok){
+     if(response.status===401||response.status===403)throw Error('session');
+     if(response.status===402)throw Error('premium');
+     if(response.status===429)throw Error((await response.json()).error==='hour'?'hour':'quota');
+     throw Error('unavailable')
+    }
+    const {level,feedback,practice}=await response.json();
+    return {level,feedback,practice}
+   }finally{clearTimeout(deadline)}
+  }
   await session();
   if(op==='stats'){
    const {data:profile,error}=await client.from('profiles').select('xp,level').eq('id',uid).maybeSingle();
@@ -102,7 +126,7 @@ export function connectRoom(frame:Window,uid:string,exit:()=>void){
    if(active)port.postMessage({id:data.id,value})
   }catch(e){
    const msg=e instanceof Error?e.message:'';
-   if(active)port.postMessage({id:data.id,error:['session','inactive','size','conflict'].includes(msg)?msg:'unavailable'})
+   if(active)port.postMessage({id:data.id,error:['session','inactive','size','conflict','premium','quota','hour'].includes(msg)?msg:'unavailable'})
   }
  };
  frame.postMessage('ll:room:1',classroomOrigin,[channel.port2]);
