@@ -1,4 +1,4 @@
-import { afterLogin } from '../../lib/lectorlab';
+import { afterLogin, authDestination } from '../../lib/lectorlab';
 import React, { useState } from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
@@ -48,7 +48,7 @@ export default function LoginScreen() {
         const { error: oauthErr } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            redirectTo: window.location.origin + (afterLogin()==='/cuenta' ? '/cuenta' : ''),
+            redirectTo: window.location.origin + authDestination(),
           },
         });
         if (oauthErr) throw oauthErr;

@@ -2,7 +2,25 @@
 // authentication screen. Navigation intent is a short-lived flag, never a URL.
 const intent = 'lectorlab:account-entry';
 let until = 0;
+const classroomKey='lectorlab:aula-entry';
+export function classroomLogin(view?:string){
+ try{
+  if(view)sessionStorage.setItem(classroomKey,JSON.stringify({view,until:Date.now()+900000}));
+  else sessionStorage.removeItem(classroomKey)
+ }catch{}
+}
+export function requestedClassroom():string|undefined{
+ try{
+  const x=JSON.parse(sessionStorage.getItem(classroomKey)||'null');
+  if(x?.until>Date.now()&&typeof x.view==='string'&&/^(espacio|formacion|clase-(?:[0-9]|1\d|2[01]|28)|habitos|biblioteca|entrenador|salas|progreso|club|ficha-ll_[a-f0-9]{32})$/.test(x.view))return x.view
+ }catch{}
+}
+export function authDestination(){
+ const path=afterLogin();
+ return path==='/cuenta'||path==='/aula'?path:''
+}
 export function accountLogin(enable = true) {
+  classroomLogin();
   until = enable ? Date.now() + 15 * 60 * 1000 : 0;
   try {
     if (enable) sessionStorage.setItem(intent, String(until));
@@ -12,6 +30,7 @@ export function accountLogin(enable = true) {
   }
 }
 export function afterLogin() {
+  if(requestedClassroom())return '/aula' as const;
   let target = until;
   try {
     target = Number(sessionStorage.getItem(intent) ?? until);

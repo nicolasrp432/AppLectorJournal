@@ -42,18 +42,18 @@ export function connectRoom(frame:Window,uid:string,exit:()=>void){
   if(!r.script||!r.initial?.owner)throw Error('inactive');
   const {data}=await client.from('profiles').select('name').eq('id',uid).maybeSingle();
   opened=true;
-  return {uid,club:true,tutor:true,name:data?.name||s.user.email?.split('@')[0]||'Lector',script:r.script,initial:r.initial}
+  return {uid,course:r.course,club:true,tutor:true,name:data?.name||s.user.email?.split('@')[0]||'Lector',script:r.script,initial:r.initial}
  }
  async function run({op,args}:Message){
   if(op==='exit'){exit();return}
   if(op==='room'&&!opened)return request(true);
   if(!opened)throw Error('session');
   if(op==='sync')return request(false,args[0]);
-  if(op==='club'){
+  if(op==='club'||op==='course'){
    const s=await session();
    const body=JSON.stringify(args[0]);
    if(!body||body.length>9000)throw Error('size');
-   const res=await fetch(classroomOrigin+'/api/aula?action=club',{
+   const res=await fetch(classroomOrigin+'/api/aula?action='+op,{
     method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
     headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},body
    });

@@ -339,6 +339,9 @@ function AccountProfile() {
         <Pressable accessibilityRole="button" onPress={()=>setClassic(false)} style={{paddingVertical:16}}>
           <Text style={{color:'#123E34',fontFamily:FONTS.bodyBold}}>← Volver a mi perfil</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/aula',params:{vista:'espacio'}})} style={{backgroundColor:'#163F35',minHeight:54,padding:16,borderRadius:18,marginBottom:14}}>
+          <Text style={{color:'#F4FBE5',fontFamily:FONTS.bodyBold}}>Mi Academia  →</Text>
+        </Pressable>
         {/* ── Hero ─────────────────────────────────────────────────────────── */}
         <View style={[styles.hero, { borderColor: themeColor + '40' }]}>
           <Pressable onPress={() => setAvatarMenuVisible(true)} style={[styles.avatarWrap, { backgroundColor: themeColor + '20' }]} disabled={uploading}>

@@ -1,4 +1,5 @@
 import { ProfileIcon, type ProfileSymbol } from './ProfileIcon';
+import { CoachLink } from './CoachLink';
 import React, { useState } from 'react';
 import {
   Image,
@@ -287,6 +288,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
             {bio&&bio.length>60?<Text style={u.body}>{bio}</Text>:null}
             {!!account?.photoStatus&&<Text accessibilityLiveRegion="polite" style={u.note}>{account.photoStatus}</Text>}
             {!!badge && <Text style={u.label}>{badge.title}</Text>}
+            <CoachLink />
             <View style={[u.card, { gap: 18 }]}>
               <Week report={report} />
               <View style={[u.row, { borderTopWidth: 1, borderColor: '#E2E4DA', paddingTop: 14 }]}>

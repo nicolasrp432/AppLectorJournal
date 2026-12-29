@@ -1,54 +1,155 @@
 import React, { useCallback, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { ImageBackground, Linking, Platform, Pressable, Text, View, StyleSheet } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../../lib/supabase';
 import { classroomOrigin } from '../../lib/academyBridge';
 import { useTrail } from '../../store/useTrail';
 import { Icon } from '../ui/Icon';
 import { font } from './ui';
+import { chapters } from '../../lib/academyOutline';
+
+const tabs=[['habitos','Hábitos','calendar-outline'],['formacion','Clases','play-circle-outline'],['progreso','Progreso','stats-chart-outline']] as const;
+type Panel=typeof tabs[number][0];
+type Day={d:string;minutes:number;goal:number;review:boolean};
+type Preview={uid:string;today:string;enabled:boolean;unavailable?:boolean;club?:boolean;
+ summary?:{minutes:number;goal:number;streak:number;pending:number};done?:number[];calendar?:Day[];
+ video?:{last:number|null;items:Record<string,{seconds?:number;ended?:boolean}>}|null};
+const ink='#173E34',muted='#496559',green='#DFF59F';
+const stamp=(time:number)=>Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+const localDay=(t:Date)=>[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
+const enter=(vista:string)=>Platform.OS==='web'?router.push({pathname:'/aula',params:{vista}}):void Linking.openURL('https://lectorapp.space/aula?vista='+encodeURIComponent(vista));
 
 export function CoachLink(){
  const owner=useTrail(s=>s.owner);
- const [access,setAccess]=useState<{uid:string;club?:boolean;summary?:{minutes:number;goal:number;streak:number;pending:number}}>();
+ const [snapshot,setSnapshot]=useState<Preview>();
+ const [panel,setPanel]=useState<Panel>();
+ const [picked,setPicked]=useState<string>();
+ const [chapter,setChapter]=useState<number>();
+ const [reload,recheck]=useState(0);
+ const guest=!owner||owner==='guest'||owner==='local';
  useFocusEffect(useCallback(()=>{
-  if(!owner||owner==='guest'||Platform.OS!=='web')return;
+  if(guest||!owner||Platform.OS!=='web')return;
   const controller=new AbortController();
-  async function check(){
-   const {data:{session}}=await supabase.auth.getSession();
-   if(!session||session.user.id!==owner)return;
-   const now=new Date();
-   const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-   const res=await fetch(classroomOrigin+'/api/aula?action=access&day='+day,{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
-   const response=res.ok?await res.json():null;
-   if(!controller.signal.aborted)setAccess(response?.enabled?{uid:owner,club:response.club,summary:response.summary}:undefined);
+  let seq=0;
+  async function check(uid:string){
+   const id=++seq,today=localDay(new Date());
+   try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session||session.user.id!==uid)return;
+    const res=await fetch(classroomOrigin+'/api/aula?action=access&preview=1&day='+today,{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+    if(!res.ok)throw Error();
+    const response=await res.json();
+    if(!controller.signal.aborted&&id===seq)setSnapshot({...response,uid,today})
+   }catch{if(!controller.signal.aborted&&id===seq)setSnapshot({uid,today,enabled:false,unavailable:true})}
   }
-  void check().catch(()=>{});
-  return ()=>controller.abort()
- },[owner]));
- if(!access||access.uid!==owner||!owner)return null;
- const s=access.summary;
- const detail=s?[s.minutes+' / '+s.goal+' min',s.streak?s.streak+(s.streak===1?' día':' días')+' de racha':'',s.pending?s.pending+(s.pending===1?' repaso':' repasos'):'' ].filter(Boolean).join(' · '):'Practica con tus libros';
- return <View style={{backgroundColor:'#123D31',padding:16,borderRadius:20,gap:12}}>
-  <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-  <Pressable accessibilityRole="button" onPress={()=>router.push('/aula')} style={{flexDirection:'row',alignItems:'center',gap:9,minHeight:48,flex:1}}>
-   <Icon name="sparkles" size={24} color="#D9F599"/>
-   <View style={{flex:1,gap:3}}>
-    <Text style={{fontFamily:font.bodyBold,fontSize:17,color:'white'}}>Entrenador de lectura</Text>
-    <Text style={{fontFamily:font.bodyLight,fontSize:13,color:'#DBE9DC'}}>{detail}</Text>
-   </View>
-   {!access.club&&<Icon name="chevron-forward" size={20} color="#D9F599"/>}
+  const refresh=()=>{if(!document.hidden)void check(owner)};
+  refresh();document.addEventListener('visibilitychange',refresh);
+  return ()=>{controller.abort();document.removeEventListener('visibilitychange',refresh)}
+ },[owner,guest,reload]));
+ const access=snapshot&&snapshot.uid===owner?snapshot:undefined;
+ const s=access?.summary;
+ const video=access?.video;
+ const done=access?.done||[];
+ const days=access?.calendar||[];
+ const today=access?.today||localDay(new Date());
+ const date=new Date(today+'T12:00:00');
+ const offset=(new Date(date.getFullYear(),date.getMonth(),1).getDay()+6)%7;
+ const selected=days.find(x=>x.d===(picked||today.slice(-2)));
+ const visible=!!access?.enabled&&!!s;
+ const rows=chapters.flatMap(m=>m.lessons).filter(l=>video||l.day!==0);
+ const watched=rows.filter(l=>video?.items[l.day]?.ended).length;
+ const resume=video?.last;
+ const next=rows.find(l=>l.day===resume&&!video?.items[l.day]?.ended)||rows.find(l=>video?!video.items[l.day]?.ended:!done.includes(l.day))||rows[0];
+ const expanded=chapter??Math.max(0,chapters.findIndex(m=>m.lessons.some(l=>l.day===next?.day)));
+ const action=(view:string,label:string)=>(
+  <Pressable accessibilityRole="button" onPress={()=>enter(view)} style={({pressed})=>[u.row,{justifyContent:'space-between',minHeight:46,opacity:pressed?.6:1}]}>
+   <Text style={u.strong}>{label}</Text><Icon name="arrow-forward" size={18} color={ink}/>
   </Pressable>
-  {access.club&&<Pressable accessibilityRole="button" accessibilityLabel="Club de Peter" onPress={()=>router.push({pathname:'/aula',params:{vista:'club'}})}
-    style={{minHeight:44,justifyContent:'center',borderRadius:15,paddingHorizontal:13,backgroundColor:'#DFEFC4'}}>
-    <Text style={{fontFamily:font.bodyBold,fontSize:14,color:'#123D31'}}>Club</Text>
-  </Pressable>}
-  </View>
-  <View style={{flexDirection:'row',gap:6}}>
-   {([['habitos','Hábitos'],['formacion','Clases'],['biblioteca','Apuntes'],['progreso','Progreso']] as const).map(([vista,label])=>
-    <Pressable key={vista} accessibilityRole="button" onPress={()=>router.push({pathname:'/aula',params:{vista}})}
-     style={{flex:1,alignItems:'center',justifyContent:'center',minHeight:44,borderRadius:12,backgroundColor:'#265345'}}>
-     <Text style={{fontFamily:font.bodyBold,fontSize:13,color:'white'}}>{label}</Text>
+ );
+ const primary=access?.unavailable?'Reintentar':guest?'Iniciar sesión':visible?'Entrenador':'Abrir mi espacio';
+ return <View style={u.card}>
+  <ImageBackground source={{uri:classroomOrigin+'/assets/lectura/alba.webp'}} resizeMode="cover" style={{backgroundColor:'#143B31'}}>
+   <LinearGradient colors={['#09281EF5','#102F24BD','#11322505']} locations={[0,.41,1]} start={{x:0,y:.5}} end={{x:1,y:.5}} style={u.hero}>
+    <Pressable onPress={()=>enter('espacio')} accessibilityRole="button" accessibilityLabel="Abrir mi Academia" style={{maxWidth:'77%',gap:4}}>
+     <Text style={u.kicker}>LECTORLAB   /   ACADEMIA</Text>
+     <Text style={u.heading}>Mi lectura</Text>
+     {visible&&<Text style={u.detail}>{s.minutes} / {s.goal} min hoy</Text>}
+    </Pressable>
+    <View style={[u.row,{flexWrap:'wrap'}]}>
+     <Pressable accessibilityRole="button" onPress={()=>access?.unavailable?recheck(n=>n+1):enter(visible?'entrenador':'espacio')} style={u.cta}>
+      <Text style={u.strong}>{primary}</Text><Icon name="arrow-forward" color={ink} size={16}/>
+     </Pressable>
+     {access?.club&&<Pressable accessibilityRole="button" accessibilityLabel="Club de Peter" onPress={()=>enter('club')} style={u.club}><Text style={[u.strong,{color:'white'}]}>Club</Text></Pressable>}
+    </View>
+   </LinearGradient>
+  </ImageBackground>
+  {visible?<View style={{padding:7}}>
+   <View style={{flexDirection:'row',gap:4}}>
+    {tabs.map(([key,label,icon])=><Pressable key={key} accessibilityRole="button" accessibilityState={{expanded:panel===key}} onPress={()=>setPanel(panel===key?undefined:key)} style={({pressed})=>[u.tab,(pressed||panel===key)&&{backgroundColor:'#DFECDC'}]}>
+     <Icon name={icon} size={19} color={ink}/><Text style={u.strong}>{label}</Text>
     </Pressable>)}
-  </View>
+   </View>
+   {!!panel&&<View style={u.inside}>
+    {panel==='habitos'&&<>
+     <View style={[u.row,{justifyContent:'space-between'}]}><Text style={[u.strong,{textTransform:'capitalize'}]}>{date.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</Text><Text style={u.note}>{s.streak} {s.streak===1?'día':'días'} de racha</Text></View>
+     <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>
+      {'LMXJVSD'.split('').map((l,i)=><Text key={i} style={[u.note,{width:'14.285%',textAlign:'center',paddingVertical:6}]}>{l}</Text>)}
+      {Array.from({length:offset},(_,i)=><View key={'s'+i} style={u.cell}/>)}
+      {days.map(x=><Pressable key={x.d} accessibilityRole="button" accessibilityState={{selected:x===selected}} accessibilityLabel={Number(x.d)+', '+x.minutes+' minutos'+(x.review?', con repaso':'')} onPress={()=>setPicked(x.d)} style={u.cell}>
+       <View style={[u.day,{backgroundColor:x.minutes>=x.goal?ink:x.minutes?'#DFEBDC':'transparent',borderColor:x===selected?'#C77941':'transparent'}]}>
+        <Text style={[u.strong,{color:x.minutes>=x.goal?'white':ink}]}>{+x.d}</Text>
+        {x.review&&<View style={u.dot}/>}
+       </View>
+      </Pressable>)}
+     </View>
+     {selected&&<Text accessibilityLiveRegion="polite" style={u.note}>{selected.d===today.slice(-2)?'Hoy':'Día '+Number(selected.d)} · {selected.minutes} / {selected.goal} min{selected.review?' · Repaso':''}</Text>}
+     {action('habitos','Abrir calendario')}
+    </>}
+    {panel==='formacion'&&<>
+     <Text style={[u.strong,{fontSize:17}]}>Leer con criterio</Text>
+     <Text style={u.note}>{video?watched+' de 23 vídeos':done.length+' de 22 prácticas'}</Text>
+     {chapters.map((m,i)=><View key={m.title}>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:i===expanded}} onPress={()=>setChapter(i===expanded?-1:i)} style={u.module}>
+       <Text style={[u.strong,{flex:1}]}>{m.title}</Text><Icon name={i===expanded?'chevron-up':'chevron-down'} size={17} color={ink}/>
+      </Pressable>
+      {i===expanded&&m.lessons.filter(l=>video||l.day!==0).map(l=>{
+       const v=video?.items[l.day],seen=video?v?.ended:done.includes(l.day);
+       return <Pressable key={l.day} accessibilityRole="button" onPress={()=>enter('clase-'+l.day)} style={[u.row,{paddingHorizontal:6,minHeight:46,paddingVertical:6}]}>
+        <Icon name={seen?'checkmark-circle':'play-circle-outline'} size={19} color={seen?'#318259':ink}/>
+        <Text style={[u.note,{flex:1}]}>{l.title}</Text>
+        {!!v?.seconds&&!seen&&<Text style={u.note}>{stamp(v.seconds)}</Text>}
+       </Pressable>
+      })}
+     </View>)}
+     {action('formacion','Toda la formación')}
+    </>}
+    {panel==='progreso'&&<>
+     {([...(video?[['Vídeos',watched,23] as const]:[]),['Prácticas',done.length,22] as const,['Lectura de hoy',s.minutes,s.goal] as const]).map(([label,n,total])=><View key={label} style={{gap:6,marginBottom:15}}>
+      <View style={u.row}><Text style={[u.strong,{flex:1}]}>{label}</Text><Text style={u.note}>{n} / {total}{label==='Lectura de hoy'?' min':''}</Text></View>
+      <View style={u.bar}><View style={{height:7,backgroundColor:'#32775A',width:(Math.min(100,n/total*100)+'%') as `${number}%`}}/></View>
+     </View>)}
+     <Text style={u.note}>{s.pending===1?'1 repaso pendiente':s.pending+' repasos pendientes'}</Text>
+     {action('progreso','Ver estadísticas')}{action('biblioteca','Mis apuntes')}
+    </>}
+   </View>}
+  </View>:!guest&&access&&!access.unavailable?<View style={{paddingHorizontal:16}}>{action('formacion','Acceder con mi compra')}</View>:null}
  </View>
 }
+const u=StyleSheet.create({
+ card:{backgroundColor:'#FFFEF9',borderRadius:23,overflow:'hidden',borderWidth:1,borderColor:'#DBE2D6'},
+ hero:{padding:19,gap:16},row:{flexDirection:'row',gap:8,alignItems:'center'},
+ heading:{fontFamily:font.bodyBold,fontSize:26,letterSpacing:-.8,color:'#FFFDF5'},
+ kicker:{fontFamily:font.bodyBold,fontSize:10,letterSpacing:1.15,color:'#E7F5CD'},
+ detail:{fontFamily:font.bodyLight,color:'#FFFEF8',fontSize:14},
+ cta:{flexDirection:'row',alignItems:'center',gap:6,minHeight:44,paddingHorizontal:15,backgroundColor:green,borderRadius:14},
+ club:{minHeight:44,justifyContent:'center',paddingHorizontal:15,backgroundColor:'#13382ED9',borderRadius:14,borderWidth:1,borderColor:'#FFFFFF6B'},
+ tab:{flex:1,minHeight:60,alignItems:'center',justifyContent:'center',borderRadius:15,gap:4},
+ strong:{fontFamily:font.bodyBold,fontSize:13,color:ink},note:{fontFamily:font.bodyLight,fontSize:14,color:muted,lineHeight:20},
+ inside:{paddingHorizontal:11,paddingTop:16,borderTopWidth:1,borderTopColor:'#E2E9DE',marginTop:8},
+ cell:{width:'14.285%',minHeight:40,alignItems:'center',justifyContent:'center'},
+ day:{width:32,height:32,borderRadius:16,borderWidth:2,alignItems:'center',justifyContent:'center'},
+ dot:{width:6,height:6,borderRadius:4,backgroundColor:'#E18D55',position:'absolute',bottom:-1,right:1},
+ module:{flexDirection:'row',alignItems:'center',gap:9,minHeight:48,borderTopWidth:1,borderTopColor:'#E2E9DE',marginTop:4},
+ bar:{height:7,borderRadius:20,overflow:'hidden',backgroundColor:'#E2EBDE'}
+});
