@@ -417,14 +417,14 @@ function Portal({ owner }: { owner: string }) {
                       <Text style={u.note}>Confirma tu correo para comprobar tus beneficios.</Text>
                     ) : account.book_available && account.origin !== 'free' ? (
                       <Text style={u.body}>
-                        Tienes 30 días de Después de leer pendientes. Podrás activarlos aquí cuando
-                        termine tu acceso actual.
+                        Tienes un acceso Premium de tu compra en LectorLab pendiente. Podrás activarlo
+                        aquí cuando termine tu acceso actual.
                       </Text>
                     ) : benefit ? (
                       <View style={styles.offer}>
                         <Text style={styles.bold}>
                           {benefit === 'book'
-                            ? 'Después de leer · 30 días incluidos'
+                            ? 'LectorApp Premium · incluido en tu compra'
                             : 'Prueba Premium durante 7 días'}
                         </Text>
                         <Text style={u.note}>
@@ -432,7 +432,7 @@ function Portal({ owner }: { owner: string }) {
                           tarjeta ni renovación automática.
                         </Text>
                         <Button
-                          label={benefit === 'book' ? 'Activar mis 30 días' : 'Empezar mis 7 días'}
+                          label={benefit === 'book' ? 'Activar mi Premium' : 'Empezar mis 7 días'}
                           run={activate}
                           disabled={busy}
                         />

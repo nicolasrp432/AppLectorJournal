@@ -181,14 +181,14 @@ function Campaign({
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={[u.h2, { fontSize: 21, lineHeight: 26 }]}>
             {book
-              ? 'Tienes 30 días de Premium'
+              ? 'Tienes Premium pendiente'
               : premium
                 ? '¿Seguimos con la historia?'
                 : '¿Qué pista se te escapó?'}
           </Text>
           <Text style={u.body}>
             {book
-              ? 'Tu libro incluye un mes en LectorApp. Actívalo cuando quieras, sin renovación.'
+              ? 'Tu compra en LectorLab incluye LectorApp Premium. Actívalo cuando quieras, sin renovación.'
               : premium
                 ? 'Explora las seis series completas con Premium y prepara tu próxima sesión a tu ritmo.'
                 : 'Resuelve cuatro misterios con Memo. Prueba Premium 7 días sin tarjeta.'}

@@ -8,11 +8,12 @@ Deno.serve((req: Request) =>
   receiveBook(req, {
     mode: production && mode !== 'live' ? undefined : mode,
     secret: Deno.env.get('LECTORLAB_BOOK_SECRET'),
-    async record(receipt: { p_charge: string; p_buyer: string | null; p_revoked: boolean }) {
+    async record(receipt: { p_charge: string; p_buyer: string | null; p_revoked: boolean; p_days?: number }) {
       const token = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
       if (!token) throw Error('unconfigured');
       const result = await fetch(
-        Deno.env.get('SUPABASE_URL') + '/rest/v1/rpc/record_lectorlab_book',
+        Deno.env.get('SUPABASE_URL') + '/rest/v1/rpc/' +
+          (receipt.p_days ? 'record_lectorlab_purchase' : 'record_lectorlab_book'),
         {
           method: 'POST',
           redirect: 'error',

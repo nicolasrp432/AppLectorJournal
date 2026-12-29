@@ -24,7 +24,7 @@ test('compares a year of monthly payments against one annual price in euro cents
 test('shows only verified benefits with book priority', () => {
   const book = { ...free, book_available: true };
   expect(accountAction(free, false)).toContain('7 días');
-  expect(accountAction(book, false)).toContain('30 días');
+  expect(accountAction(book, false)).toContain('mi compra');
   expect(accountAction({ ...book, verified: false }, false)).toContain('correo');
   expect(accountAction({ ...free, trial_available: false }, false)).toBe('Volver a mi cuenta');
 });

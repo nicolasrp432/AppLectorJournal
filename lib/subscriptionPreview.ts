@@ -28,7 +28,7 @@ export function accountAction(account: Account | null, guest: boolean) {
   if (account.origin !== 'free') return 'Volver a mi acceso Premium';
   if (!account.verified) return 'Comprobar mi correo';
   const benefit = nextBenefit(account);
-  if (benefit === 'book') return 'Ver mis 30 días con el libro';
+  if (benefit === 'book') return 'Ver el Premium de mi compra';
   if (benefit === 'trial') return 'Ver mi prueba de 7 días';
   return 'Volver a mi cuenta';
 }

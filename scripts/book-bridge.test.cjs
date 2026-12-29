@@ -52,3 +52,15 @@ test('only the purchase reference, buyer fingerprint and revocation reach the RP
     { p_buyer: null, p_charge: receipt.charge, p_revoked: true },
   ]);
 });
+test('the complete course grants twelve months from its signed product', async () => {
+  const results = [];
+  const opts = { record: (args) => results.push(args) };
+  const course = { ...receipt, product: 'leer-con-criterio-completo', days: 9000 };
+  assert.equal(await send(course, opts), 204);
+  assert.equal(await send({ ...course, revoked: true, buyer: null }, opts), 204);
+  assert.deepEqual(
+    results.map((r) => r.p_days),
+    [365, 365],
+  );
+  assert.equal(await send({ ...course, product: 'toString' }, opts), 400);
+});

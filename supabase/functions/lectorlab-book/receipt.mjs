@@ -1,5 +1,7 @@
 // The shop can only notify receipts. It never receives a Supabase admin key,
 // account ID or session. The mode is independently configured on both servers.
+// The term depends on the signed product, never on a number sent by the shop.
+const terms = { 'despues-de-leer-128': 30, 'leer-con-criterio-completo': 365 };
 export async function receiveBook(req, { secret, mode, record }) {
   const end = (status) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
   if (req.method !== 'POST') return end(405);
@@ -54,14 +56,20 @@ export async function receiveBook(req, { secret, mode, record }) {
   const ref = (x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
   if (
     msg?.mode !== mode ||
-    msg.product !== 'despues-de-leer-128' ||
+    !Object.hasOwn(terms, msg.product) ||
     !ref(msg.charge) ||
     typeof msg.revoked !== 'boolean' ||
     (msg.revoked ? msg.buyer !== null : !ref(msg.buyer))
   )
     return end(400);
   try {
-    await record({ p_charge: msg.charge, p_buyer: msg.buyer, p_revoked: msg.revoked });
+    const days = terms[msg.product];
+    await record({
+      p_charge: msg.charge,
+      p_buyer: msg.buyer,
+      p_revoked: msg.revoked,
+      ...(days === 30 ? {} : { p_days: days }),
+    });
     return end(204);
   } catch {
     return end(503);
