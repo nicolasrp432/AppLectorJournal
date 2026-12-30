@@ -12,7 +12,7 @@ export function classroomLogin(view?:string){
 export function requestedClassroom():string|undefined{
  try{
   const x=JSON.parse(sessionStorage.getItem(classroomKey)||'null');
-  if(x?.until>Date.now()&&typeof x.view==='string'&&/^(espacio|formacion|clase-(?:[0-9]|1\d|2[01]|28)|habitos|biblioteca|entrenador|salas|progreso|club|ficha-ll_[a-f0-9]{32})$/.test(x.view))return x.view
+  if(x?.until>Date.now()&&typeof x.view==='string'&&/^(conectar|espacio|formacion|clase-(?:[0-9]|1\d|2[01]|28)|habitos|biblioteca|entrenador|salas|progreso|club|ficha-ll_[a-f0-9]{32})$/.test(x.view))return x.view
  }catch{}
 }
 export function authDestination(){

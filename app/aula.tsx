@@ -10,7 +10,7 @@ export default function Aula(){
  const params=useLocalSearchParams<{vista?:string;entrada?:string}>();
  const [pending]=useState(requestedClassroom);
  const vista=params.vista||pending;
- const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|salas|espacio|club|habitos|biblioteca|entrenador|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
+ const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|conectar|salas|espacio|club|habitos|biblioteca|entrenador|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
  const [uid,setUid]=useState<string|null>(null);
  const channel=useRef<ReturnType<typeof connectRoom>|null>(null);
  const exit=()=>{if(router.canGoBack())router.back();else router.replace('/academia')};
@@ -29,6 +29,36 @@ export default function Aula(){
  },[]);
  useEffect(()=>()=>{channel.current?.close();channel.current=null},[uid,target]);
  const web=Platform.OS==='web';
+ const relay=web&&target==='conectar'&&!!window.opener;
+ const companion=useRef<Window|null>(null);
+ const [notice,setNotice]=useState('');
+ useEffect(()=>{
+  if(!web||!uid)return;
+  if(relay){
+   const peer=window.opener;
+   channel.current=connectRoom(peer,uid,()=>window.close());
+   const back=(event:MessageEvent)=>{
+    if(event.source===peer&&event.origin===classroomOrigin&&event.data==='ll:connected')peer.focus()
+   };
+   window.addEventListener('message',back);
+   return ()=>window.removeEventListener('message',back)
+  }
+  let link:ReturnType<typeof connectRoom>|undefined;
+  const listen=(e:MessageEvent)=>{
+   const peer=companion.current;
+   if(peer&&e.origin===classroomOrigin&&e.source===peer&&e.data==='ll:web-ready'){
+    link?.close();link=connectRoom(peer,uid,()=>peer.close())
+   }
+  };
+  window.addEventListener('message',listen);
+  return ()=>{link?.close();window.removeEventListener('message',listen)}
+ },[web,uid,relay]);
+ const openWeb=()=>{
+  const existing=companion.current;
+  if(existing&&!existing.closed){existing.focus();return}
+  companion.current=window.open(classroomOrigin+'/api/aula?action=web#'+target,'_blank');
+  setNotice(companion.current?'':'Permite ventanas emergentes para abrir el aula web.')
+ };
  const login=()=>{classroomLogin(target);router.replace('/(auth)/login')};
  useEffect(()=>{
   if(uid)classroomLogin();
@@ -39,9 +69,18 @@ export default function Aula(){
    <Pressable accessibilityRole="button" onPress={()=>channel.current?channel.current.leave():exit()} style={{minHeight:44,justifyContent:'center'}}>
     <Text style={{color:'#F4F4E9',fontWeight:'600'}}>← LectorApp</Text>
    </Pressable>
-   <Text style={{color:'#D0E1D2',fontSize:13}}>Academia de lectura</Text>
+   {web&&uid&&!relay?<Pressable accessibilityRole="button" onPress={openWeb} style={{minHeight:44,justifyContent:'center'}}>
+    <Text style={{color:'#F4F4E9',fontWeight:'600'}}>Abrir aula web ↗</Text>
+   </Pressable>:<Text style={{color:'#D0E1D2',fontSize:13}}>Academia de lectura</Text>}
   </View>
-  {web&&uid?<iframe key={uid+target} title="Mi espacio de lectura" src={classroomOrigin+'/api/aula?action=portal#'+target}
+  {!!notice&&<Text accessibilityRole="alert" style={{padding:12}}>{notice}</Text>}
+  {relay&&uid?<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,gap:16}}>
+   <Text style={{fontSize:24,color:'#153E32',fontWeight:'600'}}>Academia de lectura</Text>
+   <Text style={{textAlign:'center'}}>Deja esta pestaña abierta mientras lees para sincronizar tu progreso.</Text>
+   <Pressable accessibilityRole="button" style={{backgroundColor:'#153E32',borderRadius:24,padding:16}} onPress={()=>{if(window.opener&&!window.opener.closed)window.opener.focus();else router.replace('/aula?vista=espacio')}}>
+    <Text style={{color:'white'}}>Volver al aula →</Text>
+   </Pressable>
+  </View>:web&&uid?<iframe key={uid+target} title="Mi espacio de lectura" src={classroomOrigin+'/api/aula?action=portal#'+target}
    style={{border:0,width:'100%',flex:1,minHeight:0}} allow="fullscreen; microphone https://lectorlab-aula-piloto.vercel.app" referrerPolicy="no-referrer"
    onLoad={e=>{const frame=e.currentTarget.contentWindow;if(frame){channel.current?.close();channel.current=connectRoom(frame,uid,exit)}}}/>
    :<View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:16}}>
