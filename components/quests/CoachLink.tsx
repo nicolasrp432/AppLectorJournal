@@ -1,15 +1,15 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageBackground, Linking, Platform, Pressable, Text, View, StyleSheet } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../../lib/supabase';
-import { classroomOrigin } from '../../lib/academyBridge';
+import { classroomOrigin, connectRoom } from '../../lib/academyBridge';
 import { useTrail } from '../../store/useTrail';
 import { Icon } from '../ui/Icon';
 import { font } from './ui';
 import { chapters } from '../../lib/academyOutline';
 
-const tabs=[['habitos','Hábitos','calendar-outline'],['formacion','Clases','play-circle-outline'],['progreso','Progreso','stats-chart-outline']] as const;
+const tabs=[['foco','Reloj','timer'],['habitos','Hábitos','calendar-outline'],['formacion','Clases','play-circle-outline'],['progreso','Progreso','stats-chart-outline']] as const;
 type Panel=typeof tabs[number][0];
 type Day={d:string;minutes:number;goal:number;review:boolean;planned?:boolean};
 type Preview={returnToday?:boolean;uid:string;today:string;enabled:boolean;unavailable?:boolean;club?:boolean;
@@ -20,6 +20,28 @@ const stamp=(time:number)=>Math.floor(time/60)+':'+String(time%60).padStart(2,'0
 const localDay=(t:Date)=>[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
 const enter=(vista:string)=>Platform.OS==='web'?router.push({pathname:'/aula',params:{vista}}):void Linking.openURL('https://lectorapp.space/aula?vista='+encodeURIComponent(vista));
 
+// The compact clock is the classroom clock. It never keeps a second timer or token.
+function FocusClock({uid,refresh}:{uid:string;refresh:()=>void}){
+ const frame=useRef<HTMLIFrameElement>(null);
+ const channel=useRef<ReturnType<typeof connectRoom>|null>(null);
+ useEffect(()=>{
+  if(Platform.OS!=='web')return;
+  const receive=(e:MessageEvent)=>{
+   if(e.origin!==classroomOrigin||!frame.current||e.source!==frame.current.contentWindow)return;
+   if(e.data==='ll:focus-saved')refresh()
+  };
+  window.addEventListener('message',receive);
+  return ()=>{window.removeEventListener('message',receive);channel.current?.close();channel.current=null}
+ },[uid,refresh]);
+ if(Platform.OS!=='web')return null;
+ return <iframe ref={frame} title="Reloj de lectura" src={classroomOrigin+'/api/aula?action=portal#foco'}
+  style={{width:'100%',height:490,display:'block',border:0,borderRadius:17}} referrerPolicy="no-referrer"
+  onLoad={e=>{
+   const peer=e.currentTarget.contentWindow;if(!peer)return;
+   channel.current?.close();channel.current=connectRoom(peer,uid,()=>enter('entrenador'))
+  }}/>;
+}
+
 export function CoachLink(){
  const owner=useTrail(s=>s.owner);
  const [snapshot,setSnapshot]=useState<Preview>();
@@ -27,6 +49,7 @@ export function CoachLink(){
  const [picked,setPicked]=useState<string>();
  const [chapter,setChapter]=useState<number>();
  const [reload,recheck]=useState(0);
+ const refreshClock=useCallback(()=>recheck(n=>n+1),[]);
  const guest=!owner||owner==='guest'||owner==='local';
  useFocusEffect(useCallback(()=>{
   if(guest||!owner||Platform.OS!=='web')return;
@@ -41,7 +64,7 @@ export function CoachLink(){
     if(!res.ok)throw Error();
     const response=await res.json();
     if(!controller.signal.aborted&&id===seq)setSnapshot({...response,uid,today})
-   }catch{if(!controller.signal.aborted&&id===seq)setSnapshot({uid,today,enabled:false,unavailable:true})}
+   }catch{if(!controller.signal.aborted&&id===seq)setSnapshot(old=>old?.uid===uid&&old.enabled?old:{uid,today,enabled:false,unavailable:true})}
   }
   const refresh=()=>{if(!document.hidden)void check(owner)};
   refresh();document.addEventListener('visibilitychange',refresh);
@@ -87,10 +110,14 @@ export function CoachLink(){
   {visible?<View style={{padding:7}}>
    <View style={{flexDirection:'row',gap:4}}>
     {tabs.map(([key,label,icon])=><Pressable key={key} accessibilityRole="button" accessibilityState={{expanded:panel===key}} onPress={()=>setPanel(panel===key?undefined:key)} style={({pressed})=>[u.tab,(pressed||panel===key)&&{backgroundColor:'#DFECDC'}]}>
-     <Icon name={icon} size={19} color={ink}/><Text style={u.strong}>{label}</Text>
+     <Icon name={icon} size={19} color={ink}/><Text numberOfLines={1} adjustsFontSizeToFit style={[u.strong,{fontSize:12}]}>{label}</Text>
     </Pressable>)}
    </View>
-   {!!panel&&<View style={u.inside}>
+   {!!panel&&<View style={[u.inside,panel==='foco'&&{paddingHorizontal:0,paddingTop:8}]}>
+    {panel==='foco'&&access?.uid&&<>
+     <FocusClock key={access.uid} uid={access.uid} refresh={refreshClock}/>
+     <View style={{paddingHorizontal:10}}>{action('entrenador','Abrir entrenador')}</View>
+    </>}
     {panel==='habitos'&&<>
      <View style={[u.row,{justifyContent:'space-between'}]}><Text style={[u.strong,{textTransform:'capitalize'}]}>{date.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</Text><Text style={u.note}>{s.streak} {s.streak===1?'día':'días'} de racha</Text></View>
      <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>
