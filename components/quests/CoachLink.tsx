@@ -51,6 +51,11 @@ export function CoachLink(){
  const [reload,recheck]=useState(0);
  const refreshClock=useCallback(()=>recheck(n=>n+1),[]);
  const guest=!owner||owner==='guest'||owner==='local';
+ // Tabs stay mounted. Release the hidden frame and its alarms on blur.
+ // The synced session keeps its start time independently of this view.
+ useFocusEffect(useCallback(()=>{
+  return ()=>setPanel(current=>current==='foco'?undefined:current)
+ },[owner]));
  useFocusEffect(useCallback(()=>{
   if(guest||!owner||Platform.OS!=='web')return;
   const controller=new AbortController();
@@ -113,7 +118,7 @@ export function CoachLink(){
      <Icon name={icon} size={19} color={ink}/><Text numberOfLines={1} adjustsFontSizeToFit style={[u.strong,{fontSize:12}]}>{label}</Text>
     </Pressable>)}
    </View>
-   {!!panel&&<View style={[u.inside,panel==='foco'&&{paddingHorizontal:0,paddingTop:8}]}>
+   {!!panel&&<View style={[u.inside,panel==='foco'&&{paddingHorizontal:0,paddingTop:8,width:'100%',maxWidth:540,alignSelf:'center'}]}>
     {panel==='foco'&&access?.uid&&<>
      <FocusClock key={access.uid} uid={access.uid} refresh={refreshClock}/>
      <View style={{paddingHorizontal:10}}>{action('entrenador','Abrir entrenador')}</View>
