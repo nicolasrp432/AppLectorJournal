@@ -11,8 +11,8 @@ import { chapters } from '../../lib/academyOutline';
 
 const tabs=[['habitos','Hábitos','calendar-outline'],['formacion','Clases','play-circle-outline'],['progreso','Progreso','stats-chart-outline']] as const;
 type Panel=typeof tabs[number][0];
-type Day={d:string;minutes:number;goal:number;review:boolean};
-type Preview={uid:string;today:string;enabled:boolean;unavailable?:boolean;club?:boolean;
+type Day={d:string;minutes:number;goal:number;review:boolean;planned?:boolean};
+type Preview={returnToday?:boolean;uid:string;today:string;enabled:boolean;unavailable?:boolean;club?:boolean;
  summary?:{minutes:number;goal:number;streak:number;pending:number};done?:number[];calendar?:Day[];
  video?:{last:number|null;items:Record<string,{seconds?:number;ended?:boolean}>}|null};
 const ink='#173E34',muted='#496559',green='#DFF59F';
@@ -67,7 +67,7 @@ export function CoachLink(){
    <Text style={u.strong}>{label}</Text><Icon name="arrow-forward" size={18} color={ink}/>
   </Pressable>
  );
- const primary=access?.unavailable?'Reintentar':guest?'Iniciar sesión':visible?'Entrenador':access?'Ver el curso':'Abrir mi espacio';
+ const primary=access?.unavailable?'Reintentar':guest?'Iniciar sesión':visible?(access?.returnToday?'Retomar':'Entrenador'):access?'Ver el curso':'Abrir mi espacio';
  return <View style={u.card}>
   <ImageBackground source={{uri:classroomOrigin+'/assets/lectura/alba.webp'}} resizeMode="cover" style={{backgroundColor:'#143B31'}}>
    <LinearGradient colors={['#09281EF5','#102F24BD','#11322505']} locations={[0,.41,1]} start={{x:0,y:.5}} end={{x:1,y:.5}} style={u.hero}>
@@ -77,7 +77,7 @@ export function CoachLink(){
      {visible&&<Text style={u.detail}>{s.minutes} / {s.goal} min hoy</Text>}
     </Pressable>
     <View style={[u.row,{flexWrap:'wrap'}]}>
-     <Pressable accessibilityRole="button" onPress={()=>access?.unavailable?recheck(n=>n+1):access&&!visible&&!guest?void Linking.openURL('https://lectorlab.space/tienda/curso-lectura-rapida/'):enter(visible?'entrenador':'espacio')} style={u.cta}>
+     <Pressable accessibilityRole="button" onPress={()=>access?.unavailable?recheck(n=>n+1):access&&!visible&&!guest?void Linking.openURL('https://lectorlab.space/tienda/curso-lectura-rapida/'):enter(visible&&!access?.returnToday?'entrenador':'espacio')} style={u.cta}>
       <Text style={u.strong}>{primary}</Text><Icon name="arrow-forward" color={ink} size={16}/>
      </Pressable>
      {access?.club&&<Pressable accessibilityRole="button" accessibilityLabel="Club de Peter" onPress={()=>enter('club')} style={u.club}><Text style={[u.strong,{color:'white'}]}>Club</Text></Pressable>}
@@ -96,14 +96,15 @@ export function CoachLink(){
      <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>
       {'LMXJVSD'.split('').map((l,i)=><Text key={i} style={[u.note,{width:'14.285%',textAlign:'center',paddingVertical:6}]}>{l}</Text>)}
       {Array.from({length:offset},(_,i)=><View key={'s'+i} style={u.cell}/>)}
-      {days.map(x=><Pressable key={x.d} accessibilityRole="button" accessibilityState={{selected:x===selected}} accessibilityLabel={Number(x.d)+', '+x.minutes+' minutos'+(x.review?', con repaso':'')} onPress={()=>setPicked(x.d)} style={u.cell}>
+      {days.map(x=><Pressable key={x.d} accessibilityRole="button" accessibilityState={{selected:x===selected}} accessibilityLabel={Number(x.d)+', '+x.minutes+' minutos'+(x.review?', con repaso':'')+(x.planned?', lectura prevista':'')} onPress={()=>setPicked(x.d)} style={u.cell}>
        <View style={[u.day,{backgroundColor:x.minutes>=x.goal?ink:x.minutes?'#DFEBDC':'transparent',borderColor:x===selected?'#C77941':'transparent'}]}>
         <Text style={[u.strong,{color:x.minutes>=x.goal?'white':ink}]}>{+x.d}</Text>
         {x.review&&<View style={u.dot}/>}
+        {x.planned&&<View style={{position:'absolute',right:-2,top:-2}}><Icon name="bookmark" color="#AB5226" size={11}/></View>}
        </View>
       </Pressable>)}
      </View>
-     {selected&&<Text accessibilityLiveRegion="polite" style={u.note}>{selected.d===today.slice(-2)?'Hoy':'Día '+Number(selected.d)} · {selected.minutes} / {selected.goal} min{selected.review?' · Repaso':''}</Text>}
+     {selected&&<Text accessibilityLiveRegion="polite" style={u.note}>{selected.d===today.slice(-2)?'Hoy':'Día '+Number(selected.d)} · {selected.minutes} / {selected.goal} min{selected.review?' · Repaso':''}{selected.planned?' · Lectura prevista':''}</Text>}
      {action('habitos','Abrir calendario')}
     </>}
     {panel==='formacion'&&<>
