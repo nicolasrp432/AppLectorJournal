@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Reminder, useReminder } from '../components/quests/routine/Reminder';
@@ -52,6 +52,11 @@ export default function RemindersScreen() {
             change={change}
           />
         )}
+        {Platform.OS==='web'&&!!owner&&owner!=='guest'&&<View style={[u.card,{gap:10}]}>
+          <Text accessibilityRole="header" style={u.h2}>Academia · Avisos de Peter</Text>
+          <Text style={u.body}>Consejos de lectura, tu hora de foco y el reto entre amigos.</Text>
+          <Button label="Configurar en el aula" run={()=>router.push('/aula?vista=habitos&avisos=1')} />
+        </View>}
       </ScrollView>
     </SafeAreaView>
   );

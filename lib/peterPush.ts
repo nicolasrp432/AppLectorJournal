@@ -18,7 +18,8 @@ export async function clearPeter(){
  if(typeof window==='undefined')return;
  document.getElementById('peterPush')?.remove();
  try{
-  const reg=await navigator.serviceWorker.getRegistration('/');
+  const reg=await navigator.serviceWorker.getRegistration('/peter/');
+  if(!reg||reg.scope!==location.origin+'/peter/')return;
   const s=await reg?.pushManager?.getSubscription();
   if(s)await s.unsubscribe();
   const shown=await reg?.getNotifications();
@@ -71,8 +72,23 @@ export async function openPeter(uid:string){
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))
   return explain('<p>Este navegador no permite avisos web. Puedes usar los recordatorios del calendario en Hábitos.</p>');
  try{
-  await navigator.serviceWorker.register('/sw.js',{scope:'/'});
-  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error('worker')),15000))]);
+  // A second scope preserves the public app's daily reminder and its own applicationServerKey.
+  const reg=await navigator.serviceWorker.register('/peter/sw.js',{scope:'/peter/',updateViaCache:'none'});
+  if(!reg.active)await new Promise<void>((resolve,reject)=>{
+   const worker=reg.installing||reg.waiting;
+   if(!worker)return reg.active?resolve():reject(Error('worker'));
+   const timer=setTimeout(()=>reject(Error('worker')),15000);
+   const check=()=>{
+    if(worker.state==='activated'||worker.state==='redundant'){
+     clearTimeout(timer);
+     worker.removeEventListener('statechange',check);
+     if(worker.state==='activated')resolve();else reject(Error('worker'))
+    }
+   };
+   worker.addEventListener('statechange',check);check()
+  });
+  const primary=await navigator.serviceWorker.getRegistration('/');
+  const daily=primary&&primary.scope===location.origin+'/'?await primary.pushManager.getSubscription().catch(()=>null):null;
   let sub=await reg.pushManager.getSubscription();
   let info=await api(uid,'status',sub);
   if(!dialog.isConnected)return;
@@ -83,7 +99,8 @@ export async function openPeter(uid:string){
    const denied=Notification.permission==='denied';
    const enabled=!!p&&!!sub&&Notification.permission==='granted';
    explain('<p>'+(denied?(ios?'Permite los avisos de LectorApp en Ajustes → Notificaciones.':'Permite las notificaciones en los ajustes de este sitio.'):(enabled?'Activos en este dispositivo.':'Recibe avisos aunque cierres LectorApp.'))+'</p>'+
-    toggle('read','Hora de leer','Si aún no alcanzaste tu meta diaria.',p?.read??true)+
+    (daily?'<p>Ya tienes un aviso diario de LectorApp. Elige otra hora para Peter si prefieres separarlos.</p>':'')+
+    toggle('read','Hora de leer','Si aún no alcanzaste tu meta diaria.',p?.read??!daily)+
     toggle('tips','Consejos de Peter',info.tips?'Una idea al día, junto al aviso de lectura.':'Reactívalos en Hábitos → Objetivo y avisos.',info.tips&&(p?.tips??true),!info.tips)+
     '<label>Hora local<input type="time" name="time" required></label>'+
     toggle('duo','Reto entre amigos','Avances, ánimos y sello de 9:00 a 21:00.',p?.duo??true)+
