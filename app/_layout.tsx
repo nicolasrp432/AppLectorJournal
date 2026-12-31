@@ -1,4 +1,5 @@
 import '../lib/install';
+import { clearPeter } from '../lib/peterPush';
 import { disconnected, localReader } from '../lib/offline';
 import { afterLogin, accountLogin } from '../lib/lectorlab';
 import React, { useEffect, useRef } from 'react';
@@ -162,7 +163,7 @@ export default function RootLayout() {
         // recibiendo eventos de los datos del usuario que acaba de salir.
         useLeagueStore.getState().reset();
         unsubscribeAll();
-        if (event === 'SIGNED_OUT') { accountLogin(false); router.replace('/(auth)/welcome'); }
+        if (event === 'SIGNED_OUT') { void clearPeter(); accountLogin(false); router.replace('/(auth)/welcome'); }
       }
     });
 

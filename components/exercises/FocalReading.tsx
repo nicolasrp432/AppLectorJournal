@@ -1,3 +1,4 @@
+import { RecallQuestion } from '../ui/RecallQuestion';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { Icon as Ionicons } from '../ui/Icon';
@@ -88,9 +89,8 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
   const [targetWpm, setTargetWpm] = useState(initialWpm);
   const startTimeRef = useRef<number>(0);
   const [readSeconds, setReadSeconds] = useState(0);
-  const [picked, setPicked] = useState<Record<number, number>>({});
+  const [hits, setHits] = useState(0);
   const [qIdx, setQIdx] = useState(0);
-  const [feedback, setFeedback] = useState<{ qi: number; oi: number; correct: boolean } | null>(null);
 
   const [aiAnalysis, setAiAnalysis] = useState<{ difficulty: string; explanation: string; suggestedWpm: number } | null>(null);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
@@ -209,21 +209,16 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
     setPhase('reading');
   };
 
-  const handleAnswer = (qi: number, oi: number) => {
-    if (feedback !== null) return;
-    const correct = passage.questions[qi].correct === oi;
-    setFeedback({ qi, oi, correct });
-    const newPicked = { ...picked, [qi]: oi };
-    setPicked(newPicked);
-    setTimeout(() => {
-      setFeedback(null);
-      if (qi + 1 >= passage.questions.length) {
-        const totalCorrect = Object.entries(newPicked).filter(([k, v]) => passage.questions[+k].correct === v).length;
-        onFinish({ configuredWpm: wpm, mode, time: readSeconds, comprehension: totalCorrect / passage.questions.length, correct: totalCorrect, total: passage.questions.length, goal: goal ?? undefined, targetWpm });
-      } else {
-        setQIdx(qi + 1);
-      }
-    }, 1100);
+  const handleAnswer = (choice: number | null) => {
+    const correct = hits + Number(choice === passage.questions[qIdx].correct);
+    const total = passage.questions.length;
+    if (qIdx + 1 >= total) {
+      onFinish({ configuredWpm: wpm, mode, time: readSeconds, comprehension: correct / total,
+        correct, total, goal: goal ?? undefined, targetWpm });
+    } else {
+      setHits(correct);
+      setQIdx(qIdx + 1);
+    }
   };
 
   if (phase === 'goal') {
@@ -427,36 +422,10 @@ export function FocalReadingExercise({ initialWpm = 280, initialMode = 'rsvp', a
     <PageFlipWrapper>
       <View style={[styles.container, { flex: 1 }]}>
         <ExerciseTopBar progress={qIdx / passage.questions.length} accent={accent} onQuit={onQuit} title={`Pregunta ${qIdx + 1}/${passage.questions.length}`} />
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={styles.eyebrow}>Comprensión</Text>
-          <Text style={styles.questionText}>{q.q}</Text>
-          <View style={{ marginTop: 18, gap: 8 }}>
-            {q.opts.map((opt, i) => {
-              const isPicked = picked[qIdx] === i;
-              const showCorrect = feedback && i === q.correct;
-              const showWrong = feedback && isPicked && i !== q.correct;
-              return (
-                <Pressable
-                  key={i}
-                  onPress={() => handleAnswer(qIdx, i)}
-                  disabled={!!feedback}
-                  style={[
-                    styles.optionBtn,
-                    showCorrect && styles.optionCorrect,
-                    showWrong && styles.optionWrong,
-                    isPicked && !showCorrect && !showWrong && { backgroundColor: accent + '15', borderColor: accent },
-                  ]}
-                >
-                  <View style={[styles.optionBadge, showCorrect && { backgroundColor: '#22C55E' }, showWrong && { backgroundColor: '#EF4444' }]}>
-                    <Text style={[styles.optionBadgeText, (showCorrect || showWrong) && { color: '#fff' }]}>
-                      {showCorrect ? '✓' : showWrong ? '✕' : String.fromCharCode(65 + i)}
-                    </Text>
-                  </View>
-                  <Text style={styles.optionText}>{opt}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        <ScrollView key={qIdx} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.scroll}>
+          <RecallQuestion question={q.q} options={q.opts} correct={q.correct}
+            last={qIdx + 1 === passage.questions.length} onDone={handleAnswer} />
         </ScrollView>
       </View>
     </PageFlipWrapper>
@@ -696,13 +665,6 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.heading,
     fontSize: 14,
   },
-  questionText:  { fontFamily: FONTS.heading, fontSize: 19, color: COLORS.ink, lineHeight: 26, marginTop: 8 },
-  optionBtn:     { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: COLORS.white, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border },
-  optionCorrect: { backgroundColor: '#DCFCE7', borderColor: '#22C55E' },
-  optionWrong:   { backgroundColor: '#FEE2E2', borderColor: '#EF4444' },
-  optionBadge:   { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center' },
-  optionBadgeText:{ fontFamily: FONTS.heading, fontSize: 11, color: COLORS.muted },
-  optionText:    { fontFamily: FONTS.body, fontSize: 14, color: COLORS.ink, flex: 1 },
   aiAnalysisBox: {
     backgroundColor: '#F8FAFC',
     borderRadius: 16,

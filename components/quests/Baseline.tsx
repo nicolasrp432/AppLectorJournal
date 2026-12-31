@@ -1,6 +1,7 @@
+import { RecallQuestion } from '../ui/RecallQuestion';
 import { ExerciseDemo } from './ExerciseDemo';
 import React, { useEffect, useState } from 'react';
-import { AppState, Text, Pressable, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import {
   baseline,
   validTiming,
@@ -12,12 +13,10 @@ import {
 import { useReader, usePracticeLog } from '../../store/useReaderSettings';
 import { Coach } from './Coach';
 import { Button, serif, u } from './ui';
-import { useAppearance } from './useAppearance';
 type Props = { paused: boolean; onTop: () => void; close: () => void; returnToMap?: () => void };
 export function Baseline({ paused, onTop, close, returnToMap }: Props) {
   const reader = useReader();
   const log = usePracticeLog();
-  const { tint } = useAppearance();
   const [cycle] = useState(() => diagnosticCycle(reader.attempts ?? [], Date.now()));
   const index = cycle.nextIndex;
   const passage = diagnostics[index];
@@ -82,30 +81,20 @@ export function Baseline({ paused, onTop, close, returnToMap }: Props) {
     return (
       <>
         <Text style={u.label}>Comprensión · {answers.length + 1} de 3</Text>
-        <Text style={u.h2}>{question}</Text>
-        {[a, b, c].map((choice, i) => (
-          <Pressable
-            key={choice}
-            accessibilityRole="button"
-            style={({ pressed }) => [u.card, pressed && { backgroundColor: tint }]}
-            onPress={() => {
-              const next = [...answers, i];
-              answer(next);
-              if (next.length === 3) {
-                const result = baseline(
-                  index,
-                  seconds,
-                  next.filter((v, j) => v === passage.questions[j][4]).length,
-                );
-                log(result);
-                report(result);
-              }
-              onTop();
-            }}
-          >
-            <Text style={u.body}>{choice}</Text>
-          </Pressable>
-        ))}
+        <RecallQuestion deferFeedback key={answers.length} question={question} options={[a, b, c]}
+          correct={passage.questions[answers.length][4]} last={answers.length === 2}
+          onDone={choice => {
+            const next = [...answers, choice ?? -1];
+            answer(next);
+            if (next.length === 3) {
+              const result = baseline(
+                index, seconds, next.filter((v, j) => v === passage.questions[j][4]).length,
+              );
+              log(result);
+              report(result);
+            }
+            onTop();
+          }} />
       </>
     );
   }

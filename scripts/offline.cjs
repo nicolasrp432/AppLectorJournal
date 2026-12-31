@@ -16,7 +16,8 @@ module.exports = function generate(dist, entry) {
         files.push('/' + dir + '/' + name.split(path.sep).join('/'));
     }
   }
-  const template = fs.readFileSync(require.resolve('./worker.template'), 'utf8');
+  const template = fs.readFileSync(require.resolve('./worker.template'), 'utf8') +
+    '\n;' + fs.readFileSync(require.resolve('./peter.worker.js'), 'utf8');
   const hash = crypto.createHash('sha256').update(template);
   for (const file of files) hash.update(file).update(fs.readFileSync(path.join(dist, file)));
   const source = template

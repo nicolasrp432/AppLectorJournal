@@ -1,5 +1,6 @@
+import { RecallQuestion } from '../ui/RecallQuestion';
 import React, { useState, useRef } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { saveCheck } from '../../store/saveCheck';
 import { useReaderSettings } from '../../store/useReaderSettings';
@@ -24,7 +25,7 @@ export function Recall({
   close: () => void;
   training?: boolean;
 }) {
-  const { paper, tint, accent } = useAppearance();
+  const { paper, accent } = useAppearance();
   const [chosen, set] = useState<number[]>([]);
   const [failed, fail] = useState(false);
   const saved = useReaderSettings((s) => !s.failed);
@@ -58,7 +59,7 @@ export function Recall({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
       <ScrollView
-        ref={scroll}
+        ref={scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           { alignSelf: 'center', width: '100%', gap: 16, padding: 18, maxWidth: 620 },
         ]}
@@ -83,13 +84,13 @@ export function Recall({
             </View>
             <Text style={u.body}>
               {result.hits === 2
-                ? 'Reconociste los dos detalles sin releer.'
+                ? 'Recordaste los dos detalles sin releer.'
                 : 'En tu próxima lectura, asocia un dato a un lugar y explícalo al terminar.'}
             </Text>
             {questions.map(([ask, a, b, c, k], j) => (
               <View style={[u.card, { gap: 5 }]} key={ask}>
                 <Text style={u.note}>
-                  {chosen[j] === k ? 'Acierto' : chosen[j] === -1 ? 'Sin recuerdo' : 'Para revisar'}{' '}
+                  {chosen[j] === k ? 'Acierto' : 'Para revisar'}{' '}
                   · {ask}
                 </Text>
                 <Text style={u.body}>{[a, b, c][k]}</Text>
@@ -105,28 +106,8 @@ export function Recall({
         ) : (
           <View key={i} style={{ gap: 12 }}>
             <Text style={[u.label, { color: accent }]}>Pregunta {i + 1} de 2</Text>
-            <Text accessibilityLiveRegion="polite" style={u.h2}>
-              {q[0]}
-            </Text>
-            <Text style={u.note}>
-              Intenta recordarlo antes de elegir. Verás las soluciones al terminar.
-            </Text>
-            {[q[1], q[2], q[3]].map((v, n) => (
-              <Pressable
-                accessibilityRole="button"
-                key={v}
-                onPress={() => answer(n)}
-                style={({ pressed }) => [u.card, pressed && { backgroundColor: tint }]}
-              >
-                <Text style={u.body}>{v}</Text>
-              </Pressable>
-            ))}
-            <Button
-              secondary
-              label="No lo recuerdo"
-              run={() => answer(-1)}
-              icon="remove-circle-outline"
-            />
+            <RecallQuestion deferFeedback question={q[0]} options={[q[1], q[2], q[3]]}
+              correct={q[4]} last={i === 1} onDone={choice => answer(choice ?? -1)} />
           </View>
         )}
       </ScrollView>

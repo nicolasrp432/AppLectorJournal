@@ -3,11 +3,13 @@ import { Platform, Pressable, Text, View, Linking } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { classroomLogin, requestedClassroom } from '../lib/lectorlab';
+import { Ionicons } from '@expo/vector-icons';
+import { openPeter } from '../lib/peterPush';
 import { supabase } from '../lib/supabase';
 import { classroomOrigin, connectRoom } from '../lib/academyBridge';
 
 export default function Aula(){
- const params=useLocalSearchParams<{vista?:string;entrada?:string}>();
+ const params=useLocalSearchParams<{vista?:string;entrada?:string;avisos?:string}>();
  const [pending]=useState(requestedClassroom);
  const vista=params.vista||pending;
  const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|conectar|salas|espacio|club|habitos|biblioteca|entrenador|pasaporte|(?:invita|duo)-[a-f0-9]{32}|duo|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
@@ -31,6 +33,17 @@ export default function Aula(){
  const web=Platform.OS==='web';
  const relay=web&&target==='conectar'&&!!window.opener;
  const companion=useRef<Window|null>(null);
+ const iframe=useRef<HTMLIFrameElement|null>(null);
+ const shown=useRef(false);
+ useEffect(()=>{
+  if(!web||!uid||relay)return;
+  const panel=(e:MessageEvent)=>{
+   if(e.origin===classroomOrigin&&e.data==='ll:peter'&&e.source&&(e.source===iframe.current?.contentWindow||e.source===companion.current))void openPeter(uid)
+  };
+  window.addEventListener('message',panel);
+  if(params.avisos==='1'&&!shown.current){shown.current=true;void openPeter(uid)}
+  return ()=>window.removeEventListener('message',panel)
+ },[uid,web,params.avisos,relay]);
  const [notice,setNotice]=useState('');
  useEffect(()=>{
   if(!web||!uid)return;
@@ -69,8 +82,12 @@ export default function Aula(){
    <Pressable accessibilityRole="button" onPress={()=>channel.current?channel.current.leave():exit()} style={{minHeight:44,justifyContent:'center'}}>
     <Text style={{color:'#F4F4E9',fontWeight:'600'}}>← LectorApp</Text>
    </Pressable>
+   {web&&uid&&!relay?<Pressable accessibilityRole="button" accessibilityLabel="Avisos de Peter" onPress={()=>void openPeter(uid)}
+    style={{width:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>
+     <Ionicons name="notifications-outline" color="#F4F4E9" size={21}/>
+   </Pressable>:null}
    {web&&uid&&!relay?<Pressable accessibilityRole="button" onPress={openWeb} style={{minHeight:44,justifyContent:'center'}}>
-    <Text style={{color:'#F4F4E9',fontWeight:'600'}}>Abrir aula web ↗</Text>
+    <Text style={{color:'#F4F4E9',fontWeight:'600'}}>Aula web ↗</Text>
    </Pressable>:<Text style={{color:'#D0E1D2',fontSize:13}}>Academia de lectura</Text>}
   </View>
   {!!notice&&<Text accessibilityRole="alert" style={{padding:12}}>{notice}</Text>}
@@ -80,7 +97,7 @@ export default function Aula(){
    <Pressable accessibilityRole="button" style={{backgroundColor:'#153E32',borderRadius:24,padding:16}} onPress={()=>{if(window.opener&&!window.opener.closed)window.opener.focus();else router.replace('/aula?vista=espacio')}}>
     <Text style={{color:'white'}}>Volver al aula →</Text>
    </Pressable>
-  </View>:web&&uid?<iframe key={uid+target} title="Mi espacio de lectura" src={classroomOrigin+'/api/aula?action=portal#'+target}
+  </View>:web&&uid?<iframe ref={iframe} key={uid+target} title="Mi espacio de lectura" src={classroomOrigin+'/api/aula?action=portal#'+target}
    style={{border:0,width:'100%',flex:1,minHeight:0}} allow="fullscreen; web-share; microphone https://lectorlab-aula-piloto.vercel.app" referrerPolicy="no-referrer"
    onLoad={e=>{const frame=e.currentTarget.contentWindow;if(frame){channel.current?.close();channel.current=connectRoom(frame,uid,exit)}}}/>
    :<View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:16}}>

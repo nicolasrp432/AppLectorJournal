@@ -1,3 +1,4 @@
+import { RecallQuestion } from '../../ui/RecallQuestion';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,67 +26,26 @@ import { Results } from './Results';
 import { StoryArt } from './StoryArt';
 import { formatMark, Warmup } from './Warmup';
 
-function Recall({ quiz, done }: { quiz: readonly Quiz[]; done: (hits: number) => void }) {
-  const { accent, tint } = useAppearance();
-  const [picked, pick] = useState<Record<number, number>>({});
-  const all = quiz.map(choices);
-  const ready = Object.keys(picked).length === quiz.length;
+function Recall({ quiz, done, test }: { quiz: readonly Quiz[]; done: (hits: number) => void; test: boolean }) {
+  const [scores, add] = useState<boolean[]>([]);
+  const i = scores.length;
+  const question = quiz[i];
+  const options = choices(question);
+  const last = i + 1 === quiz.length;
   return (
-    <>
-      <ScrollView contentContainerStyle={{ gap: 24, paddingBottom: 20 }}>
-        <Text accessibilityRole="header" style={u.h2}>
-          Sin mirar el texto
-        </Text>
-        {all.map((options, q) => (
-          <View key={q} style={{ gap: 9 }}>
-            <Text style={[u.body, { fontFamily: font.bodyBold, fontSize: 18 }]}>{quiz[q][0]}</Text>
-            {options.map((o, i) => {
-              const answered = picked[q] !== undefined;
-              const mine = picked[q] === i;
-              const mark = answered && o.right ? 'Correcta' : mine ? 'Tu respuesta' : '';
-              return (
-                <Pressable
-                  key={o.text}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: answered, selected: mine }}
-                  disabled={answered}
-                  onPress={() => pick((p) => (p[q] === undefined ? { ...p, [q]: i } : p))}
-                  style={({ pressed }) => [
-                    u.between,
-                    {
-                      minHeight: 54,
-                      paddingVertical: 9,
-                      paddingHorizontal: 16,
-                      borderRadius: 16,
-                      borderWidth: 2,
-                      borderColor: !mark ? '#E4E3D8' : o.right ? accent : '#A64622',
-                      backgroundColor: mark && o.right ? tint : pressed ? tint : '#FFFFFF',
-                    },
-                  ]}
-                >
-                  <Text style={[u.body, { fontSize: 15, lineHeight: 21, flex: 1 }]}>{o.text}</Text>
-                  {!!mark && (
-                    <Text
-                      style={[
-                        u.note,
-                        { fontFamily: font.bodyBold, color: o.right ? accent : '#A64622' },
-                      ]}
-                    >
-                      {mark}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </ScrollView>
-      <Button
-        label="Terminar"
-        disabled={!ready}
-        run={() => done(all.filter((options, q) => options[picked[q]].right).length)}
-      />
-    </>
+    <ScrollView key={i} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+      contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+      <Text style={u.note}>Pregunta {i + 1} de {quiz.length}</Text>
+      <RecallQuestion
+        question={question[0]} options={options.map(o => o.text)}
+        correct={options.findIndex(o => o.right)}
+        compareOnly={!test} last={last}
+        onDone={answer => {
+          const next = [...scores, answer !== null && options[answer].right];
+          if (last) done(next.filter(Boolean).length);
+          else add(next);
+        }} />
+    </ScrollView>
   );
 }
 
@@ -346,7 +306,7 @@ export function Session({
             }}
           />
         )}
-        {step === 2 && (book ? <TellIt done={finish} /> : <Recall quiz={quiz} done={finish} />)}
+        {step === 2 && (book ? <TellIt done={finish} /> : <Recall test={!!probe} quiz={quiz} done={finish} />)}
         {step === 3 && entry && (
           <Finish entry={entry} before={before} anchor={anchor} close={close} />
         )}

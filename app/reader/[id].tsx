@@ -1,3 +1,4 @@
+import { RecallQuestion } from '../../components/ui/RecallQuestion';
 import { ReadingReflection } from '../../components/flashcards/ReadingReflection';
 import { readWindow, type Passage } from '../../lib/readingReflection';
 import { useDevice } from '../../lib/offline';
@@ -108,9 +109,7 @@ export default function ReaderScreen() {
   // Quiz state variables
   const [activeQuiz, setActiveQuiz] = useState<QuizQuestion[]>([]);
   const [qIdx, setQIdx] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState(0);
-  const [showFeedback, setShowFeedback] = useState(false);
   const [loadingQuiz, setLoadingQuiz] = useState(false);
 
   const startRef = useRef(Date.now());
@@ -292,25 +291,11 @@ export default function ReaderScreen() {
     if (totalXP > 0) setShowBanner(true);
   };
 
-  const handleAnswerSelect = (oi: number) => {
-    setPicked(oi);
-    setShowFeedback(true);
-    const isCorrect = activeQuiz[qIdx].correct === oi;
-    if (isCorrect) {
-      setQuizScore(s => s + 1);
-    }
-
-    setTimeout(() => {
-      setPicked(null);
-      setShowFeedback(false);
-
-      if (qIdx + 1 >= activeQuiz.length) {
-        const finalScore = quizScore + (isCorrect ? 1 : 0);
-        completeSessionXP(computeProgress(), finalScore);
-      } else {
-        setQIdx(idx => idx + 1);
-      }
-    }, 1500);
+  const handleAnswerSelect = (choice: number | null) => {
+    const score = quizScore + Number(choice === activeQuiz[qIdx].correct);
+    setQuizScore(score);
+    if (qIdx + 1 >= activeQuiz.length) completeSessionXP(computeProgress(), score);
+    else setQIdx(idx => idx + 1);
   };
 
   const handleBack = () => {
@@ -749,55 +734,14 @@ export default function ReaderScreen() {
       const currentQ = activeQuiz[qIdx];
       return (
         <SafeAreaView style={[styles.safe,{backgroundColor:paper}]}>
-          <ScrollView contentContainerStyle={styles.quizScroll} showsVerticalScrollIndicator={false}>
+          <ScrollView key={qIdx} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.quizScroll} showsVerticalScrollIndicator={false}>
             <View style={styles.quizHeader}>
               <Text style={[styles.eyebrow, { color: ACCENT }]}>Evaluación de Comprensión</Text>
               <Text style={styles.quizProgressText}>Pregunta {qIdx + 1} de {activeQuiz.length}</Text>
             </View>
 
-            <View style={styles.quizCard}>
-              <Text style={styles.quizQuestionText}>{currentQ.q}</Text>
-            </View>
-
-            <View style={styles.optionsList}>
-              {currentQ.opts.map((opt, oi) => {
-                const isPicked = picked === oi;
-                const isCorrect = currentQ.correct === oi;
-                
-                let btnStyle = {};
-                let textStyle = {};
-
-                if (showFeedback) {
-                  if (isCorrect) {
-                    btnStyle = { borderColor: '#10B981', backgroundColor: '#10B98115' };
-                    textStyle = { color: '#047857', fontFamily: FONTS.headingSemi };
-                  } else if (isPicked) {
-                    btnStyle = { borderColor: '#EF4444', backgroundColor: '#EF444415' };
-                    textStyle = { color: '#B91C1C', fontFamily: FONTS.headingSemi };
-                  } else {
-                    btnStyle = { opacity: 0.6 };
-                  }
-                } else if (isPicked) {
-                  btnStyle = { borderColor: ACCENT, backgroundColor: ACCENT + '10' };
-                }
-
-                return (
-                  <Pressable
-                    key={oi}
-                    disabled={showFeedback}
-                    onPress={() => handleAnswerSelect(oi)}
-                    style={[styles.optionBtn, btnStyle]}
-                  >
-                    <View style={styles.optionRow}>
-                      <View style={[styles.optionDot, isPicked && { backgroundColor: ACCENT }, showFeedback && isCorrect && { backgroundColor: '#10B981' }, showFeedback && isPicked && !isCorrect && { backgroundColor: '#EF4444' }]}>
-                        <Text style={styles.optionDotText}>{String.fromCharCode(65 + oi)}</Text>
-                      </View>
-                      <Text style={[styles.optionText, textStyle]}>{opt}</Text>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <RecallQuestion question={currentQ.q} options={currentQ.opts} correct={currentQ.correct}
+              last={qIdx + 1 === activeQuiz.length} onDone={handleAnswerSelect} />
           </ScrollView>
         </SafeAreaView>
       );
@@ -935,13 +879,6 @@ const styles = StyleSheet.create({
   eyebrow:          { fontFamily: FONTS.headingSemi, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 },
   quizProgressText: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.muted },
   quizCard:         { backgroundColor: COLORS.white, borderRadius: 20, padding: 24, borderWidth: 1.5, borderColor: COLORS.border, marginBottom: 20, shadowColor: COLORS.ink, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
-  quizQuestionText: { fontFamily: FONTS.headingSemi, fontSize: 16, lineHeight: 24, color: COLORS.ink },
-  optionsList:      { gap: 12 },
-  optionBtn:        { backgroundColor: COLORS.white, borderRadius: 16, padding: 16, borderWidth: 1.5, borderColor: COLORS.border },
-  optionRow:        { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  optionDot:        { width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center' },
-  optionDotText:    { fontFamily: FONTS.heading, fontSize: 13, color: COLORS.ink },
-  optionText:       { fontFamily: FONTS.body, fontSize: 14, color: COLORS.ink, flex: 1, lineHeight: 20 },
   
   quizLoadingBox:   { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   quizLoadingText:  { fontFamily: FONTS.heading, fontSize: 18, color: COLORS.ink, marginTop: 16, textAlign: 'center' },
