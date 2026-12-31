@@ -1,3 +1,4 @@
+import { prepareVoice } from './localVoice';
 import { supabase as client } from './supabase';
 
 export const classroomOrigin='https://lectorlab-aula-piloto.vercel.app';
@@ -48,6 +49,7 @@ export function connectRoom(frame:Window,uid:string,exit:()=>void){
   if(op==='exit'){exit();return}
   if(op==='room'&&!opened)return request(true);
   if(!opened)throw Error('session');
+  if(op==='voice-files-v1')return prepareVoice();
   if(op==='sync')return request(false,args[0]);
   if(op==='club'||op==='course'){
    const s=await session();

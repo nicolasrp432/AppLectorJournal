@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { Icon as Ionicons } from './Icon';
 import { appendSpeech, getSpeechEngine, speechSession, type DictationPhase } from '../../lib/dictation';
 
-import { localVoice, supportsLocalVoice } from '../../lib/localVoice';
+import { localVoice, supportsLocalVoice, scheduleVoice, usedVoice } from '../../lib/localVoice';
 
 interface Props {
   value: string;
@@ -29,6 +29,9 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
   const local = Platform.OS === 'web' && supportsLocalVoice();
   const [useLocal, chooseLocal] = useState(true);
   const localMode = local && (useLocal || !Engine);
+  useEffect(() => {
+    if (localMode && !disabled) scheduleVoice();
+  },[localMode,disabled]);
   const combined = appendSpeech(value, draft);
   const excess = maxLength == null ? 0 : combined.length - maxLength;
   const active = phase !== 'idle';
@@ -119,7 +122,7 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
   }
 
   return <>
-    <Pressable onPress={() => setVisible(true)} disabled={disabled}
+    <Pressable onPress={() => {setVisible(true); if (localMode && usedVoice()) begin()}} disabled={disabled}
       accessibilityRole="button" accessibilityLabel="Dictar" accessibilityState={{ disabled }}
       style={({pressed}) => [s.mic, (pressed || disabled) && s.dim]}>
       <Ionicons name="mic-outline" size={19} color="#123E34" />
@@ -135,7 +138,7 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
             </View>
             {Engine || local ? <>
               {!active && <Text style={s.body}>{localMode
-                ? 'Tu voz se procesa aquí. La primera descarga ocupa 35 MB. Hasta 90 s por toma.'
+                ? 'Tu voz se procesa en este dispositivo. Hasta 90 s por toma.'
                 : 'Tu navegador puede enviar el audio a su servicio de voz. Solo se añade el texto que confirmes.'}</Text>}
               {active && <Text accessibilityLiveRegion="polite" style={s.label}>{localMode ? notice : labels[phase]}</Text>}
               {!active && !!notice && <Text accessibilityRole="alert" style={s.error}>{notice} {keyboardHelp}</Text>}

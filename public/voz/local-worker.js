@@ -102,6 +102,15 @@ function emit(events,done=false){
 }
 self.onmessage=async({data})=>{
   try{
+    if(data.type==='warm'){
+      assets=data.assets||{};
+      // Fetch only the compressed public files. Do not initialize a recognizer.
+      await bytes('engine');
+      await Promise.all([bytes('es1'),bytes('es2')]);
+      await bytes('vad');
+      postMessage({type:'warmed'});
+      return;
+    }
     if(data==='init'||data.type==='init'){
       assets=data.assets||{};
       return await init();

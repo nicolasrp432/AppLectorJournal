@@ -38,7 +38,7 @@ for(const rate of [44100,48000]){
 console.log('TinyASR · sesión en español, silencio y remuestreo correctos');
 
 const assets={};
-async function startSession(offline){
+async function startSession(offline, warm=false){
   const messages=[];
   const postMessage=m=>{
     if(m.type==='asset')assets[m.name]=m.file;
@@ -52,10 +52,10 @@ async function startSession(offline){
       return new Response(await readFile(root+url.slice(5)));
     }
   });
-  await host.onmessage({data:{type:'init',assets}});
-  assert.deepEqual(messages,['ready']);
+  await host.onmessage({data:{type:warm?'warm':'init',assets}});
+  assert.deepEqual(messages,[warm?'warmed':'ready']);
 }
-await startSession(false);
+await startSession(false,true);
 assert.deepEqual(Object.keys(assets).sort(),['engine','es1','es2','vad']);
 await startSession(true);
 console.log('Segundo dictado sin otra descarga ni Cache Storage');
