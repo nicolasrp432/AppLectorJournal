@@ -95,7 +95,7 @@ export function CoachLink(){
    <Text style={u.strong}>{label}</Text><Icon name="arrow-forward" size={18} color={ink}/>
   </Pressable>
  );
- const primary=access?.unavailable?'Reintentar':guest?'Iniciar sesión':visible?(access?.returnToday?'Retomar':'Entrenador'):access?'Ver el curso':'Abrir mi espacio';
+ const primary=access?.unavailable?'Reintentar':guest?'Iniciar sesión':visible?(access?.returnToday?'Retomar':'Entrenador'):access?'Ver el pack':'Abrir mi espacio';
  return <View style={u.card}>
   <ImageBackground source={{uri:classroomOrigin+'/assets/lectura/alba.webp'}} resizeMode="cover" style={{backgroundColor:'#143B31'}}>
    <LinearGradient colors={['#09281EF5','#102F24BD','#11322505']} locations={[0,.41,1]} start={{x:0,y:.5}} end={{x:1,y:.5}} style={u.hero}>
@@ -105,7 +105,7 @@ export function CoachLink(){
      {visible&&<Text style={u.detail}>{s.minutes} / {s.goal} min hoy</Text>}
     </Pressable>
     <View style={[u.row,{flexWrap:'wrap'}]}>
-     <Pressable accessibilityRole="button" onPress={()=>access?.unavailable?recheck(n=>n+1):access&&!visible&&!guest?void Linking.openURL('https://lectorlab.space/tienda/curso-lectura-rapida/'):enter(visible&&!access?.returnToday?'entrenador':'espacio')} style={u.cta}>
+     <Pressable accessibilityRole="button" onPress={()=>access?.unavailable?recheck(n=>n+1):access&&!visible&&!guest?void Linking.openURL('https://lectorlab.space/tienda/despues-de-leer/'):enter(visible&&!access?.returnToday?'entrenador':'espacio')} style={u.cta}>
       <Text style={u.strong}>{primary}</Text><Icon name="arrow-forward" color={ink} size={16}/>
      </Pressable>
      {access?.club&&<Pressable accessibilityRole="button" accessibilityLabel="Club de Peter" onPress={()=>enter('club')} style={u.club}><Text style={[u.strong,{color:'white'}]}>Club</Text></Pressable>}
