@@ -10,7 +10,7 @@ export default function Aula(){
  const params=useLocalSearchParams<{vista?:string;entrada?:string}>();
  const [pending]=useState(requestedClassroom);
  const vista=params.vista||pending;
- const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|conectar|salas|espacio|club|habitos|biblioteca|entrenador|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
+ const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|conectar|salas|espacio|club|habitos|biblioteca|entrenador|pasaporte|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
  const [uid,setUid]=useState<string|null>(null);
  const channel=useRef<ReturnType<typeof connectRoom>|null>(null);
  const exit=()=>{if(router.canGoBack())router.back();else router.replace('/academia')};
@@ -81,7 +81,7 @@ export default function Aula(){
     <Text style={{color:'white'}}>Volver al aula →</Text>
    </Pressable>
   </View>:web&&uid?<iframe key={uid+target} title="Mi espacio de lectura" src={classroomOrigin+'/api/aula?action=portal#'+target}
-   style={{border:0,width:'100%',flex:1,minHeight:0}} allow="fullscreen; microphone https://lectorlab-aula-piloto.vercel.app" referrerPolicy="no-referrer"
+   style={{border:0,width:'100%',flex:1,minHeight:0}} allow="fullscreen; web-share; microphone https://lectorlab-aula-piloto.vercel.app" referrerPolicy="no-referrer"
    onLoad={e=>{const frame=e.currentTarget.contentWindow;if(frame){channel.current?.close();channel.current=connectRoom(frame,uid,exit)}}}/>
    :<View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:16}}>
     <Text>{!web?'Tu espacio de lectura está disponible en LectorApp web.':uid===null?'Abriendo tu espacio…':'Entra en tu cuenta para abrir tu espacio.'}</Text>

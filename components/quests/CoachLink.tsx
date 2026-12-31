@@ -163,6 +163,14 @@ export function CoachLink(){
       <View style={u.bar}><View style={{height:7,backgroundColor:'#32775A',width:(Math.min(100,n/total*100)+'%') as `${number}%`}}/></View>
      </View>)}
      <Text style={u.note}>{s.pending===1?'1 repaso pendiente':s.pending+' repasos pendientes'}</Text>
+     <Pressable accessibilityRole="button" onPress={()=>enter('pasaporte')} style={({pressed})=>[u.row,{backgroundColor:ink,borderRadius:17,marginTop:14,padding:15,gap:12,opacity:pressed?.82:1}]}>
+      <Icon name="stats-chart-outline" size={22} color="#FFBC8E"/>
+      <View style={{flex:1,gap:3}}>
+       <Text style={[u.strong,{color:'#FFF9ED'}]}>Pasaporte de transformación</Text>
+       <Text style={[u.note,{color:'#DAE9DE'}]}>Ver mi evolución y compartir logros</Text>
+      </View>
+      <Icon name="arrow-forward" size={18} color="#FFF9ED"/>
+     </Pressable>
      {action('progreso','Ver estadísticas')}{action('biblioteca','Mis apuntes')}
     </>}
    </View>}
