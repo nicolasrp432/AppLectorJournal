@@ -36,3 +36,26 @@ for(const rate of [44100,48000]){
  assert.equal(blocks.reduce((sum,b)=>sum+b.length,0),16000);
 }
 console.log('TinyASR · sesión en español, silencio y remuestreo correctos');
+
+const assets={};
+async function startSession(offline){
+  const messages=[];
+  const postMessage=m=>{
+    if(m.type==='asset')assets[m.name]=m.file;
+    else if(m.type!=='progress')messages.push(m.type);
+  };
+  const host={postMessage};
+  runInNewContext(source,{self:host,WebAssembly,performance,TextDecoder,Blob,Response,DecompressionStream,postMessage,
+    fetch:async url=>{
+      if(offline)throw Error('Unexpected second download');
+      assert.ok(sources.includes(url));
+      return new Response(await readFile(root+url.slice(5)));
+    }
+  });
+  await host.onmessage({data:{type:'init',assets}});
+  assert.deepEqual(messages,['ready']);
+}
+await startSession(false);
+assert.deepEqual(Object.keys(assets).sort(),['engine','es1','es2','vad']);
+await startSession(true);
+console.log('Segundo dictado sin otra descarga ni Cache Storage');

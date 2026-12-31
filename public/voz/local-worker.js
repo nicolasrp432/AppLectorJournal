@@ -12,14 +12,26 @@ function progress(n){
     postMessage({type:'progress',pct});
   }
 }
+let assets={};
 async function bytes(name) {
+  // Safari private sessions may have no working Cache Storage in a worker.
+  // Keep the compressed model (never the microphone stream) in the page too.
+  if(assets[name]?.size===sizes[name]){
+    const data=await assets[name].arrayBuffer();
+    progress(data.byteLength);
+    return data;
+  }
   const url='/voz/es-v1/'+name+'.bin';
   let cache;
   try {cache=await caches.open('lector-voice-es-v1')}catch{}
   const saved=await cache?.match(url).catch(()=>null);
   if(saved){
     const data=await saved.arrayBuffer();
-    if(data.byteLength===sizes[name]){progress(data.byteLength);return data}
+    if(data.byteLength===sizes[name]){
+      progress(data.byteLength);
+      if(self.postMessage)postMessage({type:'asset',name,file:new Blob([data])});
+      return data;
+    }
     await cache.delete(url).catch(()=>{});
   }
   downloading=true;
@@ -39,7 +51,9 @@ async function bytes(name) {
     data.set(new Uint8Array(b));pos=b.byteLength;progress(pos);
   }
   if(pos!==sizes[name])throw Error('incomplete');
-  if(cache)await cache.put(url,new Response(data)).catch(()=>{});
+  const file=new Blob([data]);
+  if(self.postMessage)postMessage({type:'asset',name,file});
+  if(cache)await cache.put(url,new Response(file)).catch(()=>{});
   return data.buffer;
 }
 async function unpack(parts){
@@ -88,7 +102,10 @@ function emit(events,done=false){
 }
 self.onmessage=async({data})=>{
   try{
-    if(data==='init')return await init();
+    if(data==='init'||data.type==='init'){
+      assets=data.assets||{};
+      return await init();
+    }
     if(data==='end'){
       emit(decode(api.tinyasr_session_finish(session)),true);
       api.tinyasr_session_free(session);
