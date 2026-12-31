@@ -10,7 +10,7 @@ export default function Aula(){
  const params=useLocalSearchParams<{vista?:string;entrada?:string}>();
  const [pending]=useState(requestedClassroom);
  const vista=params.vista||pending;
- const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|conectar|salas|espacio|club|habitos|biblioteca|entrenador|pasaporte|invita-[a-f0-9]{32}|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
+ const target=typeof vista==='string'&&/^(?:clase-(?:[0-9]|1\d|2[01]|28)|conectar|salas|espacio|club|habitos|biblioteca|entrenador|pasaporte|(?:invita|duo)-[a-f0-9]{32}|duo|progreso|formacion|ficha-ll_[a-f0-9]{32})$/.test(vista)?vista:'entrenador';
  const [uid,setUid]=useState<string|null>(null);
  const channel=useRef<ReturnType<typeof connectRoom>|null>(null);
  const exit=()=>{if(router.canGoBack())router.back();else router.replace('/academia')};
