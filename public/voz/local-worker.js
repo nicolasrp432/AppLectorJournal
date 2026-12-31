@@ -1,6 +1,6 @@
 // Spanish only. Single-threaded SIMD, no cross-origin isolation required.
 // TinyASR web ABI, adapted for LectorLab. See NOTICE.txt.
-let api, session, fixed=[], pending=[], last='';
+let api, modelHandle, session, fixed=[], pending=[], last='', prefix='', samples=0, quiet=0;
 const sizes={engine:885977,es1:16100921,es2:16100920,vad:1936861};
 const total=Object.values(sizes).reduce((a,b)=>a+b,0);
 let loaded=0, notified=-1, downloading=false;
@@ -83,11 +83,19 @@ async function init(){
   const ptr=api.tinyasr_load(m,model.length,v,vad.length,err,512);
   api.tinyasr_dealloc(m,model.length); api.tinyasr_dealloc(v,vad.length);
   if(!ptr)throw Error('model');
+  modelHandle=ptr;
+  api.tinyasr_dealloc(err,512);
+  openSegment();
+  postMessage({type:'ready'});
+}
+function openSegment(){
+  samples=quiet=0;
+  fixed=[]; pending=[];
+  const err=api.tinyasr_alloc(512);
   const es=put(new Uint8Array([101,115,0]));
-  session=api.tinyasr_session_new(ptr,es,api.tinyasr_clock(),1,0,err,512);
+  session=api.tinyasr_session_new(modelHandle,es,api.tinyasr_clock(),1,0,err,512);
   api.tinyasr_dealloc(es,3); api.tinyasr_dealloc(err,512);
   if(!session)throw Error('session');
-  postMessage({type:'ready'});
 }
 function emit(events,done=false){
   for(const event of events){
@@ -96,7 +104,8 @@ function emit(events,done=false){
     if(event.type==='commit'){fixed.push(...event.words);pending=[]}
   }
   if(!done && !events.length)return;
-  const text=fixed.concat(done?[]:pending).map((w,i)=>(i&&!w.join?' ':'')+w.text).join('').trim();
+  const part=fixed.concat(pending).map((w,i)=>(i&&!w.join?' ':'')+w.text).join('').trim();
+  const text=[prefix,part].filter(Boolean).join(' ')||last;
   if(done||text!==last)postMessage({type:done?'done':'partial',text});
   last=text;
 }
@@ -124,5 +133,16 @@ self.onmessage=async({data})=>{
     new Float32Array(api.memory.buffer,p,data.length).set(data);
     emit(decode(api.tinyasr_session_push(session,p,data.length)));
     api.tinyasr_dealloc(p,data.byteLength);
+    samples+=data.length;
+    // Rotate only at a natural boundary, never cut off a word to meet a timer.
+    if(samples>=16000*45){
+      quiet=(!pending.length && !data.some(x=>Math.abs(x)>.012))?quiet+data.length:0;
+      if(quiet>=16000){
+        emit(decode(api.tinyasr_session_finish(session)));
+        api.tinyasr_session_free(session);
+        prefix=last;
+        openSegment();
+      }
+    }
   }catch{postMessage({type:'failure'})}
 };

@@ -59,3 +59,33 @@ await startSession(false,true);
 assert.deepEqual(Object.keys(assets).sort(),['engine','es1','es2','vad']);
 await startSession(true);
 console.log('Segundo dictado sin otra descarga ni Cache Storage');
+
+// Exercise multiple recognizer segments without sending or storing speech.
+// The optional fixture is mono Float32 raw PCM at 16 kHz, supplied locally.
+if(process.env.VOICE_TEST_PCM){
+ const raw=await readFile(process.env.VOICE_TEST_PCM);
+ const pcm=new Float32Array(raw.buffer,raw.byteOffset,raw.byteLength/4);
+ const silence=new Float32Array(640);
+ const deliver=data=>self.onmessage({data});
+ const log=[];
+ const sandbox={self,WebAssembly,performance,TextDecoder,Blob,Response,DecompressionStream,postMessage:m=>log.push(m)};
+ runInNewContext(source,sandbox);
+ await deliver({type:'init',assets});
+ assert.equal(log.shift().type,'ready');
+ let prior='',frames=0;
+ for(let pass=0;pass<3;pass++){
+   const before=log.length;
+   for(let i=0;i<pcm.length;i+=640){await deliver(pcm.slice(i,i+640));frames++}
+   assert.ok(log.slice(before).some(m=>m.type==='partial'&&m.text.length>prior.length));
+   if(pass<2)for(let i=0;i<46*25;i++){await deliver(silence);frames++}
+   const latest=log.at(-1).text;
+   assert.ok(latest.startsWith(prior));
+   if(pass<2)prior=latest;
+ }
+ await deliver('end');
+ assert.ok(frames>90*25);
+ assert.equal(log.at(-1).type,'done');
+ assert.ok(log.at(-1).text.startsWith(prior));
+ assert.equal(log.filter(m=>m.type==='failure').length,0);
+ console.log('Dictado continuo, silencios largos y texto parcial correctos');
+}

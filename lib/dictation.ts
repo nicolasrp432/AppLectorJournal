@@ -84,12 +84,11 @@ export function speechSession(engine: SpeechEngine, update: Update) {
       phase = 'listening';
       update(phase, transcript);
       clearTimeout(timer);
-      timer = setTimeout(stop, 90000);
     };
     engine.onresult = ({ results }) => {
       if (closed) return;
       // The list includes previous final segments and revised hypotheses.
-      transcript = Array.from(results, r => r[0]?.transcript ?? '').reduce(appendSpeech, '');
+      transcript = Array.from(results, r => r[0]?.transcript ?? '').reduce(appendSpeech, '') || transcript;
       update(phase, transcript);
     };
     engine.onerror = e => finish(e.error);
