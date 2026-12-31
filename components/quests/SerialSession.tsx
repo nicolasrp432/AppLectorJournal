@@ -1,8 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
   Image,
-  Keyboard,
-  TextInput,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +13,6 @@ import { type Answer, type Episode, type Reading, skillLabels } from '../../lib/
 import { questionNote, storyLead, strategies } from '../../lib/guidance';
 import { shuffled } from '../../lib/warmups';
 import { useReader } from '../../store/useReaderSettings';
-import { Dictation } from '../ui/Dictation';
 import { Coach } from './Coach';
 import { Button, font, ink, Meter, Reveal, serif, u, useReduced } from './ui';
 import { useAppearance } from './useAppearance';
@@ -60,9 +57,6 @@ export function SerialSession(props: Props) {
 
 function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }: Props) {
   const [reading, showStory] = useState(mode !== 'review');
-  const [optionsShown, revealOptions] = useState(false);
-  const [draft, write] = useState('');
-  const skip = () => { Keyboard.dismiss(); choose(first => first ?? -1); };
   const [assisted, assist] = useState(false);
   const [answers, advance] = useState<Answer[]>([]);
   const [choice, choose] = useState<number>();
@@ -90,12 +84,6 @@ function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }:
     personal && mode === 'review' && !transfer
       ? journal?.[world]?.stories[number]?.answers[index]?.last
       : undefined;
-  const contextual =
-    prior === 'miss'
-      ? 'La otra vez esta pista se te escapó. Intenta responder antes de mirar las opciones.'
-      : prior === 'hint'
-        ? 'La última vez volviste al texto. Prueba a recordar la escena sin mirar.'
-        : undefined;
   const answered = choice !== undefined;
   const right = choice === 0;
   const last = answers.length + 1 === indices.length;
@@ -110,8 +98,6 @@ function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }:
       advance(batch);
       choose(undefined);
       assist(false);
-      revealOptions(false);
-      write('');
     }
   };
 
@@ -149,7 +135,6 @@ function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }:
       </View>
       <ScrollView
         key={page + index}
-        keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
         style={{ flex: 1 }}
         contentContainerStyle={[s.content, wide && reading && !assisted && { maxWidth: 1040 }]}
       >
@@ -215,8 +200,7 @@ function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }:
                 </Text>
               </View>
               <Text style={u.body}>{task.ask}</Text>
-              {!!draft.trim() && <View style={s.line}><Text style={u.note}>Tu primera idea</Text><Text style={u.body}>{draft.trim()}</Text></View>}
-              {!right && choice !== -1 && (
+              {!right && (
                 <View style={s.line}>
                   <Text style={u.note}>Tu respuesta</Text>
                   <Text style={u.body}>{task.options[choice]}</Text>
@@ -254,29 +238,7 @@ function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }:
               <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={u.h2}>
                 {task.ask}
               </Text>
-              {!optionsShown ? (
-                <>
-                  <Text style={u.body}>
-                    {contextual ?? (transfer ? '¿Qué harías aquí y por qué?' : 'Responde de memoria. ¿Qué detalle de la historia te lo indica?')}
-                  </Text>
-                  <TextInput value={draft} onChangeText={write} maxLength={420} multiline
-                    textAlignVertical="top" accessibilityLabel="Tu primera idea" placeholder="Escribe o dicta una frase…"
-                    placeholderTextColor="#596F65" style={{minHeight:96,maxHeight:154,borderRadius:16,borderWidth:1,
-                      borderColor:'#8CA198',backgroundColor:'#fff',padding:14,fontSize:16,lineHeight:24,color:ink}}/>
-                  <View style={u.row}>
-                    <Text style={[u.note,{flex:1}]}>Tu frase no se guarda.</Text>
-                    <Dictation value={draft} onChangeText={write} maxLength={420}/>
-                  </View>
-                  <Button label={draft.trim() ? 'Comparar mi idea' : 'Ya respondí en voz alta'}
-                    run={() => { Keyboard.dismiss(); revealOptions(true); }} />
-                  <Pressable accessibilityRole="button" accessibilityLabel="No lo recuerdo" style={{minHeight:44,justifyContent:'center',alignItems:'center'}} onPress={skip}>
-                    <Text style={u.body}>No lo recuerdo</Text>
-                  </Pressable>
-                </>
-              ) : (
-                <Reveal reduced={reduced} style={{ gap: 10 }}>
-                  {!!draft.trim() && <Text style={u.body}>«{draft.trim()}»</Text>}
-                  <Text style={u.note}>Elige la opción que coincide con tu primera idea.</Text>
+              <Reveal reduced={reduced} style={{ gap: 10 }}>
                   {optionOrder(seed, index).map((value, position) => (
                     <Pressable
                       key={value}
@@ -293,11 +255,7 @@ function Run({ episode, world, number, indices, mode, onClose, onFinish, seed }:
                       <Text style={[u.body, { flex: 1 }]}>{task.options[value]}</Text>
                     </Pressable>
                   ))}
-                  <Pressable accessibilityRole="button" accessibilityLabel="Mi idea era distinta" onPress={skip} style={{minHeight:44,alignItems:'center',justifyContent:'center'}}>
-                    <Text style={u.body}>Mi idea era distinta</Text>
-                  </Pressable>
                 </Reveal>
-              )}
               {!transfer && (
                 <Pressable
                   accessibilityRole="button"

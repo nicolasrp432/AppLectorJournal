@@ -1,4 +1,3 @@
-import { RecallQuestion } from '../ui/RecallQuestion';
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { ExerciseTopBar } from './ExerciseTopBar';
@@ -34,6 +33,8 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
   const [scrollPct, setScrollPct] = useState(0);
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<boolean[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   // El texto ya es visible antes del primer scroll.
   const totalStart = React.useRef(Date.now());
@@ -52,24 +53,31 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
     setPhase('quiz');
   };
 
-  const handlePick = (i: number | null) => {
-    const correct = i === passage.questions[qIdx].correct;
-    const newAnswers = [...answers, correct];
-    setAnswers(newAnswers);
-    if (qIdx + 1 >= passage.questions.length) {
-      const totalCorrect = newAnswers.filter(Boolean).length;
-      const comprehension = totalCorrect / passage.questions.length;
-      onFinish({
-        wpm: wpmRef.current,
-        mode: 'free',
-        time: (Date.now() - totalStart.current) / 1000,
-        comprehension,
-        correct: totalCorrect,
-        total: passage.questions.length,
-      });
-    } else {
-      setQIdx(idx => idx + 1);
-    }
+  const handlePick = (i: number) => {
+    if (showFeedback) return;
+    setPicked(i);
+    setShowFeedback(true);
+    setTimeout(() => {
+      const correct = i === passage.questions[qIdx].correct;
+      const newAnswers = [...answers, correct];
+      setAnswers(newAnswers);
+      setPicked(null);
+      setShowFeedback(false);
+      if (qIdx + 1 >= passage.questions.length) {
+        const totalCorrect = newAnswers.filter(Boolean).length;
+        const comprehension = totalCorrect / passage.questions.length;
+        onFinish({
+          wpm: wpmRef.current,
+          mode: 'free',
+          time: (Date.now() - totalStart.current) / 1000,
+          comprehension,
+          correct: totalCorrect,
+          total: passage.questions.length,
+        });
+      } else {
+        setQIdx(idx => idx + 1);
+      }
+    }, 1200);
   };
 
   if (phase === 'reading') {
@@ -106,7 +114,7 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
             onPress={finishReading}
             style={[styles.ctaBtn, { backgroundColor: accent }]}
           >
-            <Text style={styles.ctaBtnText}>Terminé · responder →</Text>
+            <Text style={styles.ctaBtnText}>Terminé · ir al quiz →</Text>
           </Pressable>
         </View>
       </View>
@@ -122,10 +130,36 @@ export function FreeReadingExercise({ accent = '#22C55E', onFinish, onQuit }: Pr
         onQuit={onQuit}
         title={`Pregunta ${qIdx + 1}/${passage.questions.length}`}
       />
-      <ScrollView key={qIdx} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.scroll}>
-        <RecallQuestion question={q.q} options={q.opts} correct={q.correct}
-          last={qIdx + 1 === passage.questions.length} onDone={handlePick} />
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <Text style={styles.qLabel}>Pregunta {qIdx + 1}</Text>
+        <Text style={styles.qText}>{q.q}</Text>
+        <View style={{ marginTop: 20, gap: 8 }}>
+          {q.opts.map((opt, i) => {
+            const isPicked = picked === i;
+            const isCorrect = showFeedback && i === q.correct;
+            const isWrong   = showFeedback && isPicked && i !== q.correct;
+            return (
+              <Pressable
+                key={i}
+                onPress={() => handlePick(i)}
+                disabled={showFeedback}
+                style={[
+                  styles.option,
+                  isCorrect && styles.optionCorrect,
+                  isWrong   && styles.optionWrong,
+                  isPicked && !isCorrect && !isWrong && { backgroundColor: accent + '15', borderColor: accent },
+                ]}
+              >
+                <View style={[styles.badge, isCorrect && { backgroundColor: '#22C55E' }, isWrong && { backgroundColor: '#EF4444' }]}>
+                  <Text style={[styles.badgeText, (isCorrect || isWrong) && { color: '#fff' }]}>
+                    {isCorrect ? '✓' : isWrong ? '✕' : String.fromCharCode(65 + i)}
+                  </Text>
+                </View>
+                <Text style={styles.optionText}>{opt}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
     </View>
   );
@@ -144,4 +178,12 @@ const styles = StyleSheet.create({
   footer:       { padding: 16, paddingBottom: 24, backgroundColor: COLORS.canvas },
   ctaBtn:       { borderRadius: 26, paddingVertical: 15, alignItems: 'center' },
   ctaBtnText:   { fontFamily: FONTS.heading, fontSize: 16, color: '#fff' },
+  qLabel:       { fontFamily: FONTS.headingSemi, fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 8 },
+  qText:        { fontFamily: FONTS.heading, fontSize: 19, color: COLORS.ink, lineHeight: 26 },
+  option:       { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: COLORS.white, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border },
+  optionCorrect:{ backgroundColor: '#DCFCE7', borderColor: '#22C55E' },
+  optionWrong:  { backgroundColor: '#FEE2E2', borderColor: '#EF4444' },
+  badge:        { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  badgeText:    { fontFamily: FONTS.heading, fontSize: 11, color: COLORS.muted },
+  optionText:   { fontFamily: FONTS.body, fontSize: 14, color: COLORS.ink, flex: 1 },
 });

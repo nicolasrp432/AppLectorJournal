@@ -19,6 +19,8 @@ import { ensureQuizForText, quizSliceFromContent } from '../../lib/quiz';
 import { searchCoverByTitle, uploadCover } from '../../lib/covers';
 import { COLORS } from '../../constants/colors';
 import { Dictation } from '../../components/ui/Dictation';
+import { QuickRead, readNow } from '../../components/quests/QuickRead';
+import { paperBook } from '../../lib/quickRead';
 import { AcademyLink } from '../../components/quests/AcademyLink';
 import { bookKey, useCopies, webBooks } from '../../lib/bookCopies';
 import { useDevice } from '../../lib/offline';
@@ -66,7 +68,6 @@ function AccountLibrary() {
   const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const matches=(item:{title:string;author?:string|null})=>normalize(item.title+' '+(item.author??'')).includes(normalize(query));
   const results=tab==='mybooks'?books.filter(matches):CATALOG.filter(matches);
-  const recent=books.find(book=>book.progress>0&&book.progress<1);
   const add=()=>{setEditItem(null);setShowForm(true);};
 
   const flash = (msg: string) => {
@@ -77,7 +78,7 @@ function AccountLibrary() {
   const handleCatalogPress = async (item: CatalogItem) => {
     const existing = books.find(b => b.source === 'catalog' && b.title === item.title);
     if (existing) {
-      router.push({ pathname: '/reader/[id]' as any, params: { id: existing.id } });
+      readNow(existing);
       return;
     }
     setAddingId(item.id);
@@ -95,7 +96,7 @@ function AccountLibrary() {
         cover_url: item.cover_url ?? null,
         source: 'catalog',
       });
-      router.push({ pathname: '/reader/[id]' as any, params: { id: newBook.id } });
+      readNow(newBook);
     } catch {
       flash('No se pudo abrir esta lectura. Vuelve a intentarlo.');
     } finally {
@@ -149,25 +150,13 @@ function AccountLibrary() {
     <SafeAreaView style={[styles.safe,{backgroundColor:paper}]} edges={['top','left','right']}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll,{flexDirection:wide?'row':'column',paddingTop:wide?44:14}]}>
         <View style={{width:wide?'40%':'100%',gap:16}}>
+          {!!owner && <QuickRead owner={owner} inLibrary/>}
           <LibraryCover add={add}/>
-          {connected&&<OfflineStatus/>}
-          <CoachLink />
-          <AcademyLink />
-          {wide&&(
-            <View style={{gap:14}}>
-              <Image source={require('../../assets/quests/study.jpg')} resizeMode="cover" style={{width:'100%',height:158,borderRadius:18}}/>
-              {wide&&recent&&<>
-                <Text style={styles.caption}>RETOMAR LECTURA</Text>
-                <Text style={[styles.bookTitle,{fontSize:21,lineHeight:28}]}>{recent.title}</Text>
-                <ProgressBar value={recent.progress} color={accent} height={6}/>
-                <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/reader/[id]',params:{id:recent.id}})}
-                  style={[styles.addBtn,{backgroundColor:accent}]}>
-                  <Text style={styles.addBtnText}>Continuar · {Math.round(recent.progress*100)} %</Text>
-                </Pressable>
-              </>}
-              {wide&&!recent&&<Text style={styles.emptyHint}>Elige una lectura del catálogo o añade tus propios textos para volver a ellos cuando quieras.</Text>}
-            </View>
-          )}
+          {wide && <>
+            {connected&&<OfflineStatus/>}
+            <CoachLink />
+            <AcademyLink />
+          </>}
         </View>
         <View style={wide?{flex:1}:{width:'100%'}}>
           <View style={styles.tabs}>
@@ -199,7 +188,7 @@ function AccountLibrary() {
           )}
           {tab==='mybooks'&&books.filter(matches).map(b=>
             <BookCard key={b.id} book={b}
-              onPress={() => router.push({ pathname: '/reader/[id]', params: { id: b.id } })}
+              onPress={() => paperBook(b) ? router.push({ pathname:'/aula', params:{vista:'ficha-'+b.id} }) : readNow(b)}
               onMenu={b.source !== 'catalog' ? () => setMenuItem(b) : undefined}
             />
           )}
@@ -223,6 +212,11 @@ function AccountLibrary() {
           );
         })}
         </View>
+        {!wide && <View style={{gap:16,width:'100%'}}>
+          {connected&&<OfflineStatus/>}
+          <CoachLink />
+          <AcademyLink />
+        </View>}
       </ScrollView>
 
       {showForm && (

@@ -39,6 +39,8 @@ const DEFAULT_LIBRARY: LibraryItem[] = [
 ];
 
 interface LibraryState {
+  picked?: { id: string; owner: string; at: number };
+  pick: (book: LibraryItem) => void;
   items: LibraryItem[];
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -56,11 +58,12 @@ interface LibraryState {
 export const useLibraryStore = create<LibraryState>()(
   persist(
     (set, get) => ({
+      pick: book => set({picked: {id:book.id,owner:book.user_id,at:Date.now()}}),
       items: DEFAULT_LIBRARY,
       hasMore: true,
       isLoadingMore: false,
       reset: () => {
-        set({ items: DEFAULT_LIBRARY, hasMore: true, isLoadingMore: false });
+        set({ picked: undefined, items: DEFAULT_LIBRARY, hasMore: true, isLoadingMore: false });
         void clearCopies();
       },
 
@@ -193,7 +196,8 @@ export const useLibraryStore = create<LibraryState>()(
       },
     }),
     { name: 'lectorapp-library', storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({items,hasMore})=>({
+      partialize: ({items,hasMore,picked})=>({
+        picked,
         items:webBooks?items.map(item=>({...item,content:null})):items,hasMore,
       }),
       // Move previously cached texts before the first metadata-only write.

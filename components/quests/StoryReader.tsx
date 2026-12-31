@@ -1,4 +1,3 @@
-import { RecallQuestion } from '../ui/RecallQuestion';
 import { ExerciseDemo } from './ExerciseDemo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -715,10 +714,13 @@ export function Rhythm({
         </>
       ) : (
         <>
-          {answer === undefined && (
-            <RecallQuestion key={index} question={r.question} options={r.choices}
-              correct={r.correct} last onDone={choice => {
-                const i = choice ?? -1;
+          <Text style={u.h2}>{r.question}</Text>
+          {r.choices.map((choice, i) => (
+            <Pressable
+              key={choice}
+              disabled={answer !== undefined}
+              accessibilityRole="button"
+              onPress={() => {
                 choose(i);
                 const now = Date.now();
                 const previous = reader.attempts
@@ -746,13 +748,25 @@ export function Rhythm({
                   guidedFinish: mode === 'guide' && guidedFinish,
                   pace: personal ? routePace : (reader.pace ?? 180),
                 });
-                onTop();
-              }} />
-          )}
-          {answer !== undefined && <View style={u.card}>
-            <Text style={u.label}>Idea clave</Text>
-            <Text style={u.body}>{r.choices[r.correct]}</Text>
-          </View>}
+              }}
+              style={({ pressed }) => [
+                u.card,
+                {
+                  padding: 15,
+                  backgroundColor:
+                    answer !== undefined && i === r.correct
+                      ? '#E2EED9'
+                      : i === answer
+                        ? '#FCE6DB'
+                        : pressed
+                          ? '#EBEDE6'
+                          : '#FFFEFA',
+                },
+              ]}
+            >
+              <Text style={u.body}>{choice}</Text>
+            </Pressable>
+          ))}
           {answer !== undefined && (
             <>
               <Coach

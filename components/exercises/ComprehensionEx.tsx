@@ -1,4 +1,3 @@
-import { RecallQuestion } from '../ui/RecallQuestion';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import Animated, {
@@ -33,11 +32,14 @@ export function ComprehensionExercise({ accent = '#EAB308', length = 'medium', p
     return { ...source, questions: shuffleQuestions(source.questions) };
   });
   const quizStarted = useRef(false);
+  const busy = useRef(false);
   const [passage, setPassage] = useState(basePassage);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
   const [phase, setPhase] = useState<Phase>('read');
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<(boolean | null)[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   // Divide text into individual sentences safely for sentence-by-sentence pacing
   const sentences = React.useMemo(() => {
@@ -119,8 +121,27 @@ export function ComprehensionExercise({ accent = '#EAB308', length = 'medium', p
         time: (Date.now() - startTime.current) / 1000,
       });
     } else {
+      busy.current = false;
+      setShowFeedback(false);
+      setPicked(null);
       setQIdx(next.length);
     }
+  };
+
+  const handlePick = (i: number) => {
+    if (busy.current) return;
+    busy.current = true;
+    setPicked(i);
+    setShowFeedback(true);
+    setTimeout(() => record(i === passage.questions[qIdx].correct), 1200);
+  };
+
+  // La omisión permite explorar la pregunta sin convertirla en acierto.
+  const handleSkipQuestion = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setShowFeedback(true);
+    setTimeout(() => record(null), 1200);
   };
 
   const handlePressSentence = (idx: number) => {
@@ -226,18 +247,58 @@ export function ComprehensionExercise({ accent = '#EAB308', length = 'medium', p
                 style={[styles.ctaBtn, { backgroundColor: accent }]}
               >
                 <Text style={styles.ctaBtnText}>
-                  {activeSentence < sentences.length - 1 ? 'Siguiente oración' : 'Ya leí, responder'}
+                  {activeSentence < sentences.length - 1 ? 'Siguiente oración' : 'Ya leí, continuar al Quiz'}
                 </Text>
               </Pressable>
             </View>
           </View>
         ) : (
-          // Recall before recognition
+          // Quiz phase with slide transitions
           <View style={styles.contentWrap}>
-            <ScrollView key={qIdx} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-              contentContainerStyle={styles.scroll}>
-              <RecallQuestion question={passage.questions[qIdx].q} options={passage.questions[qIdx].opts} correct={passage.questions[qIdx].correct}
-                last={qIdx + 1 === passage.questions.length} onDone={i => record(i === null && practiceOnly ? null : i === passage.questions[qIdx].correct)} />
+            <ScrollView contentContainerStyle={styles.scroll}>
+              <Text style={styles.qLabel}>Pregunta {qIdx + 1}</Text>
+              <Text style={styles.qText}>{passage.questions[qIdx].q}</Text>
+              <View style={{ marginTop: 20, gap: 10 }}>
+                {passage.questions[qIdx].opts.map((opt, i) => {
+                  const isPicked = picked === i;
+                  const isCorrect = showFeedback && i === passage.questions[qIdx].correct;
+                  const isWrong   = showFeedback && isPicked && i !== passage.questions[qIdx].correct;
+
+                  return (
+                    <Pressable
+                      key={i}
+                      onPress={() => handlePick(i)}
+                      disabled={showFeedback}
+                      style={[
+                        styles.option,
+                        isCorrect && styles.optionCorrect,
+                        isWrong   && styles.optionWrong,
+                        isPicked && !isCorrect && !isWrong && { backgroundColor: accent + '15', borderColor: accent },
+                      ]}
+                    >
+                      <View style={[styles.badge, isCorrect && { backgroundColor: '#22C55E' }, isWrong && { backgroundColor: '#EF4444' }]}>
+                        <Text style={[styles.badgeText, (isCorrect || isWrong) && { color: '#fff' }]}>
+                          {isCorrect ? '✓' : isWrong ? '✕' : String.fromCharCode(65 + i)}
+                        </Text>
+                      </View>
+                      <Text style={styles.optionText}>{opt}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {practiceOnly && !showFeedback && (
+                <View style={styles.skipContainer}>
+                  <View style={styles.divider} />
+                  <Pressable
+                    onPress={handleSkipQuestion}
+                    style={[styles.skipBtn, { borderColor: '#F97316' }]}
+                  >
+                    <Ionicons name="sparkles" size={16} color="#F97316" />
+                    <Text style={styles.skipBtnText}>Omitir y ver respuesta</Text>
+                  </Pressable>
+                </View>
+              )}
             </ScrollView>
           </View>
         )}
@@ -360,6 +421,85 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.heading,
     fontSize: 16,
     color: '#fff',
+  },
+  qLabel: {
+    fontFamily: FONTS.headingSemi,
+    fontSize: 11,
+    color: COLORS.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+    marginBottom: 8,
+  },
+  qText: {
+    fontFamily: FONTS.heading,
+    fontSize: 19,
+    color: COLORS.ink,
+    lineHeight: 26,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    backgroundColor: COLORS.white,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+  },
+  optionCorrect: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#22C55E',
+  },
+  optionWrong: {
+    backgroundColor: '#FEE2E2',
+    borderColor: '#EF4444',
+  },
+  badge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  badgeText: {
+    fontFamily: FONTS.heading,
+    fontSize: 11,
+    color: COLORS.muted,
+  },
+  optionText: {
+    fontFamily: FONTS.body,
+    fontSize: 14,
+    color: COLORS.ink,
+    flex: 1,
+  },
+  skipContainer: {
+    marginTop: 24,
+    alignItems: 'center',
+    gap: 16,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    width: '100%',
+  },
+  skipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    width: '100%',
+    backgroundColor: '#FFF7ED',
+  },
+  skipBtnText: {
+    fontFamily: FONTS.headingSemi,
+    fontSize: 13,
+    color: '#EA580C',
   },
   aiBadge: {
     flexDirection: 'row',

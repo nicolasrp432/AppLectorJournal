@@ -16,6 +16,7 @@ import { AdoptProgress, Anchor, SaveProgress } from './Onboarding';
 import { clock, Reminder, useReminder } from './Reminder';
 import { Results } from './Results';
 import { Session } from './Session';
+import { QuickRead } from '../QuickRead';
 import { StoryArt } from './StoryArt';
 
 const dayNames: Record<string, string> = {
@@ -89,6 +90,7 @@ export function Today({ owner, begin = false }: { owner: string; begin?: boolean
           paddingBottom: 36,
         }}
       >
+        {owner !== 'guest' && <QuickRead owner={owner} />}
         <View style={u.between}>
           <Text style={u.note}>
             {fresh
