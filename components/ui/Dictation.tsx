@@ -33,6 +33,21 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
   const excess = maxLength == null ? 0 : combined.length - maxLength;
   const active = phase !== 'idle';
 
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web') return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const resize = () => setOffset(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop));
+    resize();
+    viewport.addEventListener('resize',resize);
+    viewport.addEventListener('scroll',resize);
+    return () => {
+      viewport.removeEventListener('resize',resize);
+      viewport.removeEventListener('scroll',resize);
+    };
+  },[visible]);
+
   function dismiss() {
     current.current?.cancel();
     current.current = null;
@@ -68,6 +83,7 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
 
   function begin() {
     if (disabled || current.current) return;
+    if (Platform.OS === 'web' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (localMode) {
       const session = localVoice((next,text,message) => {
         if (next === 'idle') current.current = null;
@@ -110,13 +126,16 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
       <Text style={s.label}>Dictar</Text>
     </Pressable>
     {visible && <Modal transparent visible onRequestClose={dismiss} animationType="none">
-      <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[s.overlay,offset>0 && {paddingBottom:offset+12}]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View accessibilityViewIsModal style={s.panel}>
           <ScrollView contentContainerStyle={s.contents} keyboardShouldPersistTaps="handled">
-            <Text accessibilityRole="header" style={s.title}>{Engine || local ? 'Dictar en español' : 'Dictado del teclado'}</Text>
+            <View style={s.top}>
+              <Text accessibilityRole="header" style={s.title}>{Engine || local ? 'Dictar en español' : 'Dictado del teclado'}</Text>
+              {localMode && <Text style={s.chip}>Local</Text>}
+            </View>
             {Engine || local ? <>
               {!active && <Text style={s.body}>{localMode
-                ? 'El audio se procesa en este dispositivo. Primera descarga de 35 MB. Solo se añade el texto que confirmes.'
+                ? 'Tu voz se procesa aquí. La primera descarga ocupa 35 MB. Hasta 90 s por toma.'
                 : 'Tu navegador puede enviar el audio a su servicio de voz. Solo se añade el texto que confirmes.'}</Text>}
               {active && <Text accessibilityLiveRegion="polite" style={s.label}>{localMode ? notice : labels[phase]}</Text>}
               {!active && !!notice && <Text accessibilityRole="alert" style={s.error}>{notice} {keyboardHelp}</Text>}
@@ -125,7 +144,7 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
                   value={draft} onChangeText={setDraft} accessibilityLabel="Revisar transcripción"
                   placeholder="Tu voz aparecerá aquí…" placeholderTextColor="#59675F" />
                 {excess > 0 ? <Text style={s.error}>Reduce el texto en {excess} caracteres para que quepa en el campo.</Text>
-                  : !active && <Text style={s.body}>Revisa el dictado antes de añadirlo al final del campo.</Text>}
+                  : !active && <Text style={s.body}>Puedes corregirlo antes de añadirlo.</Text>}
               </>}
               {phase === 'listening' && <Pressable accessibilityRole="button" onPress={() => current.current?.stop()} style={s.action}>
                 <Ionicons name="stop" size={16} color="white" /><Text style={s.white}>Detener dictado</Text>
@@ -160,10 +179,12 @@ const s = StyleSheet.create({
   dim: { opacity: 0.5 },
   overlay: { flex: 1, backgroundColor: 'rgba(11,35,27,.56)', alignItems: 'center', justifyContent: 'center', padding: 18 },
   panel: { backgroundColor: '#F9F8F2', borderRadius: 22, maxHeight: '90%', width: '100%', maxWidth: 470, overflow: 'hidden' },
-  contents: { padding: 22, gap: 12 },
-  title: { color: '#123E34', fontSize: 24, fontWeight: '600' },
+  contents: { padding: 18, gap: 10 },
+  top: {flexDirection:'row',alignItems:'center',gap:6,justifyContent:'space-between',flexWrap:'wrap'},
+  chip: {fontSize:13,fontWeight:'600',color:'#134B37',backgroundColor:'#DFEEDF',borderRadius:12,paddingVertical:5,paddingHorizontal:10},
+  title: { color: '#123E34', fontSize: 22, fontWeight: '600' },
   label: { fontWeight: '600', fontSize: 15, color: '#123E34' },
-  body: { color: '#42574C', fontSize: 15, lineHeight: 22 },
+  body: { color: '#42574C', fontSize: 15, lineHeight: 21 },
   error: { color: '#913911', fontSize: 15, lineHeight: 21 },
   field: { backgroundColor: '#FFFEFB', padding: 14, minHeight: 120, maxHeight: 200,
     color: '#122F29', fontSize: 17, lineHeight: 24, borderColor: '#9BB2A3', borderWidth: 1, borderRadius: 14 },

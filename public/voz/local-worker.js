@@ -1,15 +1,46 @@
 // Spanish only. Single-threaded SIMD, no cross-origin isolation required.
 // TinyASR web ABI, adapted for LectorLab. See NOTICE.txt.
 let api, session, fixed=[], pending=[], last='';
+const sizes={engine:885977,es1:16100921,es2:16100920,vad:1936861};
+const total=Object.values(sizes).reduce((a,b)=>a+b,0);
+let loaded=0, notified=-1, downloading=false;
+function progress(n){
+  loaded+=n;
+  const pct=Math.min(100,Math.floor(loaded*100/total));
+  if(downloading && pct!==notified){
+    notified=pct;
+    postMessage({type:'progress',pct});
+  }
+}
 async function bytes(name) {
   const url='/voz/es-v1/'+name+'.bin';
   let cache;
   try {cache=await caches.open('lector-voice-es-v1')}catch{}
   const saved=await cache?.match(url).catch(()=>null);
-  const response=saved || await fetch(url,{credentials:'omit'});
-  if(!response.ok || response.headers.get('content-type')?.includes('text/html')) throw Error('asset');
-  if(!saved && cache) await cache.put(url,response.clone()).catch(()=>{});
-  return response.arrayBuffer();
+  if(saved){
+    const data=await saved.arrayBuffer();
+    if(data.byteLength===sizes[name]){progress(data.byteLength);return data}
+    await cache.delete(url).catch(()=>{});
+  }
+  downloading=true;
+  const response=await fetch(url,{credentials:'same-origin',redirect:'error'});
+  if(!response.ok || response.headers.get('content-type')?.includes('text/html'))throw Error('asset');
+  const data=new Uint8Array(sizes[name]);
+  let pos=0;
+  if(response.body?.getReader){
+    const reader=response.body.getReader();
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      data.set(value,pos);pos+=value.length;progress(value.length);
+    }
+  }else{
+    const b=await response.arrayBuffer();
+    data.set(new Uint8Array(b));pos=b.byteLength;progress(pos);
+  }
+  if(pos!==sizes[name])throw Error('incomplete');
+  if(cache)await cache.put(url,new Response(data)).catch(()=>{});
+  return data.buffer;
 }
 async function unpack(parts){
   const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -28,7 +59,9 @@ function decode(ptr){
   return JSON.parse(new TextDecoder().decode(bytes.subarray(ptr,end)));
 }
 async function init(){
-  const {instance}=await WebAssembly.instantiate(await bytes('engine'),{env:{now:()=>performance.now()/1000}});
+  const binary=await bytes('engine');
+  if(!WebAssembly.validate(binary))throw Error('wasm');
+  const {instance}=await WebAssembly.instantiate(binary,{env:{now:()=>performance.now()/1000}});
   api=instance.exports;
   const model=await unpack(await Promise.all([bytes('es1'),bytes('es2')]));
   const vad=await unpack([await bytes('vad')]);

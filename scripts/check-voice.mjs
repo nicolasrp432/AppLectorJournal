@@ -8,7 +8,7 @@ const out=[], self={};
 const sources=['engine','es1','es2','vad'].map(x=>'/voz/es-v1/'+x+'.bin');
 runInNewContext(source, {
  self, WebAssembly, performance, TextDecoder, Blob, Response, DecompressionStream,
- postMessage:m=>out.push(m),
+ postMessage:m=>{if(m.type!=='progress')out.push(m)},
  fetch:async url=>{
    assert.ok(sources.includes(url));
    return new Response(await readFile(root+url.slice(5)));
