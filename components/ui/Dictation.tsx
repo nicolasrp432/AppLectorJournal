@@ -3,6 +3,8 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { Icon as Ionicons } from './Icon';
 import { appendSpeech, getSpeechEngine, speechSession, type DictationPhase } from '../../lib/dictation';
 
+import { localVoice, supportsLocalVoice } from '../../lib/localVoice';
+
 interface Props {
   value: string;
   onChangeText: (text: string) => void;
@@ -24,6 +26,9 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
   const [phase, setPhase] = useState<DictationPhase>('idle');
   const current = useRef<ReturnType<typeof speechSession> | null>(null);
   const Engine = Platform.OS === 'web' ? getSpeechEngine() : undefined;
+  const local = Platform.OS === 'web' && supportsLocalVoice();
+  const [useLocal, chooseLocal] = useState(true);
+  const localMode = local && (useLocal || !Engine);
   const combined = appendSpeech(value, draft);
   const excess = maxLength == null ? 0 : combined.length - maxLength;
   const active = phase !== 'idle';
@@ -42,7 +47,7 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
   }, [disabled]);
 
   useEffect(() => {
-    if (!visible || !Engine) return;
+    if (!visible || (!Engine && !local)) return;
     function interrupt() {
       if (!current.current) return;
       current.current.cancel();
@@ -59,10 +64,22 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
       current.current?.cancel();
       current.current = null;
     };
-  }, [visible, Engine]);
+  }, [visible, Engine, local]);
 
   function begin() {
-    if (!Engine || disabled || current.current) return;
+    if (disabled || current.current) return;
+    if (localMode) {
+      const session = localVoice((next,text,message) => {
+        if (next === 'idle') current.current = null;
+        setDraft(appendSpeech(draft,text));
+        setPhase(next);
+        setNotice(message);
+      });
+      current.current = session;
+      void session.start();
+      return;
+    }
+    if (!Engine) return;
     try {
       const session = speechSession(new Engine(), (next, text, error) => {
         if (next === 'idle') current.current = null;
@@ -96,11 +113,13 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
       <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View accessibilityViewIsModal style={s.panel}>
           <ScrollView contentContainerStyle={s.contents} keyboardShouldPersistTaps="handled">
-            <Text accessibilityRole="header" style={s.title}>{Engine ? 'Dictar en español' : 'Dictado del teclado'}</Text>
-            {Engine ? <>
-              <Text style={s.body}>Tu navegador puede enviar el audio a su servicio de reconocimiento de voz. LectorApp solo añade el texto que confirmes.</Text>
-              {active && <Text accessibilityLiveRegion="polite" style={s.label}>{labels[phase]}</Text>}
-              {!!notice && <Text accessibilityRole="alert" style={s.error}>{notice} {keyboardHelp}</Text>}
+            <Text accessibilityRole="header" style={s.title}>{Engine || local ? 'Dictar en español' : 'Dictado del teclado'}</Text>
+            {Engine || local ? <>
+              {!active && <Text style={s.body}>{localMode
+                ? 'El audio se procesa en este dispositivo. Primera descarga de 35 MB. Solo se añade el texto que confirmes.'
+                : 'Tu navegador puede enviar el audio a su servicio de voz. Solo se añade el texto que confirmes.'}</Text>}
+              {active && <Text accessibilityLiveRegion="polite" style={s.label}>{localMode ? notice : labels[phase]}</Text>}
+              {!active && !!notice && <Text accessibilityRole="alert" style={s.error}>{notice} {keyboardHelp}</Text>}
               {(!!draft || active) && <>
                 <TextInput style={s.field} multiline editable={!active} textAlignVertical="top"
                   value={draft} onChangeText={setDraft} accessibilityLabel="Revisar transcripción"
@@ -119,10 +138,14 @@ export function Dictation({ value, onChangeText, maxLength, disabled = false }: 
                 <Pressable accessibilityRole="button" onPress={begin} style={draft ? s.secondary : s.action}>
                   <Text style={draft ? s.label : s.white}>{draft ? 'Seguir dictando' : 'Empezar dictado'}</Text>
                 </Pressable>
+                {local && !!Engine && <Pressable accessibilityRole="button" style={s.secondary}
+                  onPress={() => {chooseLocal(!localMode);setNotice('')}}>
+                  <Text style={s.label}>{localMode?'Usar dictado del navegador':'Usar dictado local'}</Text>
+                </Pressable>}
               </>}
             </> : <Text style={s.body}>{keyboardHelp}</Text>}
             <Pressable accessibilityRole="button" onPress={dismiss} style={s.secondary}>
-              <Text style={s.label}>{Engine ? 'Cancelar' : 'Volver al campo'}</Text>
+              <Text style={s.label}>{Engine || local ? 'Cancelar' : 'Volver al campo'}</Text>
             </Pressable>
           </ScrollView>
         </View>

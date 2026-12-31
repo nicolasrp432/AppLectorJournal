@@ -49,3 +49,4 @@ yarn-error.*
 
 # resultado de scripts/compare-ai.cjs
 comparacion-ia.md
+/public/voz/es-v1/
