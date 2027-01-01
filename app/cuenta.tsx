@@ -415,13 +415,13 @@ function Portal({ owner }: { owner: string }) {
                       <View style={styles.offer}>
                         <Text style={styles.bold}>¿Compraste Después de leer?</Text>
                         <Text style={u.note}>
-                          La prueba de 7 días no es tu compra. Compara el correo de arriba con el
-                          que usaste al pagar. Si es otro, entra con el de la compra y verifícalo.
+                          Usa el correo de compra. Si pagaste con otro, responde al correo del pack
+                          indicando el de esta cuenta. No necesitas la prueba de 7 días.
                         </Text>
                         {resolving && (
                           <Text style={u.body} accessibilityLiveRegion="polite">
                             {busy ? 'Buscando tu compra…' :
-                              'Aún no encontramos el acceso en esta cuenta. Pulsa «Abrir mi pack» en el correo de LectorLab y vuelve aquí. Si sigue sin aparecer, responde al correo de compra. No vuelvas a pagar.'}
+                              'No aparece la compra. Abre «Abrir mi pack» y comprueba de nuevo. No vuelvas a pagar.'}
                           </Text>
                         )}
                         <Button
@@ -481,6 +481,13 @@ function Portal({ owner }: { owner: string }) {
                 ) : null}
                 {!lesson && (
                   <>
+                    {account?.verified && (
+                      <Button
+                        label="Abrir mi Academia"
+                        secondary
+                        run={() => router.push('/aula?vista=formacion')}
+                      />
+                    )}
                     <Link
                       label="Mi suscripción"
                       icon="card-outline"
