@@ -170,7 +170,7 @@ export default function CreateDeck() {
               placeholderTextColor={COLORS.subtle}
               style={styles.textInput}
             />
-            <Dictation value={name} onChangeText={setName} />
+            <Dictation draftField="deck:name" value={name} onChangeText={setName} />
 
             <Text style={styles.inputLabel}>Descripción (Opcional)</Text>
             <TextInput
@@ -182,7 +182,7 @@ export default function CreateDeck() {
               multiline
               numberOfLines={3}
             />
-            <Dictation value={description} onChangeText={setDescription} />
+            <Dictation draftField="deck:description" value={description} onChangeText={setDescription} />
 
             <Text style={styles.inputLabel}>Color de Identidad</Text>
             <View style={styles.colorRow}>
@@ -222,7 +222,7 @@ export default function CreateDeck() {
                 multiline
                 numberOfLines={8}
               />
-              <Dictation value={sourceText} onChangeText={setSourceText} />
+              <Dictation draftField="deck:sourceText" value={sourceText} onChangeText={setSourceText} />
 
               <Text style={styles.inputLabel}>Hasta {cardCount} tarjetas</Text>
               <View style={styles.sliderMock}>

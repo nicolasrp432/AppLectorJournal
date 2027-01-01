@@ -518,7 +518,7 @@ export function ReaderProfile({ account }: { account?: AccountTools }) {
                     />
                     <View style={u.between}>
                       <Text style={u.label}>Sobre mí</Text>
-                      <Dictation
+                      <Dictation draftField="profile:bio"
                         value={draft.bio}
                         onChangeText={(bio) => edit((prev) => ({ ...prev, bio }))}
                         maxLength={140}

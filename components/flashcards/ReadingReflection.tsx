@@ -29,6 +29,7 @@ import { useAppearance } from '../quests/useAppearance';
 import { Dictation } from '../ui/Dictation';
 
 function Field({
+  draftField,
   label,
   value,
   onChange,
@@ -36,6 +37,7 @@ function Field({
   tall = false,
 }: {
   label: string;
+  draftField: string;
   value: string;
   onChange: (s: string) => void;
   placeholder: string;
@@ -46,7 +48,7 @@ function Field({
     <View style={{ gap: 6 }}>
       <View style={[u.between, { flexWrap: 'wrap' }]}>
         <Text style={[u.note, { fontFamily: font.bodyBold, color: ink }]}>{label}</Text>
-        <Dictation value={value} onChangeText={onChange} maxLength={1200} />
+        <Dictation draftField={draftField} value={value} onChangeText={onChange} maxLength={1200} />
       </View>
       <TextInput
         multiline
@@ -112,6 +114,7 @@ export function ReadingReflection({
   const done = saved !== undefined;
   const step = done ? 'saved' : review ? 'cards' : 'recall';
   const { bookId, startWord, endWord } = passage.origin;
+  const voiceKey = JSON.stringify(['reflection',bookId,startWord,endWord,simpleHash(passage.text)]);
   function propose() {
     const result = reflect(passage, title, answer);
     setReview(result);
@@ -295,7 +298,7 @@ export function ReadingReflection({
                 </View>
               ) : !review ? (
                 <>
-                  <Field
+                  <Field draftField={voiceKey + ":recall"}
                     label="Tu recuerdo · opcional"
                     tall
                     value={answer}
@@ -356,13 +359,13 @@ export function ReadingReflection({
                         </View>
                         {open && !busy ? (
                           <React.Fragment>
-                            <Field
+                            <Field draftField={voiceKey + ":question:" + i}
                               label="Pregunta"
                               value={d.front}
                               onChange={(front) => change(i, { front, selected: true })}
                               placeholder="¿Qué quieres recordar?"
                             />
-                            <Field
+                            <Field draftField={voiceKey + ":answer:" + i}
                               label="Respuesta"
                               value={d.back}
                               onChange={(back) => change(i, { back, selected: true })}

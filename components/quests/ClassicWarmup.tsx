@@ -666,7 +666,7 @@ function Recall({
             accessibilityLabel="Tu explicación"
             placeholder="Escribe o dicta tu explicación…"
           />
-          <Dictation value={draft} onChangeText={write} maxLength={500} />
+          <Dictation draftField={JSON.stringify(["warmup",question,ideas])} value={draft} onChangeText={write} maxLength={500} />
           <Button
             label="Comparar ideas"
             disabled={!draft.trim()}

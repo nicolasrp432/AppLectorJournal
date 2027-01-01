@@ -294,7 +294,7 @@ function LocalCards() {
           <View key={label} style={{ gap: 6 }}>
             <View style={u.between}>
               <Text style={u.label}>{label}</Text>
-              <Dictation value={value} onChangeText={set} maxLength={500} disabled={busy} />
+              <Dictation draftField={`card:${label}`} value={value} onChangeText={set} maxLength={500} disabled={busy} />
             </View>
             <TextInput
               accessibilityLabel={label}

@@ -624,7 +624,7 @@ function BookFormModal({
 
             <View style={styles.header}>
               <Text style={styles.fieldLabel}>Texto o contenido</Text>
-              <Dictation value={content} onChangeText={setContent} disabled={isLoading}/>
+              <Dictation draftField={`library:${editItem?.id ?? "new"}`} value={content} onChangeText={setContent} disabled={isLoading}/>
             </View>
             <TextInput
               style={[styles.input, { height: 100, textAlignVertical: 'top' }]}

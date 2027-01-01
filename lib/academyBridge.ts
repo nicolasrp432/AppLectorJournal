@@ -1,4 +1,4 @@
-import { prepareVoice } from './localVoice';
+import { prepareVoice, classroomDraft } from './localVoice';
 import { supabase as client } from './supabase';
 
 export const classroomOrigin='https://lectorlab-aula-piloto.vercel.app';
@@ -49,6 +49,11 @@ export function connectRoom(frame:Window,uid:string,exit:()=>void){
   if(op==='exit'){exit();return}
   if(op==='room'&&!opened)return request(true);
   if(!opened)throw Error('session');
+  if(op==='voice-draft-v1'){
+   if(!active)throw Error('session');
+   // The port belongs to this user. The child cannot choose a different owner.
+   return classroomDraft(uid,args[0]);
+  }
   if(op==='voice-files-v1')return prepareVoice();
   if(op==='sync')return request(false,args[0]);
   if(op==='club'||op==='course'){

@@ -1,10 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { Icon as Ionicons } from './Icon';
 import { appendSpeech, getSpeechEngine, speechSession } from '../../lib/dictation';
-import { openVoiceSheet, supportsLocalVoice, scheduleVoice } from '../../lib/localVoice';
+import { useTrail } from '../../store/useTrail';
+import { hasVoiceDraft, openVoiceSheet, supportsLocalVoice, scheduleVoice } from '../../lib/localVoice';
 
 interface Props {
+  draftField: string;
   value: string;
   onChangeText: (text: string) => void;
   maxLength?: number;
@@ -12,7 +14,20 @@ interface Props {
 }
 
 export function Dictation(props: Props) {
-  const { disabled = false } = props;
+  const { disabled = false, draftField } = props;
+  const owner = useTrail(state => state.owner);
+  const [recover, setRecover] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const refresh = () => setRecover(!!owner && hasVoiceDraft(owner, draftField));
+    refresh();
+    window.addEventListener('storage', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [owner, draftField]);
   const latest = useRef(props);
   latest.current = props;
   const panel = useRef<ReturnType<typeof openVoiceSheet>>(null);
@@ -20,7 +35,7 @@ export function Dictation(props: Props) {
   useEffect(() => {
     if (local && !disabled) scheduleVoice();
     return () => { panel.current?.close(); };
-  }, [local, disabled]);
+  }, [local, disabled, owner, draftField]);
 
   function begin() {
     if (disabled || panel.current) return;
@@ -36,22 +51,23 @@ export function Dictation(props: Props) {
       return maxLength == null ? 0 : appendSpeech(value, text).length - maxLength;
     };
     panel.current = openVoiceSheet({
+      owner: owner ?? '', field: draftField,
       browser: Engine ? update => speechSession(new Engine(), update) : undefined,
       excess,
       accept(text) {
         const { disabled: unavailable, value, onChangeText } = latest.current;
-        if (unavailable || excess(text) > 0) return false;
+        if (latest.current.draftField !== draftField || useTrail.getState().owner !== owner || unavailable || excess(text) > 0) return false;
         onChangeText(appendSpeech(value, text));
         return true;
       },
-      onClose() { panel.current = null; },
+      onClose() { panel.current = null; setRecover(!!owner && hasVoiceDraft(owner, draftField)); },
     });
   }
   return <Pressable onPress={begin} disabled={disabled}
-      accessibilityRole="button" accessibilityLabel="Dictar" accessibilityState={{ disabled }}
+      accessibilityRole="button" accessibilityLabel={recover ? 'Retomar dictado' : 'Dictar'} accessibilityState={{ disabled }}
       style={({pressed}) => [s.mic, (pressed || disabled) && s.dim]}>
       <Ionicons name="mic-outline" size={19} color="#123E34" />
-      <Text style={s.label}>Dictar</Text>
+      <Text style={s.label}>{recover ? 'Retomar' : 'Dictar'}</Text>
     </Pressable>;
 }
 

@@ -163,6 +163,7 @@ export function ReviewPanel({
       {shown && source}
       {!shown && challenge && !free && !usedHint ? (
         <MemoCheck
+          draftField={JSON.stringify(["memo", title, front, back])}
           check={challenge}
           skip={() => reveal(true)}
           compare={(answer) => {

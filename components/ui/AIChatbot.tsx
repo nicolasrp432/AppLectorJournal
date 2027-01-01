@@ -184,7 +184,7 @@ function TutorPanel({ exerciseId, mission, onClose, guest }: Props) {
             accessibilityLabel="Pregunta para el tutor" editable={!pending}
             style={[u.body, styles.input]} />
           <View style={[u.between, styles.actions]}>
-            <Dictation value={input} onChangeText={setInput} maxLength={questionLimit} disabled={!!pending}/>
+            <Dictation draftField={`tutor:${id}`} value={input} onChangeText={setInput} maxLength={questionLimit} disabled={!!pending}/>
             <Pressable onPress={send} disabled={!input.trim() || !!pending} accessibilityRole="button"
               accessibilityState={{ disabled: !input.trim() || !!pending }}
               style={[styles.send, (!input.trim() || !!pending) && styles.disabled]}>

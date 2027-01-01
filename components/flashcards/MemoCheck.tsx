@@ -8,10 +8,12 @@ import { Dictation } from '../ui/Dictation';
 
 export function MemoCheck({
   check,
+  draftField,
   compare,
   skip,
 }: {
   check: DelayedCheck;
+  draftField: string;
   compare: (answer: number | string) => void;
   skip: () => void;
 }) {
@@ -55,7 +57,7 @@ export function MemoCheck({
           <Text style={[u.body, { fontFamily: font.bodyBold }]}>
             Explícaselo a alguien que no ha leído el texto. ¿Qué ejemplo o detalle usarías?
           </Text>
-          <Dictation value={draft} onChangeText={write} maxLength={700} />
+          <Dictation draftField={draftField} value={draft} onChangeText={write} maxLength={700} />
           <TextInput
             accessibilityLabel="Mi explicación"
             multiline

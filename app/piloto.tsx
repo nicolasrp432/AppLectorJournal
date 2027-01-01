@@ -64,7 +64,7 @@ function Session({storage}:{storage:string}){
   const voice=dictationDistance(text);
   const date=s.due?new Date(s.due).toLocaleString('es-ES',{dateStyle:'long',timeStyle:'short'}):'';
   const field=(label:string)=><View style={{gap:9}}>
-    <View style={u.between}><Text style={[u.label,{flex:1}]}>{label}</Text><Dictation value={text} onChangeText={write} maxLength={700}/></View>
+    <View style={u.between}><Text style={[u.label,{flex:1}]}>{label}</Text><Dictation draftField={`pilot:${step}:${s.active ?? 0}`} value={text} onChangeText={write} maxLength={700}/></View>
     <TextInput value={text} onChangeText={write} multiline editable={!busy} maxLength={700} accessibilityLabel={label}
       placeholder="Escribe o dicta aquí…" placeholderTextColor="#576762" textAlignVertical="top"
       style={[u.card,u.body,{minHeight:122}]}/>

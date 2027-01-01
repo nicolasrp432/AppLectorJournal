@@ -144,7 +144,7 @@ export function GuestLibrary(){
                 style={[u.card,u.body,{padding:14}]} placeholder="Título" placeholderTextColor={sub} onChangeText={setTitle}/>
               <View style={u.between}>
                 <Text style={u.label}>Contenido</Text>
-                <Dictation value={text} onChangeText={setText} disabled={busy}/>
+                <Dictation draftField="guest:new-text" value={text} onChangeText={setText} disabled={busy}/>
               </View>
               <TextInput accessibilityLabel="Contenido del texto" value={text} editable={!busy} multiline textAlignVertical="top"
                 placeholder="Pega, escribe o dicta tu lectura…" placeholderTextColor={sub} style={[u.card,u.body,{minHeight:184,maxHeight:320}]} onChangeText={setText}/>

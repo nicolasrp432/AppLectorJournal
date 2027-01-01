@@ -126,7 +126,7 @@ export function Mission({reduced,onClose}:{reduced:boolean;onClose:()=>void}) {
                 textAlignVertical="top" accessibilityLabel="Tu explicación" placeholder="Escribe o dicta tu respuesta…" placeholderTextColor="#66788A"
                 style={[u.card,u.body,{minHeight:156,fontSize:18,lineHeight:27,borderColor:'#9BBAC2'}]}/>
               <View style={u.between}>
-                <Dictation value={d.answer} onChangeText={text=>send({type:'write',text})} maxLength={800}/>
+                <Dictation draftField={`mission:${d.id}`} value={d.answer} onChangeText={text=>send({type:'write',text})} maxLength={800}/>
                 <Text style={u.note}>{d.answer.length} / 800</Text>
               </View>
               <Button label="Comprobar" disabled={!d.answer.trim()} run={()=>send({type:'compare',skip:false})}/>
