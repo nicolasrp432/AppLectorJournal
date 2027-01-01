@@ -62,6 +62,7 @@ function Portal({ owner }: { owner: string }) {
   const reduced = useReduced();
   const [account, setAccount] = useState<Account | null>(null);
   const [email, setEmail] = useState('');
+  const [checkingPurchase, setCheckingPurchase] = useState(false);
   const [busy, setBusy] = useState(!guest);
   const [message, setMessage] = useState('');
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -121,8 +122,10 @@ function Portal({ owner }: { owner: string }) {
     return () => clearTimeout(timer);
   }, [account, refresh]);
   const benefit = account && nextBenefit(account);
+  const missingPurchase = account?.origin === 'free' && !account.book_available;
+  const resolving = missingPurchase && checkingPurchase;
   async function activate() {
-    if (!benefit || busy || sending.current) return;
+    if (!benefit || busy || sending.current || (resolving && benefit === 'trial')) return;
     sending.current = true;
     setBusy(true);
     try {
@@ -408,19 +411,40 @@ function Portal({ owner }: { owner: string }) {
                         .
                       </Text>
                     )}
-                    {account.origin === 'free' && (
-                      <Text style={u.body}>
-                        Sigue tu ruta, practica y conserva tus recompensas.
-                      </Text>
+                    {missingPurchase && account.verified && (
+                      <View style={styles.offer}>
+                        <Text style={styles.bold}>¿Compraste Después de leer?</Text>
+                        <Text style={u.note}>
+                          La prueba de 7 días no es tu compra. Compara el correo de arriba con el
+                          que usaste al pagar. Si es otro, entra con el de la compra y verifícalo.
+                        </Text>
+                        {resolving && (
+                          <Text style={u.body} accessibilityLiveRegion="polite">
+                            {busy ? 'Buscando tu compra…' :
+                              'Aún no encontramos el acceso en esta cuenta. Pulsa «Abrir mi pack» en el correo de LectorLab y vuelve aquí. Si sigue sin aparecer, responde al correo de compra. No vuelvas a pagar.'}
+                          </Text>
+                        )}
+                        <Button
+                          label={resolving ? 'Volver a comprobar mi compra' : 'Comprobar mi compra'}
+                          disabled={busy}
+                          run={() => {
+                            setCheckingPurchase(true);
+                            void refresh();
+                          }}
+                        />
+                        {resolving && (
+                          <Link label="Volver a mis opciones" run={() => setCheckingPurchase(false)} />
+                        )}
+                      </View>
                     )}
                     {!account.verified ? (
-                      <Text style={u.note}>Confirma tu correo para comprobar tus beneficios.</Text>
+                      <Text style={u.note}>Confirma el correo que usaste al pagar y pulsa «Actualizar mi cuenta».</Text>
                     ) : account.book_available && account.origin !== 'free' ? (
                       <Text style={u.body}>
                         Tienes un acceso Premium de tu compra en LectorLab pendiente. Podrás activarlo
                         aquí cuando termine tu acceso actual.
                       </Text>
-                    ) : benefit ? (
+                    ) : benefit && !resolving ? (
                       <View style={styles.offer}>
                         <Text style={styles.bold}>
                           {benefit === 'book'
@@ -428,8 +452,9 @@ function Portal({ owner }: { owner: string }) {
                             : 'Prueba Premium durante 7 días'}
                         </Text>
                         <Text style={u.note}>
-                          Cuatro casos para practicar memoria, atención e inferencia con Memo. Sin
-                          tarjeta ni renovación automática.
+                          {benefit === 'book'
+                            ? 'Al activarlo empieza tu plazo. Verás «Premium con tu libro» y la fecha de fin. Sin cargos ni renovación automática.'
+                            : 'Cuatro casos para practicar memoria, atención e inferencia con Memo. Sin tarjeta ni renovación automática.'}
                         </Text>
                         <Button
                           label={benefit === 'book' ? 'Activar mi Premium' : 'Empezar mis 7 días'}
@@ -437,11 +462,6 @@ function Portal({ owner }: { owner: string }) {
                           disabled={busy}
                         />
                       </View>
-                    ) : account.origin === 'free' ? (
-                      <Text style={u.note}>
-                        Si compraste el libro, comprueba que usaste este correo al pagar y actualiza
-                        tu cuenta.
-                      </Text>
                     ) : null}
                     {(account.origin === 'book' || account.origin === 'trial') && (
                       <Text style={u.note}>
@@ -466,11 +486,11 @@ function Portal({ owner }: { owner: string }) {
                       icon="card-outline"
                       run={() => router.push('/suscripcion')}
                     />
-                    <Link
+                    {!resolving && !account?.book_available && <Link
                       label="Comparar planes Premium"
                       icon="sparkles-outline"
                       run={() => router.push('/premium')}
-                    />
+                    />}
                     <Button
                       label="Ir al entrenamiento"
                       secondary={!!benefit || account?.origin !== 'free'}
